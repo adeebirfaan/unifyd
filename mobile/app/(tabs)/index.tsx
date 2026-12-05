@@ -113,6 +113,15 @@ export default function HomeScreen() {
   const stripOpacity = scrollY.interpolate({ inputRange: [0, range * 0.7], outputRange: [1, 0], extrapolate: "clamp" });
   const stripScale = scrollY.interpolate({ inputRange: [0, range], outputRange: [1, 0.96], extrapolate: "clamp" });
   const chipOpacity = scrollY.interpolate({ inputRange: [range * 0.4, range], outputRange: [0, 1], extrapolate: "clamp" });
+  // The sheet's top never rises above the folded line (owner fix 2026-12-06): past it, the sheet moves down exactly as far
+  // as the page scrolls, and its content moves up by the same amount inside the sheet's clipped edge, so the header
+  // (greeting, avatar, bell, Poof) is never covered.
+  const sheetHold = scrollY.interpolate({ inputRange: [fold, fold + 1], outputRange: [0, 1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
+  const sheetContentShift = scrollY.interpolate({ inputRange: [fold, fold + 1], outputRange: [0, -1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
+  // Just tall enough that the sheet can reach the folded line; more height only when its content needs it.
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [bandHeight, setBandHeight] = useState(0);
+  const sheetMinHeight = viewportHeight && bandHeight ? Math.max(0, viewportHeight + fold - bandHeight) : windowHeight;
   const [reflectNotNow, snoozeReflect] = useReflectionInvite(userId);
   // Re-read on each visit so the greeting stays right if the app stays open across periods.
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -196,6 +205,7 @@ export default function HomeScreen() {
         testID="home-scroll"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         snapToOffsets={fold > 0 ? [0, fold] : undefined}
@@ -217,7 +227,7 @@ export default function HomeScreen() {
         }
       >
         {/* The band stays pinned (it moves down exactly as far as the page scrolls), under the sheet that follows it. */}
-        <Animated.View style={[styles.bandLayer, { transform: [{ translateY: scrollY }] }]}>
+        <Animated.View onLayout={(event) => setBandHeight(event.nativeEvent.layout.height)} style={[styles.bandLayer, { transform: [{ translateY: scrollY }] }]}>
         {/* Brand band (2026-12 colour revamp): white logo, the Poof pill at the centre (2026-12-06), then the greeting and avatar. */}
         <BrandBand backdrop>
           <View style={styles.brandRow}>
@@ -294,13 +304,13 @@ export default function HomeScreen() {
         </BrandBand>
         </Animated.View>
 
-        <View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, minHeight: windowHeight }]}>
+        <Animated.View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, minHeight: sheetMinHeight, transform: [{ translateY: sheetHold }] }]}>
           {/* The grey handle says the sheet moves; tapping it does the same as dragging, for screen readers too. */}
           <Pressable testID="home-sheet-handle" accessibilityRole="button" disabled={fold <= 0}
-            accessibilityLabel={t(stripOpen ? "home.sheetHideStreak" : "home.sheetShowStreak")} onPress={() => showStrip(!stripOpen)} style={styles.handleArea}>
+            accessibilityLabel={t(stripOpen ? "home.sheetHideStreak" : "home.sheetShowStreak")} onPress={() => showStrip(!stripOpen)} style={[styles.handleArea, { backgroundColor: tokens.screenBackground }]}>
             <View style={[styles.handle, { backgroundColor: tokens.sheetHandle }]} />
           </Pressable>
-          <View style={styles.sheetInner}>
+          <Animated.View style={[styles.sheetInner, { transform: [{ translateY: sheetContentShift }] }]}>
 
         {factsState.status === "loading" && (
           <View
@@ -457,8 +467,8 @@ export default function HomeScreen() {
           }}
           onClose={() => setPicking(null)}
         />
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Animated.ScrollView>
       {/* Keeps the status bar on blue when the sheet slides up past it. */}
       <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
@@ -473,10 +483,12 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   bandLayer: { zIndex: 0 },
   chipLayer: { position: "absolute", top: 0, left: 0 },
-  sheet: { zIndex: 1, borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, paddingHorizontal: spacing.space6, paddingBottom: 112 },
-  handleArea: { height: 28, alignItems: "center", justifyContent: "center" },
+  // Bottom padding is small: the tab bar sits below the page (not over it), so content that fits stays locked.
+  sheet: { zIndex: 1, overflow: "hidden", borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, paddingHorizontal: spacing.space6, paddingBottom: spacing.space6 },
+  // The handle area stays above (and hides) the content scrolling under the sheet's held edge.
+  handleArea: { height: 28, alignItems: "center", justifyContent: "center", zIndex: 1 },
   handle: { width: 40, height: 5, borderRadius: radius.radiusFull },
-  sheetInner: { width: "100%", maxWidth: 520, alignSelf: "center" },
+  sheetInner: { width: "100%", maxWidth: 520, alignSelf: "center", zIndex: 0 },
   statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.brandBlue },
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.space3 },
   brandSide: { flex: 1, flexDirection: "row", alignItems: "center" },

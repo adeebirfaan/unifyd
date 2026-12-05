@@ -24,9 +24,14 @@ import {
 } from "@/components/home/DeckCards";
 import { ShadePicker } from "@/components/home/ShadePicker";
 import { PoofAssistant } from "@/components/poof/PoofAssistant";
+import { NotificationBell } from "@/components/home/NotificationBell";
+import { StreakMilestoneCard } from "@/components/home/StreakMilestoneCard";
+import { StreakStrip } from "@/components/home/StreakStrip";
 import { PoofPill } from "@/components/poof/PoofPill";
 import { Screen } from "@/components/Screen";
 import { useCheckInInvite } from "@/hooks/useCheckInInvite";
+import { useNotificationBadge } from "@/hooks/useNotificationBadge";
+import { useStreak } from "@/hooks/useStreak";
 import { useReflectionInvite } from "@/hooks/useReflectionInvite";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
@@ -71,6 +76,8 @@ export default function HomeScreen() {
   const [picking, setPicking] = useState<ModuleCardKey | null>(null);
   const [poofOpen, setPoofOpen] = useState(false);
   const [invite, dismissInvite] = useCheckInInvite(userId);
+  const unseenNotifications = useNotificationBadge(userId);
+  const [streak, dismissMilestone] = useStreak(userId);
   const [reflectNotNow, snoozeReflect] = useReflectionInvite(userId);
   // Re-read on each visit so the greeting stays right if the app stays open across periods.
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -176,8 +183,10 @@ export default function HomeScreen() {
               />
             </View>
             <PoofPill onPress={() => setPoofOpen(true)} />
-            {/* Right slot keeps the pill centred; the notifications bell goes here (next phase). */}
-            <View style={[styles.brandSide, styles.brandSideEnd]} />
+            {/* The bell balances the logo, so the pill stays centred. */}
+            <View style={[styles.brandSide, styles.brandSideEnd]}>
+              <NotificationBell unseen={unseenNotifications} onPress={() => router.push("/notifications")} />
+            </View>
           </View>
           <View style={styles.greetingRow}>
             <Text style={[styles.greeting, { color: colors.white }]}>
@@ -219,6 +228,8 @@ export default function HomeScreen() {
               </View>
             </Pressable>
           </View>
+          {/* The streak strip (2026-12-06) fills the band; it is left out until the streak has loaded. */}
+          {streak && <StreakStrip streak={streak.streak} week={streak.week} onPress={() => router.push("/streak")} />}
         </BrandBand>
 
         {factsState.status === "loading" && (
@@ -323,6 +334,10 @@ export default function HomeScreen() {
               },
             ]}
           />
+        )}
+
+        {streak?.milestone && (
+          <StreakMilestoneCard milestone={streak.milestone} onOpen={() => { dismissMilestone(); router.push("/streak"); }} onClose={dismissMilestone} />
         )}
 
         {/* One wellbeing invite at a time: the reflection (low-mood rule, SRS-FR-1106) comes before the daily check-in (SRS-FR-1104). */}

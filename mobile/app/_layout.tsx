@@ -80,6 +80,8 @@ function RootNavigator() {
         <Stack.Screen name="timetable-entry" />
         <Stack.Screen name="timetable-import" />
         <Stack.Screen name="reminders" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="streak" />
         <Stack.Screen name="focus" />
         <Stack.Screen name="focus-insights" />
         <Stack.Screen name="subscriptions" />

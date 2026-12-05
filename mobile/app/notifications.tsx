@@ -1,0 +1,157 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect } from 'expo-router';
+import type { ComponentProps } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Text } from '@/components/AppText';
+import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { TaskPageHeader } from '@/components/planner/TaskPage';
+import { ShortcutLink } from '@/components/ShortcutLink';
+import { radius, spacing, typography } from '@/constants/theme';
+import { formatExpenseDate } from '@/lib/expenseHistory';
+import { seenAfterOpening, unseenNotifications } from '@/lib/notifications';
+import type { NotificationItem, NotificationKind } from '@/lib/notifications';
+import { loadNotifications, readSeenNotifications, saveSeenNotifications } from '@/lib/notificationsData';
+import { formatTaskDeadline } from '@/lib/tasks';
+import { useAuth } from '@/providers/AuthProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
+import { useI18n } from '@/providers/LanguageProvider';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+type Tone = 'error' | 'warning' | 'accent';
+type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: NotificationItem[]; fresh: ReadonlySet<string> };
+
+// Each kind has its own icon as well as its tone, so meaning never rests on colour alone.
+const LOOK: Record<NotificationKind, { icon: IconName; tone: Tone }> = {
+  taskOverdue: { icon: 'alert-circle-outline', tone: 'error' },
+  budgetOver: { icon: 'warning-outline', tone: 'error' },
+  subscriptionOverdue: { icon: 'refresh-circle-outline', tone: 'error' },
+  subscriptionToday: { icon: 'calendar-outline', tone: 'warning' },
+  taskDue: { icon: 'time-outline', tone: 'accent' },
+  budgetNear: { icon: 'pie-chart-outline', tone: 'warning' },
+  subscriptionSoon: { icon: 'calendar-outline', tone: 'accent' },
+  checkIn: { icon: 'heart-outline', tone: 'accent' },
+};
+
+/**
+ * The notifications inbox (2026-12-06), opened from the bell on Home. Items are worked out on the device
+ * from the student's tasks, subscriptions, budgets and today's check-ins; opening the inbox marks them seen.
+ */
+export default function NotificationsScreen() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const { tokens } = useAppearance();
+  const { language, t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef(0);
+
+  const load = useCallback(async (pull = false) => {
+    const version = ++request.current;
+    if (pull) setRefreshing(true); else setState({ status: 'loading' });
+    try {
+      if (!userId) throw new Error('No session');
+      const [items, seen] = await Promise.all([loadNotifications(userId), readSeenNotifications(userId)]);
+      if (version !== request.current) return;
+      // "New" marks what was unseen when the inbox opened; from now on these count as seen.
+      setState({ status: 'ready', items, fresh: new Set(unseenNotifications(items, seen).map((item) => item.id)) });
+      await saveSeenNotifications(userId, seenAfterOpening(items));
+    } catch {
+      if (version === request.current) setState({ status: 'error' });
+    } finally {
+      if (version === request.current) setRefreshing(false);
+    }
+  }, [userId]);
+
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => { ++request.current; };
+  }, [load]));
+
+  const tone = (value: Tone) => value === 'error' ? tokens.cardErrorText : value === 'warning' ? tokens.cardWarningText : tokens.brandCyan;
+
+  const copy = (item: NotificationItem): { title: string; detail: string } => {
+    const name = item.name ?? '';
+    const period = item.budget?.period === 'weekly' ? 'Weekly' : 'Monthly';
+    switch (item.kind) {
+      case 'taskOverdue': return { title: t('notifications.taskOverdue', { name }), detail: t('notifications.taskWhen', { time: formatTaskDeadline(item.date!, language) }) };
+      case 'taskDue': return { title: t('notifications.taskDue', { name }), detail: t('notifications.taskWhen', { time: formatTaskDeadline(item.date!, language) }) };
+      case 'budgetOver': return { title: t(`notifications.budgetOver${period}`), detail: t('notifications.budgetUsed', { percent: item.budget!.percent }) };
+      case 'budgetNear': return { title: t(`notifications.budgetNear${period}`), detail: t('notifications.budgetUsed', { percent: item.budget!.percent }) };
+      case 'subscriptionOverdue': return { title: t('notifications.subscriptionOverdue', { name }), detail: t('notifications.subscriptionWhen', { date: formatExpenseDate(item.date!, language) }) };
+      case 'subscriptionToday': return { title: t('notifications.subscriptionToday', { name }), detail: t('notifications.subscriptionWhen', { date: formatExpenseDate(item.date!, language) }) };
+      case 'subscriptionSoon': return { title: t('notifications.subscriptionSoon', { name }), detail: t('notifications.subscriptionWhen', { date: formatExpenseDate(item.date!, language) }) };
+      case 'checkIn': return { title: t('wellbeing.invite.title'), detail: t('notifications.checkInHint') };
+    }
+  };
+
+  const open = (item: NotificationItem) => {
+    if (item.taskId) router.push({ pathname: '/task-detail', params: { id: item.taskId } });
+    else if (item.kind === 'budgetOver' || item.kind === 'budgetNear') router.navigate('/(tabs)/wallet');
+    else if (item.kind === 'checkIn') router.navigate('/(tabs)/mind');
+    else router.push('/subscriptions');
+  };
+
+  const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
+
+  return <ScrollView style={{ backgroundColor: tokens.screenBackground }}
+    contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}
+    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
+    <TaskPageHeader titleKey="notifications.title" />
+
+    {state.status === 'loading' && <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('notifications.loading')}</Text></View>}
+    {state.status === 'error' && <View style={card}>
+      <Text style={[styles.muted, { color: tokens.cardText }]} accessibilityRole="alert">{t('notifications.loadError')}</Text>
+      <PrimaryButton onPress={() => { void load(); }}>{t('notifications.retry')}</PrimaryButton>
+    </View>}
+
+    {state.status === 'ready' && state.items.length === 0 && <View testID="notifications-empty" style={[card, styles.empty]}>
+      <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="checkmark-done-outline" size={26} color={tokens.brandCyan} /></View>
+      <Text style={[styles.emptyTitle, { color: tokens.cardText }]}>{t('notifications.empty')}</Text>
+      <Text style={[styles.muted, styles.center, { color: tokens.cardMutedText }]}>{t('notifications.emptyHint')}</Text>
+    </View>}
+
+    {state.status === 'ready' && state.items.length > 0 && <View testID="notifications-list" style={styles.list}>
+      {state.items.map((item) => {
+        const { title, detail } = copy(item);
+        const fresh = state.fresh.has(item.id);
+        const look = LOOK[item.kind];
+        return <Pressable key={item.id} testID={`notification-${item.kind}`} accessibilityRole="button"
+          accessibilityLabel={`${fresh ? `${t('notifications.new')}. ` : ''}${title}${/[.?!]$/.test(title) ? '' : '.'} ${detail}`} onPress={() => open(item)}
+          style={({ pressed }) => [styles.item, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
+          <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={look.icon} size={20} color={tone(look.tone)} /></View>
+          <View style={styles.itemCopy}>
+            <Text style={[styles.itemTitle, { color: tokens.cardText }]} numberOfLines={2}>{title}</Text>
+            <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{detail}</Text>
+          </View>
+          {fresh && <View style={[styles.newBadge, { backgroundColor: tokens.cardElevated }]}><Text style={[styles.newText, { color: tokens.brandCyan }]}>{t('notifications.new')}</Text></View>}
+          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
+        </Pressable>;
+      })}
+    </View>}
+
+    {state.status !== 'loading' && <ShortcutLink icon="notifications-outline" label={t('notifications.history')} onPress={() => router.push('/reminders')} testID="notifications-history" />}
+  </ScrollView>;
+}
+
+const styles = StyleSheet.create({
+  content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
+  card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 },
+  muted: { ...typography.body, lineHeight: 22 },
+  center: { textAlign: 'center' },
+  empty: { alignItems: 'center', gap: spacing.space3 },
+  emptyIcon: { width: 52, height: 52, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { ...typography.sectionTitle, textAlign: 'center' },
+  list: { gap: spacing.space2 },
+  item: { borderRadius: radius.radiusMd, borderWidth: 1, padding: spacing.space4, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, minHeight: 68 },
+  pressed: { opacity: 0.85 },
+  iconWrap: { width: 40, height: 40, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  itemCopy: { flex: 1, gap: 2 },
+  itemTitle: { ...typography.body, fontWeight: '600' },
+  meta: { ...typography.label, lineHeight: 18 },
+  newBadge: { borderRadius: radius.radiusFull, paddingHorizontal: spacing.space2, paddingVertical: 2 },
+  newText: { ...typography.label, fontWeight: '700' },
+});

@@ -42,8 +42,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { ...typography.sectionTitle },
   body: { ...typography.label },
-  // Buttons keep their natural width on the left, so Home's floating Poof launcher never covers them.
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space3, paddingRight: 72 },
+  // Buttons keep their natural width on the left.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space3 },
   button: { minHeight: 48, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space5 },
   fit: { minHeight: 48, paddingHorizontal: spacing.space4 },
   label: { ...typography.body, fontWeight: '700' },

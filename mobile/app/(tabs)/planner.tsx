@@ -138,7 +138,7 @@ export default function PlannerScreen() {
     <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setNow(new Date()); void loadTasks(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
-      <BrandBand><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.planner')}</Text></BrandBand>
+      <BrandBand poof><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.planner')}</Text></BrandBand>
 
       {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
       {statusError && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{t('task.statusError')}</Text>}

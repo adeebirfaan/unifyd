@@ -41,6 +41,13 @@ async function signIn(page: Page) {
 }
 
 const strip = (page: Page) => page.getByTestId('home-streak').filter({ visible: true });
+const chip = (page: Page) => page.getByTestId('home-streak-chip').filter({ visible: true });
+const top = async (page: Page, id: string) => (await page.getByTestId(id).filter({ visible: true }).first().boundingBox())!;
+/** Opens the folded strip from its chip and waits until the sheet has moved below it. */
+async function openStrip(page: Page) {
+  await chip(page).click();
+  await expect.poll(async () => (await top(page, 'home-sheet')).y - ((await top(page, 'home-streak')).y + (await top(page, 'home-streak')).height)).toBeGreaterThanOrEqual(0);
+}
 
 test('the strip in the band counts any of the four activities, marks this week, and says today counts', async ({ page }) => {
   // Three days in a row from three different sources; one older day after a gap does not join the run.
@@ -49,13 +56,32 @@ test('the strip in the band counts any of the four activities, marks this week, 
   const thisWeek = [0, 1, 2, 5].filter((back) => back <= weekdayIndex).length;
   await expect(strip(page)).toHaveAttribute('aria-label', `3-day streak. ${thisWeek} of 7 days this week. Opens your streak calendar.`);
   await expect(strip(page)).toContainText('Today counts. Nice work.');
-  // The strip sits inside the blue band, under the greeting.
-  const band = (await page.getByTestId('brand-band').filter({ visible: true }).first().boundingBox())!;
+  await openStrip(page);
   const box = (await strip(page).boundingBox())!;
   const greeting = (await page.getByText(/^Good (morning|afternoon|evening),/).boundingBox())!;
   expect(box.y).toBeGreaterThan(greeting.y + greeting.height - 1);
-  expect(box.y + box.height).toBeLessThanOrEqual(band.y + band.height);
   await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
+});
+
+test('by default the sheet covers the strip, leaving the flame and count under the greeting; the chip and handle open and fold it', async ({ page }) => {
+  await mockActivity(page, { expenses: [0], moods: [1], tasks: [2] });
+  await signIn(page);
+  // The flame is an icon-font glyph on web, so only the end of the text is the count.
+  await expect(chip(page)).toHaveText(/3$/);
+  await expect(chip(page)).toHaveAttribute('aria-label', '3-day streak. Shows this week.');
+  // Folded: the chip sits under the greeting, lined up with it, and the sheet starts just below the chip, over the strip.
+  await expect.poll(async () => (await top(page, 'home-sheet')).y).toBeLessThan((await top(page, 'home-streak')).y + 56);
+  const greeting = (await page.getByText(/^Good (morning|afternoon|evening),/).boundingBox())!;
+  const chipBox = (await chip(page).boundingBox())!;
+  expect(chipBox.y).toBeGreaterThan(greeting.y + greeting.height - 1);
+  expect(Math.abs(chipBox.x - greeting.x)).toBeLessThan(2);
+  expect((await top(page, 'home-sheet')).y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height);
+  await expect(page.getByTestId('home-sheet-handle')).toHaveAttribute('aria-label', 'Show your streak week');
+
+  await openStrip(page);
+  await expect(page.getByTestId('home-sheet-handle')).toHaveAttribute('aria-label', 'Hide your streak week');
+  await page.getByTestId('home-sheet-handle').click();
+  await expect.poll(async () => (await top(page, 'home-sheet')).y).toBeLessThan((await top(page, 'home-streak')).y + 56);
 });
 
 test('with nothing logged the strip invites a start; yesterday alone keeps the streak with a gentle nudge', async ({ page }) => {
@@ -86,6 +112,7 @@ test('reaching 7 days shows Poof celebrating once; Close hides it for good', asy
 test('the streak screen shows the count, longest run, next milestone and a month calendar with bounded arrows', async ({ page }) => {
   await mockActivity(page, { expenses: [0], moods: [1], tasks: [2], focus: [10, 11, 12, 13] });
   await signIn(page);
+  await openStrip(page);
   await strip(page).click();
   await expect(page).toHaveURL(/\/streak/);
   await expect(page.getByTestId('streak-count')).toHaveText('3');

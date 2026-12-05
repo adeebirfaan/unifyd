@@ -62,3 +62,26 @@ const styles = StyleSheet.create({
   circleFuture: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' },
   circleToday: { borderColor: colors.white, borderWidth: 2 },
 });
+
+export const STREAK_CHIP_HEIGHT = 32;
+
+/**
+ * The folded streak (2026-12-06): a small pill under the greeting with the flame and the count, shown while Home's
+ * sheet covers the strip. Tapping it opens the strip.
+ */
+export function StreakChip({ days, onPress }: { days: number; onPress: () => void }) {
+  const { t } = useI18n();
+  const title = days === 0 ? t('streak.start') : days === 1 ? t('streak.countOne') : t('streak.countMany', { count: days });
+  return (
+    <Pressable testID="home-streak-chip" accessibilityRole="button" accessibilityLabel={t('streak.chipLabel', { streak: title })}
+      hitSlop={6} onPress={onPress} style={({ pressed }) => [chip.pill, pressed && styles.pressed]}>
+      <Ionicons name="flame" size={18} color={FLAME} />
+      <Text style={chip.count}>{days}</Text>
+    </Pressable>
+  );
+}
+
+const chip = StyleSheet.create({
+  pill: { height: STREAK_CHIP_HEIGHT, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, paddingRight: 14, borderRadius: radius.radiusFull, backgroundColor: 'rgba(255,255,255,0.18)' },
+  count: { ...typography.body, fontWeight: '700', color: colors.white },
+});

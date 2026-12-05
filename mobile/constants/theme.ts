@@ -63,6 +63,8 @@ export const semanticThemes = {
     // Floating surfaces (toasts): fill and shadow strength.
     raisedBackground: colors.surfaceElevated,
     raisedShadowOpacity: 0.35,
+    // The grey handle on a sheet that can be dragged (Home's sheet over the band).
+    sheetHandle: '#4A4A55',
     // Bar charts: the highlighted bar (today, top subject) and the other bars.
     chartHighlight: colors.brandCyan,
     chartBar: colors.brandBlue,
@@ -107,6 +109,8 @@ export const semanticThemes = {
     // Floating surfaces (toasts): white with a soft shadow on the light page.
     raisedBackground: colors.white,
     raisedShadowOpacity: 0.12,
+    // The grey handle on a sheet that can be dragged (Home's sheet over the band).
+    sheetHandle: '#C4CAD3',
     // Bar charts on white: strong blue for the highlighted bar, a lighter blue (3.2:1 on white) for the others.
     chartHighlight: '#0066DB',
     chartBar: '#4F93E5',

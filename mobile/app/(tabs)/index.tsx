@@ -2,14 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ScrollViewInstance } from "react-native";
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Pressable,
   RefreshControl,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/AppText";
 import { BrandBand } from "@/components/BrandBand";
 import { Avatar } from "@/components/Avatar";
@@ -26,9 +30,8 @@ import { ShadePicker } from "@/components/home/ShadePicker";
 import { PoofAssistant } from "@/components/poof/PoofAssistant";
 import { NotificationBell } from "@/components/home/NotificationBell";
 import { StreakMilestoneCard } from "@/components/home/StreakMilestoneCard";
-import { StreakStrip } from "@/components/home/StreakStrip";
+import { STREAK_CHIP_HEIGHT, StreakChip, StreakStrip } from "@/components/home/StreakStrip";
 import { PoofPill } from "@/components/poof/PoofPill";
-import { Screen } from "@/components/Screen";
 import { useCheckInInvite } from "@/hooks/useCheckInInvite";
 import { useNotificationBadge } from "@/hooks/useNotificationBadge";
 import { useStreak } from "@/hooks/useStreak";
@@ -78,6 +81,38 @@ export default function HomeScreen() {
   const [invite, dismissInvite] = useCheckInInvite(userId);
   const unseenNotifications = useNotificationBadge(userId);
   const [streak, dismissMilestone] = useStreak(userId);
+  // Home's sheet (2026-12-06): the white page slides over the pinned blue band. By default it covers the streak strip,
+  // leaving the small chip under the greeting; pulling the sheet down (or tapping the chip or handle) shows the strip.
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const offset = useRef(0);
+  const touched = useRef(false);
+  const [stripHeight, setStripHeight] = useState(0);
+  const [stripOpen, setStripOpen] = useState(false);
+  // How far the sheet travels between covering the strip and showing it.
+  const fold = streak && stripHeight > 0 ? Math.max(0, stripHeight - STREAK_CHIP_HEIGHT) : 0;
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => { offset.current = value; });
+    return () => scrollY.removeListener(id);
+  }, [scrollY]);
+  useEffect(() => {
+    if (fold <= 0 || touched.current) return;
+    // Start folded once the strip is measured (after the layout that added it).
+    const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: fold, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [fold]);
+  const showStrip = (open: boolean) => {
+    touched.current = true;
+    setStripOpen(open);
+    scrollRef.current?.scrollTo({ y: open ? 0 : fold, animated: true });
+  };
+  const settle = () => { if (fold > 0) setStripOpen(offset.current < fold / 2); };
+  const range = Math.max(fold, 1);
+  const stripOpacity = scrollY.interpolate({ inputRange: [0, range * 0.7], outputRange: [1, 0], extrapolate: "clamp" });
+  const stripScale = scrollY.interpolate({ inputRange: [0, range], outputRange: [1, 0.96], extrapolate: "clamp" });
+  const chipOpacity = scrollY.interpolate({ inputRange: [range * 0.4, range], outputRange: [0, 1], extrapolate: "clamp" });
   const [reflectNotNow, snoozeReflect] = useReflectionInvite(userId);
   // Re-read on each visit so the greeting stays right if the app stays open across periods.
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -155,22 +190,36 @@ export default function HomeScreen() {
     router.navigate(path);
 
   return (
-    <View style={styles.page}>
-      <Screen
-        flush
+    <View style={[styles.page, { backgroundColor: tokens.screenBackground }]}>
+      <Animated.ScrollView
+        ref={scrollRef}
+        testID="home-scroll"
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        snapToOffsets={fold > 0 ? [0, fold] : undefined}
+        snapToEnd={false}
+        decelerationRate={fold > 0 ? "fast" : "normal"}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+        onScrollBeginDrag={() => { touched.current = true; }}
+        onScrollEndDrag={settle}
+        onMomentumScrollEnd={settle}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={tokens.brandCyan}
+            tintColor={colors.white}
             colors={[tokens.brandBlue]}
           />
         }
       >
+        {/* The band stays pinned (it moves down exactly as far as the page scrolls), under the sheet that follows it. */}
+        <Animated.View style={[styles.bandLayer, { transform: [{ translateY: scrollY }] }]}>
         {/* Brand band (2026-12 colour revamp): white logo, the Poof pill at the centre (2026-12-06), then the greeting and avatar. */}
-        <BrandBand>
+        <BrandBand backdrop>
           <View style={styles.brandRow}>
             <View style={styles.brandSide}>
               <Image
@@ -228,9 +277,30 @@ export default function HomeScreen() {
               </View>
             </Pressable>
           </View>
-          {/* The streak strip (2026-12-06) fills the band; it is left out until the streak has loaded. */}
-          {streak && <StreakStrip streak={streak.streak} week={streak.week} onPress={() => router.push("/streak")} />}
+          {/* The streak (2026-12-06): the full strip and the small chip share one place; the sheet's position cross-fades them.
+              Both are left out until the streak has loaded. */}
+          {streak && (
+            <View>
+              <Animated.View pointerEvents={stripOpen ? "auto" : "none"} accessibilityElementsHidden={!stripOpen} importantForAccessibility={stripOpen ? "auto" : "no-hide-descendants"}
+                onLayout={(event) => setStripHeight(event.nativeEvent.layout.height)} style={{ opacity: stripOpacity, transform: [{ scale: stripScale }] }}>
+                <StreakStrip streak={streak.streak} week={streak.week} onPress={() => router.push("/streak")} />
+              </Animated.View>
+              <Animated.View pointerEvents={stripOpen ? "none" : "box-none"} accessibilityElementsHidden={stripOpen} importantForAccessibility={stripOpen ? "no-hide-descendants" : "auto"}
+                style={[styles.chipLayer, { opacity: chipOpacity }]}>
+                <StreakChip days={streak.streak.days} onPress={() => showStrip(true)} />
+              </Animated.View>
+            </View>
+          )}
         </BrandBand>
+        </Animated.View>
+
+        <View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, minHeight: windowHeight }]}>
+          {/* The grey handle says the sheet moves; tapping it does the same as dragging, for screen readers too. */}
+          <Pressable testID="home-sheet-handle" accessibilityRole="button" disabled={fold <= 0}
+            accessibilityLabel={t(stripOpen ? "home.sheetHideStreak" : "home.sheetShowStreak")} onPress={() => showStrip(!stripOpen)} style={styles.handleArea}>
+            <View style={[styles.handle, { backgroundColor: tokens.sheetHandle }]} />
+          </Pressable>
+          <View style={styles.sheetInner}>
 
         {factsState.status === "loading" && (
           <View
@@ -387,7 +457,11 @@ export default function HomeScreen() {
           }}
           onClose={() => setPicking(null)}
         />
-      </Screen>
+          </View>
+        </View>
+      </Animated.ScrollView>
+      {/* Keeps the status bar on blue when the sheet slides up past it. */}
+      <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
       <PoofAssistant visible={poofOpen} onClose={() => setPoofOpen(false)} />
     </View>
   );
@@ -395,6 +469,15 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: colors.brandBlue },
+  scrollContent: { flexGrow: 1 },
+  bandLayer: { zIndex: 0 },
+  chipLayer: { position: "absolute", top: 0, left: 0 },
+  sheet: { zIndex: 1, borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, paddingHorizontal: spacing.space6, paddingBottom: 112 },
+  handleArea: { height: 28, alignItems: "center", justifyContent: "center" },
+  handle: { width: 40, height: 5, borderRadius: radius.radiusFull },
+  sheetInner: { width: "100%", maxWidth: 520, alignSelf: "center" },
+  statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.brandBlue },
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.space3 },
   brandSide: { flex: 1, flexDirection: "row", alignItems: "center" },
   brandSideEnd: { justifyContent: "flex-end" },

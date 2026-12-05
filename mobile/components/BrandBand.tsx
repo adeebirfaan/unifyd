@@ -19,7 +19,8 @@ const LIP = spacing.space6;
  * While the page is focused the status bar icons are white: a `StatusBar` rendered only then outranks the root layout's
  * dark one (an imperative style call was overridden by it on iOS), and unmounting it on blur restores the root style.
  */
-export function BrandBand({ children, testID = 'brand-band' }: { children: ReactNode; testID?: string }) {
+/** `backdrop`: Home's band behind its sheet (2026-12-06): no side bleed and no lip; the sheet draws its own rounded top. */
+export function BrandBand({ children, testID = 'brand-band', backdrop = false }: { children: ReactNode; testID?: string; backdrop?: boolean }) {
   const insets = useSafeAreaInsets();
   const { tokens } = useAppearance();
   const [focused, setFocused] = useState(false);
@@ -28,10 +29,10 @@ export function BrandBand({ children, testID = 'brand-band' }: { children: React
     return () => setFocused(false);
   }, []));
   return (
-    <View style={styles.bleed}>
+    <View style={backdrop ? undefined : styles.bleed}>
       {focused && <StatusBar style="light" />}
-      <View testID={testID} style={[styles.band, { paddingTop: insets.top + spacing.space2 }]}>{children}</View>
-      <View style={[styles.lip, { backgroundColor: tokens.screenBackground }]} />
+      <View testID={testID} style={[styles.band, { paddingTop: insets.top + spacing.space2 }, backdrop && styles.backdropBand]}>{children}</View>
+      {!backdrop && <View style={[styles.lip, { backgroundColor: tokens.screenBackground }]} />}
     </View>
   );
 }
@@ -39,5 +40,6 @@ export function BrandBand({ children, testID = 'brand-band' }: { children: React
 const styles = StyleSheet.create({
   bleed: { marginHorizontal: -spacing.space6 },
   band: { backgroundColor: colors.brandBlue, paddingHorizontal: spacing.space6, paddingBottom: LIP + spacing.space4, gap: spacing.space3 },
+  backdropBand: { paddingBottom: spacing.space4 },
   lip: { height: LIP, marginTop: -LIP, borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg },
 });

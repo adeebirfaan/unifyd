@@ -53,11 +53,13 @@ Run `npm run typecheck`, `npm test`, and `npm run build` to verify the service. 
 `POST /api/insights/generate` requires the same bearer token and a JSON body `{ "language": "en" | "ms", "timeZone": "Asia/Kuala_Lumpur" }`.
 
 1. The service reads only that student's records, using their own token, so database row-level security still applies.
-2. It calculates verified finance, task, and wellbeing facts.
+2. It calculates verified facts: spending this month and this Monday–Sunday week (against the monthly and weekly budgets), task counts, Focus minutes and rounds this week, and 7-day mood and stress.
 3. It sends Groq only aggregate numbers: no task titles, subjects, notes, names, or dates.
-4. It returns the facts plus a validated summary, or `summary: null` with a `fallbackReason`.
+4. It returns the facts plus a validated summary with four sections (`finance`, `academic`, `focus`, `wellness`), or `summary: null` with a `fallbackReason`.
 
-To enable summaries, create a key at console.groq.com and set `GROQ_API_KEY` in the ignored `server/.env`. `GROQ_MODEL` defaults to `openai/gpt-oss-20b`. Without a key, the endpoint returns facts with `fallbackReason: "not_configured"`, and the app shows its fallback message. The startup log states whether AI summaries are enabled. Automated tests use fake data loaders and a fake Groq client; they never call Groq.
+Each signed-in session may request 20 summaries per 10 minutes (`429 RATE_LIMITED`). The app asks only when the student taps "Summarise my week" in Poof's sheet; on any fallback it shows a rule-based quick summary built on the device.
+
+To enable summaries, create a key at console.groq.com and set `GROQ_API_KEY` in the ignored `server/.env`. `GROQ_MODEL` defaults to `openai/gpt-oss-20b`. Without a key, the endpoint returns facts with `fallbackReason: "not_configured"`, and the app shows its quick summary. The startup log states whether AI summaries are enabled. Automated tests use fake data loaders and a fake Groq client; they never call Groq.
 
 ## Poof chat
 

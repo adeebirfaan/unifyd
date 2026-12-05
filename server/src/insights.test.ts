@@ -4,7 +4,7 @@ import request from 'supertest';
 
 import { createApp } from './app.js';
 import { buildInsightFacts, startOfLocalDay } from './insight-facts.js';
-import type { InsightFacts, MoodRow, TaskRow } from './insight-facts.js';
+import type { FocusRow, InsightFacts, MoodRow, TaskRow } from './insight-facts.js';
 import { groqMessages, groqPayload, validateSummary } from './insight-summary.js';
 
 const KL = 'Asia/Kuala_Lumpur';
@@ -34,8 +34,35 @@ test('finance uses the local calendar month, integer cents, and budget balance',
     monthStart: '2026-11-01', monthEnd: '2026-11-30', expenseCount: 3, spentCents: 2000,
     budgetCents: 50000, remainingCents: 48000, percentUsed: 4,
     topCategories: [{ category: 'food', percent: 99 }, { category: 'transport', percent: 1 }],
+    // Monday 26 Oct to Sunday 1 Nov: the week crosses the month, so 31 Oct counts for the week but not the month.
+    week: { start: '2026-10-26', end: '2026-11-01', spentCents: 11229, budgetCents: null, remainingCents: null, percentUsed: null },
   });
   assert.equal(facts({ monthlyBudget: 10, expenses: [{ amount: 15, category: 'other', expense_date: '2026-11-02' }] }).finance.remainingCents, -500);
+});
+
+test('the weekly budget is compared with this Monday-to-Sunday week only', () => {
+  const week = facts({
+    weeklyBudget: '100.00',
+    expenses: [
+      { amount: '25.50', category: 'food', expense_date: '2026-10-25' }, // Sunday of last week
+      { amount: '30.00', category: 'food', expense_date: '2026-10-26' },
+      { amount: '90.00', category: 'transport', expense_date: '2026-11-01' },
+      { amount: '5.00', category: 'unknown', expense_date: '2026-10-27' }, // not a category, ignored like the month total
+    ],
+  }).finance.week;
+  assert.deepEqual(week, { start: '2026-10-26', end: '2026-11-01', spentCents: 12000, budgetCents: 10000, remainingCents: -2000, percentUsed: 120 });
+});
+
+test('focus counts this week rounds by the local day they ended, in whole minutes', () => {
+  const at = (date: string, time: string) => new Date(`${date}T${time}:00+08:00`).toISOString();
+  const rounds: FocusRow[] = [
+    { focus_seconds: 1500, status: 'completed', ended_at: at('2026-10-26', '00:10') },
+    { focus_seconds: 659, status: 'partial', ended_at: at('2026-10-31', '23:50') },
+    { focus_seconds: 1500, status: 'completed', ended_at: at('2026-10-25', '23:59') }, // last week
+    { focus_seconds: 900, status: 'completed', ended_at: 'not a date' },
+  ];
+  assert.deepEqual(facts({ focusSessions: rounds }).focus, { weekStart: '2026-10-26', weekEnd: '2026-11-01', focusMinutes: 35, rounds: 2, completedRounds: 1 });
+  assert.deepEqual(facts().focus, { weekStart: '2026-10-26', weekEnd: '2026-11-01', focusMinutes: 0, rounds: 0, completedRounds: 0 });
 });
 
 test('academic counts overdue, due-soon, recently completed, and the next deadline', () => {
@@ -77,6 +104,8 @@ const sampleFacts = facts({
   expenses: [{ amount: '1234.50', category: 'food', expense_date: '2026-11-01' }],
   tasks: [{ title: 'Secret thesis title', subject: 'Private subject', deadline: hoursFromNow(5), status: 'pending', completed_at: null }],
   moods: [{ mood_level: 4, stress_level: 2, recorded_at: hoursFromNow(-1) }],
+  weeklyBudget: '150.00',
+  focusSessions: [{ focus_seconds: 3000, status: 'completed', ended_at: hoursFromNow(-3) }, { focus_seconds: 600, status: 'partial', ended_at: hoursFromNow(-2) }],
 });
 const payload = groqPayload(sampleFacts);
 
@@ -86,11 +115,15 @@ test('Groq payload contains aggregates only, never task text', () => {
   assert.ok(!text.includes('Private subject'));
   assert.equal(payload.finance.overBudgetBy, '734.50');
   assert.equal(payload.finance.remaining, null);
+  assert.deepEqual(payload.finance.thisWeek, { period: 'this week, Monday to Sunday', spent: '1234.50', weeklyBudget: '150.00', remaining: null, overBudgetBy: '1084.50', percentOfBudgetUsed: 823 });
+  assert.deepEqual(payload.focus, { period: 'this week, Monday to Sunday', focusMinutes: 60, focusRounds: 2, fullRoundsCompleted: 1 });
+  assert.ok(!text.includes('ended_at') && !text.includes('2026-'), 'no dates or row fields reach Groq');
 });
 
 const good = {
   finance: 'You have spent RM 1,234.50 this month, which is RM 734.50 over your RM 500.00 budget.',
   academic: 'You have 1 pending task, with 1 due in the next 7 days.',
+  focus: 'You focused for 60 minutes this week across 2 rounds, 1 of them a full round.',
   wellness: 'Your 1 check-in this week shows an average mood of 4 and stress of 2.',
 };
 
@@ -102,6 +135,7 @@ test('a Malay request accepts Malay text and rejects an English reply', () => {
   const malay = {
     finance: 'Anda telah membelanjakan RM 1,234.50 bulan ini, melebihi bajet RM 500.00 sebanyak RM 734.50.',
     academic: 'Anda mempunyai 1 tugasan belum mula, dengan 1 tamat dalam 7 hari.',
+    focus: 'Anda fokus selama 60 minit minggu ini dalam 2 pusingan.',
     wellness: 'Purata emosi anda ialah 4 dan tekanan 2 daripada 1 catatan.',
   };
   assert.deepEqual(validateSummary(JSON.stringify(malay), payload, 'ms'), malay);
@@ -119,13 +153,16 @@ test('invented numbers, unsafe language, and malformed shapes are rejected', () 
   reject({ wellness: 'Anda mungkin mengalami kemurungan.' });
   reject({ academic: 'See https://example.com for help.' });
   reject({ extra: 'field' });
+  reject({ focus: 'You focused for 90 minutes this week.' });
+  const { focus: _focus, ...withoutFocus } = good;
+  assert.equal(validateSummary(JSON.stringify(withoutFocus), payload), null);
   reject({ finance: 'x'.repeat(301) });
   reject({ finance: '' });
   assert.equal(validateSummary('not json', payload), null);
 });
 
 type Call = { messages: unknown };
-function insightApp(options: { summarize?: ((messages: unknown) => Promise<string>) | null; loadFails?: boolean } = {}) {
+function insightApp(options: { summarize?: ((messages: unknown) => Promise<string>) | null; loadFails?: boolean; rateLimit?: { max: number; windowMs: number } } = {}) {
   const calls: Call[] = [];
   const loads: { token: string; timeZone: string }[] = [];
   const app = createApp({
@@ -133,6 +170,7 @@ function insightApp(options: { summarize?: ((messages: unknown) => Promise<strin
     detectText: async () => '',
     insights: {
       now: () => now,
+      rateLimit: options.rateLimit,
       loadFacts: async (token, timeZone) => {
         loads.push({ token, timeZone });
         if (options.loadFails) throw new Error('database down');
@@ -190,6 +228,15 @@ test('invalid time zones and unavailable data return safe errors', async () => {
   const failed = await post(insightApp({ loadFails: true }).app).expect(503);
   assert.equal(failed.body.error.code, 'FACTS_UNAVAILABLE');
   assert.ok(!JSON.stringify(failed.body).includes('database down'));
+});
+
+test('summary requests are rate limited per session before any data is loaded', async () => {
+  const { app, loads } = insightApp({ rateLimit: { max: 2, windowMs: 60_000 } });
+  await post(app).expect(200);
+  await post(app).expect(200);
+  const limited = await post(app).expect(429);
+  assert.equal(limited.body.error.code, 'RATE_LIMITED');
+  assert.equal(loads.length, 2);
 });
 
 test('Expo Web preflight is allowed for the insights endpoint', async () => {

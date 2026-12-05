@@ -44,6 +44,8 @@ export type InsightDependencies = {
   loadFacts: (token: string, timeZone: string, now: Date) => Promise<{ userId: string; facts: InsightFacts }>;
   /** Null when no Groq key is configured; the endpoint then returns facts with a fallback. */
   summarize: ((messages: ReturnType<typeof groqMessages>) => Promise<string>) | null;
+  /** Requests allowed per signed-in session within the window; protects the shared AI key. */
+  rateLimit?: { max: number; windowMs: number };
   now?: () => Date;
 };
 
@@ -67,6 +69,7 @@ type FallbackReason = 'not_configured' | 'unavailable' | 'invalid_response';
 type PoofFallbackReason = FallbackReason | 'safety';
 const POOF_RATE_LIMIT = { max: 30, windowMs: 10 * 60 * 1000 };
 const CATEGORY_RATE_LIMIT = { max: 60, windowMs: 10 * 60 * 1000 };
+const INSIGHTS_RATE_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
 const SUMMARY_CACHE_MS = 10 * 60 * 1000;
 
 function actualMime(buffer: Buffer): string | null {
@@ -114,6 +117,7 @@ export function createApp({ verifyToken, detectText, insights, poof, readTimetab
   // Recent Poof request times per session, keyed by a hash so raw tokens are never kept.
   const poofRequests = new Map<string, number[]>();
   const categoryRequests = new Map<string, number[]>();
+  const insightRequests = new Map<string, number[]>();
   app.use(['/api/ocr/receipt', '/api/insights/generate', '/api/timetable/import', '/api/poof/chat', '/api/ml/expense-category-suggestion'], (request, response, next) => {
     const origin = request.header('origin');
     const configured = (process.env.OCR_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
@@ -222,6 +226,9 @@ export function createApp({ verifyToken, detectText, insights, poof, readTimetab
     if (!isValidTimeZone(timeZone)) return errorResponse(response, 400, 'INVALID_REQUEST', 'Send a valid time zone.');
 
     const now = insights.now?.() ?? new Date();
+    if (!allowRequest(insightRequests, token, now.getTime(), insights.rateLimit ?? INSIGHTS_RATE_LIMIT)) {
+      return errorResponse(response, 429, 'RATE_LIMITED', 'Too many summary requests. Please wait a moment.');
+    }
     let loaded: Awaited<ReturnType<InsightDependencies['loadFacts']>>;
     try {
       loaded = await insights.loadFacts(token, timeZone, now);

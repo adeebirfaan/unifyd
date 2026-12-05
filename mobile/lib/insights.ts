@@ -1,21 +1,22 @@
 import type { LanguagePreference } from '@/constants/i18n';
 import { ocrBaseUrl } from '@/lib/receiptOcr';
 import { supabase } from '@/lib/supabase';
+import { WEEK_SUMMARY_SECTIONS } from '@/lib/weekSummary';
+import type { WeekSummaryText } from '@/lib/weekSummary';
 
-export type InsightSummary = { finance: string; academic: string; wellness: string };
-export type InsightResult =
-  | { source: 'ai'; summary: InsightSummary }
-  | { source: 'fallback'; reason: 'not_configured' | 'unavailable' | 'invalid_response' | 'server_unreachable' };
+export type InsightSummary = WeekSummaryText;
+export type InsightFallbackReason = 'not_configured' | 'unavailable' | 'invalid_response' | 'server_unreachable' | 'rate_limited';
+export type InsightResult = { source: 'ai'; summary: InsightSummary } | { source: 'fallback'; reason: InsightFallbackReason };
 
 function isSummary(value: unknown): value is InsightSummary {
   if (!value || typeof value !== 'object') return false;
   const record = value as Record<string, unknown>;
-  return ['finance', 'academic', 'wellness'].every((key) => typeof record[key] === 'string' && (record[key] as string).length > 0);
+  return WEEK_SUMMARY_SECTIONS.every((key) => typeof record[key] === 'string' && (record[key] as string).length > 0);
 }
 
 /**
  * Asks the Unifyd server for a validated AI summary. Any failure becomes a
- * fallback result: the Home facts never depend on this request.
+ * fallback result, and Poof then shows the rule-based quick summary instead.
  */
 export async function requestInsightSummary(language: LanguagePreference): Promise<InsightResult> {
   const baseUrl = ocrBaseUrl();
@@ -32,6 +33,7 @@ export async function requestInsightSummary(language: LanguagePreference): Promi
       body: JSON.stringify({ language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       signal: controller.signal,
     });
+    if (response.status === 429) return { source: 'fallback', reason: 'rate_limited' };
     if (!response.ok) return { source: 'fallback', reason: 'unavailable' };
     const body = await response.json() as { source?: unknown; summary?: unknown; fallbackReason?: unknown };
     if (body.source === 'ai' && isSummary(body.summary)) return { source: 'ai', summary: body.summary };

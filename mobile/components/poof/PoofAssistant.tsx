@@ -12,6 +12,7 @@ import { PoofMessage } from '@/components/poof/PoofMessage';
 import type { PoofChatMessage, PoofReplyMessage } from '@/components/poof/PoofMessage';
 import { PoofSummary } from '@/components/poof/PoofSummary';
 import type { PoofSummaryState } from '@/components/poof/PoofSummary';
+import { WeekSummary } from '@/components/poof/WeekSummary';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, semanticThemes, spacing, typography } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -84,6 +85,8 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
   const [messages, setMessages] = useState<PoofChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  // Each opening starts the week summary fresh (it is generated only when tapped).
+  const [openCount, setOpenCount] = useState(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const followLatest = useRef(false);
   const factsRequest = useRef(0);
@@ -122,6 +125,7 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
   // Fresh data each time the chat opens, so changes made through an action are reflected.
   function handleShow() {
     shown.current = true;
+    setOpenCount((count) => count + 1);
     void loadFacts(false);
     greet();
   }
@@ -201,6 +205,7 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
               {/* Poof says hello first, then shows the summary, then the conversation. */}
               {messages.filter((message) => message.id === 'greeting').map((message) => <PoofMessage key={message.id} message={message} onAction={openAction} />)}
               <PoofSummary state={summary} onRetry={() => { void loadFacts(true); }} onAction={openAction} />
+              {userId && <WeekSummary key={openCount} userId={userId} />}
               {messages.filter((message) => message.id !== 'greeting').map((message) => <PoofMessage key={message.id} message={message} onAction={openAction} />)}
               {thinking && <Thinking reduceMotion={reduceMotion} />}
             </ScrollView>

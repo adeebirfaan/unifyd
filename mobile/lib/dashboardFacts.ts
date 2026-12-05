@@ -16,6 +16,7 @@ export type Direction = 'higher' | 'lower' | 'similar';
 export type DashboardExpense = { amount: number | string; category: string; expense_date: string };
 export type DashboardTask = { title: string; subject: string; deadline: string; status: string; completed_at: string | null };
 export type DashboardMood = { mood_level: number; stress_level: number; recorded_at: string };
+export type DashboardFocusRound = { focus_seconds: number; status: string; ended_at: string };
 
 export type DashboardFacts = {
   finance: {
@@ -27,6 +28,8 @@ export type DashboardFacts = {
     remainingCents: number | null;
     percentUsed: number | null;
     topCategories: { category: ExpenseCategory; percent: number }[];
+    // This Monday–Sunday week against the weekly budget, if one is set.
+    week: { start: string; end: string; spentCents: number; budgetCents: number | null; remainingCents: number | null; percentUsed: number | null };
   };
   academic: {
     pending: number;
@@ -45,6 +48,8 @@ export type DashboardFacts = {
     stressVsPrevious: Direction | null;
     repeatedLowMood: boolean;
   };
+  // Synced Focus rounds that ended this Monday–Sunday week (focus time only, never planned time).
+  focus: { weekStart: string; weekEnd: string; focusMinutes: number; rounds: number; completedRounds: number };
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -63,6 +68,12 @@ export function dashboardMonth(now = new Date()) {
   };
 }
 
+/** The local Monday–Sunday week containing `now` (the same week as weekly budgets and Focus insights). */
+export function dashboardWeek(now = new Date()) {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  return { start: isoDate(monday), end: isoDate(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)) };
+}
+
 export function dashboardWellnessWindow(now = new Date()) {
   const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
   return {
@@ -75,21 +86,42 @@ export function dashboardWellnessWindow(now = new Date()) {
 export function buildDashboardFacts(input: {
   expenses: DashboardExpense[];
   monthlyBudget: number | string | null;
+  weeklyBudget?: number | string | null;
   tasks: DashboardTask[];
   moods: DashboardMood[];
+  focusSessions?: DashboardFocusRound[];
   now?: Date;
 }): DashboardFacts {
   const now = input.now ?? new Date();
   const month = dashboardMonth(now);
+  const week = dashboardWeek(now);
 
   const categoryCents = new Map<ExpenseCategory, number>();
   let expenseCount = 0;
+  let weekSpentCents = 0;
   for (const expense of input.expenses) {
-    if (expense.expense_date < month.start || expense.expense_date > month.end) continue;
     const category = CATEGORIES.find((value) => value === expense.category);
     if (!category) continue;
-    categoryCents.set(category, (categoryCents.get(category) ?? 0) + Math.round(Number(expense.amount) * 100));
+    const cents = Math.round(Number(expense.amount) * 100);
+    if (expense.expense_date >= week.start && expense.expense_date <= week.end) weekSpentCents += cents;
+    if (expense.expense_date < month.start || expense.expense_date > month.end) continue;
+    categoryCents.set(category, (categoryCents.get(category) ?? 0) + cents);
     expenseCount++;
+  }
+  const weekBudget = input.weeklyBudget;
+  const weekBudgetCents = weekBudget === null || weekBudget === undefined ? null : Math.round(Number(weekBudget) * 100);
+
+  let focusSeconds = 0;
+  let rounds = 0;
+  let completedRounds = 0;
+  for (const session of input.focusSessions ?? []) {
+    const ended = new Date(session.ended_at);
+    if (Number.isNaN(ended.getTime())) continue;
+    const day = isoDate(ended);
+    if (day < week.start || day > week.end) continue;
+    focusSeconds += Math.max(0, session.focus_seconds);
+    rounds++;
+    if (session.status === 'completed') completedRounds++;
   }
   const spentCents = [...categoryCents.values()].reduce((sum, cents) => sum + cents, 0);
   const budgetCents = input.monthlyBudget === null ? null : Math.round(Number(input.monthlyBudget) * 100);
@@ -132,6 +164,14 @@ export function buildDashboardFacts(input: {
       remainingCents: budgetCents === null ? null : budgetCents - spentCents,
       percentUsed: budgetCents ? round1(spentCents / budgetCents * 100) : null,
       topCategories,
+      week: {
+        start: week.start,
+        end: week.end,
+        spentCents: weekSpentCents,
+        budgetCents: weekBudgetCents,
+        remainingCents: weekBudgetCents === null ? null : weekBudgetCents - weekSpentCents,
+        percentUsed: weekBudgetCents ? round1(weekSpentCents / weekBudgetCents * 100) : null,
+      },
     },
     academic: {
       pending: active.filter((task) => task.status === 'pending').length,
@@ -151,5 +191,6 @@ export function buildDashboardFacts(input: {
       stressVsPrevious: comparable && stress !== null && previousStress !== null ? direction(stress, previousStress) : null,
       repeatedLowMood: lowDays.size >= LOW_MOOD_MIN_DAYS,
     },
+    focus: { weekStart: week.start, weekEnd: week.end, focusMinutes: Math.floor(focusSeconds / 60), rounds, completedRounds },
   };
 }

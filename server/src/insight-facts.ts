@@ -16,6 +16,7 @@ export const RECENTLY_COMPLETED_DAYS = 7;
 export type ExpenseRow = { amount: number | string; category: string; expense_date: string };
 export type TaskRow = { title: string; subject: string; deadline: string; status: string; completed_at: string | null };
 export type MoodRow = { mood_level: number; stress_level: number; recorded_at: string };
+export type FocusRow = { focus_seconds: number; status: string; ended_at: string };
 export type Direction = 'higher' | 'lower' | 'similar';
 
 export type InsightFacts = {
@@ -28,6 +29,8 @@ export type InsightFacts = {
     remainingCents: number | null;
     percentUsed: number | null;
     topCategories: { category: ExpenseCategory; percent: number }[];
+    // This Monday–Sunday week against the weekly budget, if one is set.
+    week: { start: string; end: string; spentCents: number; budgetCents: number | null; remainingCents: number | null; percentUsed: number | null };
   };
   academic: {
     pending: number;
@@ -46,6 +49,8 @@ export type InsightFacts = {
     stressVsPrevious: Direction | null;
     repeatedLowMood: boolean;
   };
+  // Synced Focus rounds that ended this Monday–Sunday week (focus time only, never planned time).
+  focus: { weekStart: string; weekEnd: string; focusMinutes: number; rounds: number; completedRounds: number };
 };
 
 export function isValidTimeZone(value: unknown): value is string {
@@ -94,6 +99,15 @@ export function currentMonth(now: Date, timeZone: string) {
   return { today, start, end };
 }
 
+/** The local Monday–Sunday week containing today (the same week as weekly budgets and Focus insights). */
+export function currentWeek(now: Date, timeZone: string) {
+  const today = localDate(now, timeZone);
+  const [year, month, day] = today.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay();
+  const start = addDays(today, -((weekday + 6) % 7));
+  return { start, end: addDays(start, 6) };
+}
+
 /** Local-day windows used to load and summarise mood check-ins. */
 export function wellnessWindow(now: Date, timeZone: string) {
   const today = localDate(now, timeZone);
@@ -114,22 +128,43 @@ function direction(current: number, previous: number): Direction {
 export function buildInsightFacts(input: {
   expenses: ExpenseRow[];
   monthlyBudget: number | string | null;
+  weeklyBudget?: number | string | null;
   tasks: TaskRow[];
   moods: MoodRow[];
+  focusSessions?: FocusRow[];
   now: Date;
   timeZone: string;
 }): InsightFacts {
   const { now, timeZone } = input;
   const month = currentMonth(now, timeZone);
+  const week = currentWeek(now, timeZone);
 
   const categoryCents = new Map<ExpenseCategory, number>();
   let expenseCount = 0;
+  let weekSpentCents = 0;
   for (const expense of input.expenses) {
-    if (expense.expense_date < month.start || expense.expense_date > month.end) continue;
     if (!(EXPENSE_CATEGORIES as readonly string[]).includes(expense.category)) continue;
+    const cents = Math.round(Number(expense.amount) * 100);
+    if (expense.expense_date >= week.start && expense.expense_date <= week.end) weekSpentCents += cents;
+    if (expense.expense_date < month.start || expense.expense_date > month.end) continue;
     const category = expense.category as ExpenseCategory;
-    categoryCents.set(category, (categoryCents.get(category) ?? 0) + Math.round(Number(expense.amount) * 100));
+    categoryCents.set(category, (categoryCents.get(category) ?? 0) + cents);
     expenseCount++;
+  }
+  const weekBudget = input.weeklyBudget;
+  const weekBudgetCents = weekBudget === null || weekBudget === undefined ? null : Math.round(Number(weekBudget) * 100);
+
+  let focusSeconds = 0;
+  let rounds = 0;
+  let completedRounds = 0;
+  for (const session of input.focusSessions ?? []) {
+    const ended = new Date(session.ended_at);
+    if (Number.isNaN(ended.getTime())) continue;
+    const day = localDate(ended, timeZone);
+    if (day < week.start || day > week.end) continue;
+    focusSeconds += Math.max(0, session.focus_seconds);
+    rounds++;
+    if (session.status === 'completed') completedRounds++;
   }
   const spentCents = [...categoryCents.values()].reduce((sum, cents) => sum + cents, 0);
   const budgetCents = input.monthlyBudget === null ? null : Math.round(Number(input.monthlyBudget) * 100);
@@ -172,6 +207,14 @@ export function buildInsightFacts(input: {
       remainingCents: budgetCents === null ? null : budgetCents - spentCents,
       percentUsed: budgetCents ? round1(spentCents / budgetCents * 100) : null,
       topCategories,
+      week: {
+        start: week.start,
+        end: week.end,
+        spentCents: weekSpentCents,
+        budgetCents: weekBudgetCents,
+        remainingCents: weekBudgetCents === null ? null : weekBudgetCents - weekSpentCents,
+        percentUsed: weekBudgetCents ? round1(weekSpentCents / weekBudgetCents * 100) : null,
+      },
     },
     academic: {
       pending: active.filter((task) => task.status === 'pending').length,
@@ -191,5 +234,6 @@ export function buildInsightFacts(input: {
       stressVsPrevious: comparable && stress !== null && previousStress !== null ? direction(stress, previousStress) : null,
       repeatedLowMood: lowDays.size >= LOW_MOOD_MIN_DAYS,
     },
+    focus: { weekStart: week.start, weekEnd: week.end, focusMinutes: Math.floor(focusSeconds / 60), rounds, completedRounds },
   };
 }

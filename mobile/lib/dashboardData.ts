@@ -1,5 +1,5 @@
-import { buildDashboardFacts, dashboardMonth, dashboardWellnessWindow } from '@/lib/dashboardFacts';
-import type { DashboardExpense, DashboardFacts, DashboardMood, DashboardTask } from '@/lib/dashboardFacts';
+import { buildDashboardFacts, dashboardMonth, dashboardWeek, dashboardWellnessWindow } from '@/lib/dashboardFacts';
+import type { DashboardExpense, DashboardFacts, DashboardFocusRound, DashboardMood, DashboardTask } from '@/lib/dashboardFacts';
 import { supabase } from '@/lib/supabase';
 
 const PAGE_SIZE = 500;
@@ -19,17 +19,41 @@ async function readAll<T>(page: Page<T>): Promise<T[]> {
 /** Reads only the signed-in student's rows needed for Home; RLS remains the boundary. */
 export async function loadDashboardFacts(userId: string, now = new Date()): Promise<DashboardFacts> {
   const month = dashboardMonth(now);
+  const week = dashboardWeek(now);
   const window = dashboardWellnessWindow(now);
-  const [budget, expenses, tasks, moods] = await Promise.all([
+  // One expense query covers both this month and this week (a week can start in the previous month).
+  const expensesFrom = week.start < month.start ? week.start : month.start;
+  const expensesTo = week.end > month.end ? week.end : month.end;
+  const [monthly, weekly, expenses, tasks, moods, focusSessions] = await Promise.all([
     supabase.from('budgets').select('amount').eq('user_id', userId).eq('period_type', 'monthly').eq('period_start', month.start).maybeSingle(),
+    supabase.from('budgets').select('amount').eq('user_id', userId).eq('period_type', 'weekly').eq('period_start', week.start).maybeSingle(),
     readAll<DashboardExpense>((from, to) => supabase.from('expenses').select('amount,category,expense_date')
-      .eq('user_id', userId).gte('expense_date', month.start).lte('expense_date', month.end).order('id').range(from, to)),
+      .eq('user_id', userId).gte('expense_date', expensesFrom).lte('expense_date', expensesTo).order('id').range(from, to)),
     readAll<DashboardTask>((from, to) => supabase.from('tasks').select('title,subject,deadline,status,completed_at')
       .eq('user_id', userId).order('id').range(from, to)),
     readAll<DashboardMood>((from, to) => supabase.from('mood_entries').select('mood_level,stress_level,recorded_at')
       .eq('user_id', userId).gte('recorded_at', window.previousStart.toISOString()).lt('recorded_at', window.endExclusive.toISOString())
       .order('id').range(from, to)),
+    readFocus(userId, week),
   ]);
-  if (budget.error) throw budget.error;
-  return buildDashboardFacts({ expenses, tasks, moods, now, monthlyBudget: (budget.data as { amount: number | string } | null)?.amount ?? null });
+  if (monthly.error) throw monthly.error;
+  const amount = (result: { data: unknown }) => (result.data as { amount: number | string } | null)?.amount ?? null;
+  return buildDashboardFacts({
+    expenses, tasks, moods, focusSessions, now,
+    monthlyBudget: amount(monthly),
+    // A missing weekly budget or Focus table never blocks Home: those facts just stay empty.
+    weeklyBudget: weekly.error ? null : amount(weekly),
+  });
+}
+
+async function readFocus(userId: string, week: { start: string; end: string }): Promise<DashboardFocusRound[]> {
+  const [year, month, day] = week.start.split('-').map(Number);
+  const from = new Date(year, month - 1, day);
+  const to = new Date(year, month - 1, day + 7);
+  try {
+    return await readAll<DashboardFocusRound>((start, end) => supabase.from('focus_sessions').select('focus_seconds,status,ended_at')
+      .eq('user_id', userId).gte('ended_at', from.toISOString()).lt('ended_at', to.toISOString()).order('id').range(start, end));
+  } catch {
+    return [];
+  }
 }

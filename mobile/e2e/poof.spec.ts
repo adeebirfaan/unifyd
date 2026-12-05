@@ -104,6 +104,62 @@ test('Poof greets, summarises real data, answers with AI or rules, and links int
   await expect(sheet(page)).toHaveCount(0);
 });
 
+test('Your week summary is made only on tap, labels AI or quick text, and starts fresh on reopen', async ({ page }) => {
+  await mockPoofData(page);
+  // The device facts behind the quick summary (the same selections as Home), with a weekly budget only.
+  const dashboard: Record<string, string> = { budgets: 'amount', tasks: 'title,subject,deadline,status,completed_at', focus_sessions: 'focus_seconds,status,ended_at' };
+  for (const [table, select] of Object.entries(dashboard)) {
+    await page.route(`**/rest/v1/${table}?*`, async (route: Route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== 'GET' || url.searchParams.get('select') !== select) return route.fallback();
+      const rows = table === 'budgets' ? (url.searchParams.get('period_type') === 'eq.weekly' ? [{ amount: '200.00' }] : [])
+        : table === 'tasks' ? [{ title: 'E2E overdue essay', subject: 'BHE1013', deadline: at(-3), status: 'pending', completed_at: null }]
+          : [{ focus_seconds: 1500, status: 'completed', ended_at: new Date(Date.now() - 60_000).toISOString() }];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+    });
+  }
+  await signIn(page);
+  const summaryRequests: { auth: string | undefined; body: { language: string } }[] = [];
+  let aiMode: 'ai' | 'down' = 'ai';
+  await page.route('**/api/insights/generate', async (route) => {
+    summaryRequests.push({ auth: route.request().headers().authorization, body: route.request().postDataJSON() });
+    if (aiMode === 'down') return route.abort();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      source: 'ai', fallbackReason: null, facts: {},
+      summary: { finance: 'E2E AI money line.', academic: 'E2E AI studies line.', focus: 'E2E AI focus line.', wellness: 'E2E AI mood line.' },
+    }) });
+  });
+
+  await page.getByRole('button', { name: 'Chat with Poof' }).click();
+  const week = sheet(page).getByTestId('poof-week-summary');
+  await expect(week.getByRole('button', { name: 'Summarise my week' })).toBeVisible();
+  expect(summaryRequests, 'nothing is generated until the student taps').toHaveLength(0);
+
+  await week.getByRole('button', { name: 'Summarise my week' }).click();
+  await expect(week.getByTestId('poof-week-source')).toContainText('AI summary');
+  await expect(week.getByTestId('poof-week-focus')).toContainText('E2E AI focus line.');
+  await expect(week).toContainText('Not professional advice.');
+  expect(summaryRequests).toHaveLength(1);
+  expect(summaryRequests[0].auth).toMatch(/^Bearer .+/);
+  expect(summaryRequests[0].body.language).toBe('en');
+
+  // When the AI is unreachable, the app writes the same four sections from the student's own numbers.
+  aiMode = 'down';
+  await week.getByTestId('poof-week-refresh').click();
+  await expect(week.getByTestId('poof-week-source')).toContainText('Quick summary');
+  await expect(week.getByTestId('poof-week-finance')).toContainText('You’ve spent RM 150.00 this month across 2 expenses. This week you’ve used 75% of your RM 200.00 weekly budget, with RM 50.00 left.');
+  await expect(week.getByTestId('poof-week-academic')).toContainText('1 open task: 1 overdue, 0 due in the next 7 days.');
+  await expect(week.getByTestId('poof-week-focus')).toContainText('You focused for 25 min this week in 1 round.');
+  await expect(week.getByTestId('poof-week-wellness')).toContainText('From 1 check-in in the last 7 days, your mood was 4 of 5 and stress 2 of 5.');
+  await expect(week).toContainText('AI isn’t available right now');
+
+  // Reopening Poof starts the summary fresh instead of showing old text.
+  await page.getByTestId('poof-close').click();
+  await page.getByRole('button', { name: 'Chat with Poof' }).click();
+  await expect(sheet(page).getByTestId('poof-week-summary').getByRole('button', { name: 'Summarise my week' })).toBeVisible();
+  await expect(sheet(page).getByTestId('poof-week-source')).toHaveCount(0);
+});
+
 test('Poof shows a retryable error when data cannot load, and closes cleanly', async ({ page }) => {
   let failing = true;
   await page.route('**/rest/v1/tasks?*', async (route) => {

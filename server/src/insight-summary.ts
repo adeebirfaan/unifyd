@@ -1,7 +1,8 @@
 import type { InsightFacts } from './insight-facts.js';
 
 export type SummaryLanguage = 'en' | 'ms';
-export type InsightSummary = { finance: string; academic: string; wellness: string };
+export type InsightSummary = { finance: string; academic: string; focus: string; wellness: string };
+export const SUMMARY_SECTIONS = ['finance', 'academic', 'focus', 'wellness'] as const;
 
 const MAX_SECTION_LENGTH = 300;
 const ringgit = (cents: number) => (cents / 100).toFixed(2);
@@ -11,7 +12,8 @@ const ringgit = (cents: number) => (cents / 100).toFixed(2);
  * subjects, notes, names, IDs, and dates are deliberately excluded.
  */
 export function groqPayload(facts: InsightFacts) {
-  const { finance, academic, wellness } = facts;
+  const { finance, academic, wellness, focus } = facts;
+  const week = finance.week;
   return {
     currency: 'RM',
     finance: {
@@ -23,6 +25,14 @@ export function groqPayload(facts: InsightFacts) {
       overBudgetBy: finance.remainingCents !== null && finance.remainingCents < 0 ? ringgit(-finance.remainingCents) : null,
       percentOfBudgetUsed: finance.percentUsed,
       topCategories: finance.topCategories.map(({ category, percent }) => ({ category: category.replace('_', ' '), percentOfSpending: percent })),
+      thisWeek: {
+        period: 'this week, Monday to Sunday',
+        spent: ringgit(week.spentCents),
+        weeklyBudget: week.budgetCents === null ? null : ringgit(week.budgetCents),
+        remaining: week.remainingCents !== null && week.remainingCents >= 0 ? ringgit(week.remainingCents) : null,
+        overBudgetBy: week.remainingCents !== null && week.remainingCents < 0 ? ringgit(-week.remainingCents) : null,
+        percentOfBudgetUsed: week.percentUsed,
+      },
     },
     academic: {
       pendingTasks: academic.pending,
@@ -30,6 +40,12 @@ export function groqPayload(facts: InsightFacts) {
       overdueTasks: academic.overdue,
       dueInNext7Days: academic.dueSoon,
       completedInLast7Days: academic.completedRecently,
+    },
+    focus: {
+      period: 'this week, Monday to Sunday',
+      focusMinutes: focus.focusMinutes,
+      focusRounds: focus.rounds,
+      fullRoundsCompleted: focus.completedRounds,
     },
     wellbeing: {
       period: `last ${wellness.windowDays} days`,
@@ -48,12 +64,13 @@ export function groqMessages(payload: ReturnType<typeof groqPayload>, language: 
   const system = [
     'You write a short, neutral, supportive summary of a university student\'s own recorded data for a personal dashboard.',
     language === 'ms'
-      ? 'Write every field entirely in Bahasa Melayu (Malaysian Malay), addressing the student as "anda". The data labels are English, but your sentences must not be.'
+      ? 'Write every field entirely in Bahasa Melayu (Malaysian Malay), addressing the student as "anda". The data labels are English, but your sentences must not be. Use these Malay terms: pending task = "tugasan belum mula", ongoing = "sedang dibuat", overdue = "lewat", focus round = "pusingan fokus", mood = "emosi", stress = "tekanan", check-in = "catatan".'
       : 'Write every field in English, addressing the student as "you".',
-    'Return JSON with exactly three fields: finance, academic, wellness. Each is one or two plain sentences, at most 220 characters.',
+    'Return JSON with exactly four fields: finance, academic, focus, wellness. Each is one or two plain sentences, at most 220 characters.',
+    '- finance covers this calendar month and, when given, this week against the weekly budget. focus covers study time recorded with the Focus timer this week.',
     'Rules:',
     '- Describe only the facts provided. Never invent, estimate, round differently, or calculate new numbers; copy numbers exactly as given.',
-    '- If a section has no records (for example zero expenses, tasks, or check-ins), say briefly that there is not enough recorded data yet.',
+    '- If a section has no records (for example zero expenses, tasks, focus rounds, or check-ins), say briefly that there is not enough recorded data yet.',
     '- Do not predict the future, diagnose, or give medical, mental-health, financial, investment, or academic advice.',
     '- Do not mention illness, disorders, therapy, medication, or self-harm.',
     '- For wellbeing, describe self-reported levels gently and neutrally. If repeatedLowMoodDays is true, acknowledge it kindly without alarm.',
@@ -71,9 +88,10 @@ export const SUMMARY_SCHEMA = {
   properties: {
     finance: { type: 'string' },
     academic: { type: 'string' },
+    focus: { type: 'string' },
     wellness: { type: 'string' },
   },
-  required: ['finance', 'academic', 'wellness'],
+  required: ['finance', 'academic', 'focus', 'wellness'],
   additionalProperties: false,
 } as const;
 
@@ -115,10 +133,10 @@ export function validateSummary(raw: string, payload: ReturnType<typeof groqPayl
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
   const keys = Object.keys(record).sort();
-  if (keys.join(',') !== 'academic,finance,wellness') return null;
+  if (keys.join(',') !== [...SUMMARY_SECTIONS].sort().join(',')) return null;
   const allowed = allowedNumbers(payload);
   const summary = {} as InsightSummary;
-  for (const key of ['finance', 'academic', 'wellness'] as const) {
+  for (const key of SUMMARY_SECTIONS) {
     const text = record[key];
     if (typeof text !== 'string') return null;
     const trimmed = text.trim().replace(/\s+/g, ' ');

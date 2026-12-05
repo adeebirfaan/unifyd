@@ -320,123 +320,63 @@ test('module card colours can be changed and are remembered; Overview keeps its 
   await expect.poll(() => background('money')).toBe('rgb(10, 76, 125)');
 });
 
-// Records every animation phase the Poof chat launcher reports, from the first render onward.
-async function recordPoofPhases(page: Page) {
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    (window as unknown as { __poofPhases: string[] }).__poofPhases = seen;
-    new MutationObserver(() => {
-      const phase = document.querySelector('[data-testid="poof-launcher"]')?.getAttribute('data-phase');
-      if (phase && seen[seen.length - 1] !== phase) seen.push(phase);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phase'] });
-  });
-  return () => page.evaluate(() => (window as unknown as { __poofPhases: string[] }).__poofPhases);
-}
-
 type Box = { x: number; y: number; width: number; height: number };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const middleY = (box: Box) => box.y + box.height / 2;
 
-test('Home shows one Poof: the chat launcher in a speech bubble, clear of the cards, centre button, and tab bar', async ({ page }) => {
+test('the Home header: logo at the left, the Poof pill at the centre, then the greeting with the avatar beside it', async ({ page }) => {
   await mockDashboardData(page, fixtures);
   await page.route('**/api/insights/generate', (route) => route.abort());
   await signIn(page);
 
-  // The upper decorative mascot is gone; the launcher is the only Poof.
-  await expect(page.getByTestId('poof-mascot')).toHaveCount(0);
-  const launcher = page.getByTestId('poof-launcher');
-  await expect(launcher).toHaveCount(1);
-  await expect(launcher).toHaveAttribute('aria-label', 'Chat with Poof');
-  await expect(launcher).toHaveAttribute('data-backdrop', 'bubble');
-  // Measure once the welcome pop-in has finished.
-  await expect(launcher).toHaveAttribute('data-phase', 'idle', { timeout: 5000 });
+  // One Poof on Home: the pill (the floating launcher and the "unifyd." word are gone).
+  await expect(page.getByTestId('poof-launcher')).toHaveCount(0);
+  await expect(page.getByText('unifyd.', { exact: true })).toHaveCount(0);
+  const pill = page.getByTestId('poof-pill').filter({ visible: true });
+  await expect(pill).toHaveCount(1);
+  await expect(pill).toHaveAttribute('aria-label', 'Chat with Poof');
+  await expect(pill).toContainText('Poof');
+  expect(await pill.locator('img').count()).toBe(1);
 
-  // A round chat bubble with a tail (one outlined shape), larger than the old 56 pt button.
-  const bubble = launcher.locator('> div').first();
-  const bubbleBox = (await bubble.boundingBox())!;
-  expect(Math.abs(bubbleBox.width - bubbleBox.height)).toBeLessThan(6);
-  expect(bubbleBox.width).toBeGreaterThan(56);
-  expect(bubbleBox.height).toBeGreaterThan(56);
-  const shape = bubble.getByTestId('poof-bubble-shape');
-  await expect(shape).toHaveCount(1);
-  expect(await shape.locator('path').getAttribute('d')).toMatch(/A 31 31/);
-  expect(await launcher.locator('img').count()).toBe(1);
-
-  // No gap where the upper Poof was: the greeting follows the brand row directly.
-  const brand = (await page.getByText('unifyd.', { exact: true }).boundingBox())!;
+  const band = (await page.getByTestId('brand-band').filter({ visible: true }).first().boundingBox())!;
+  const logo = (await page.getByTestId('home-logo').filter({ visible: true }).boundingBox())!;
+  const pillBox = (await pill.boundingBox())!;
   const greeting = (await page.getByText(/^Good (morning|afternoon|evening),/).boundingBox())!;
-  expect(greeting.y - (brand.y + brand.height)).toBeLessThan(24);
-
-  // The launcher does not cover the deck, its dots, the centre button, the tab bar, or the avatar.
-  const launcherBox = (await launcher.boundingBox())!;
-  const others = [
-    await page.getByTestId('card-deck').boundingBox(),
-    await page.getByRole('button', { name: 'Show Overview card' }).boundingBox(),
-    await page.getByTestId('quick-fab').boundingBox(),
-    await page.getByRole('button', { name: 'Open profile' }).boundingBox(),
-    ...await Promise.all((await page.getByRole('tab').all()).map((tab) => tab.boundingBox())),
-  ];
-  for (const other of others) expect(overlaps(launcherBox, other!)).toBe(false);
-  const tabTop = Math.min(...(await Promise.all((await page.getByRole('tab').all()).map(async (tab) => (await tab.boundingBox())!.y))));
-  expect(launcherBox.y + launcherBox.height).toBeLessThan(tabTop);
+  const avatar = (await page.getByRole('button', { name: 'Open profile' }).boundingBox())!;
+  // Row 1: the trimmed logo (36 pt tall) lined up with the greeting's left edge, the pill centred in the band, both above the greeting.
+  expect(logo.height).toBeGreaterThanOrEqual(35);
+  expect(Math.abs(logo.x - greeting.x)).toBeLessThan(2);
+  expect(Math.abs(pillBox.x + pillBox.width / 2 - (band.x + band.width / 2))).toBeLessThan(2);
+  expect(Math.abs(middleY(pillBox) - middleY(logo))).toBeLessThan(2);
+  expect(pillBox.height).toBeGreaterThanOrEqual(44);
+  expect(pillBox.y + pillBox.height).toBeLessThanOrEqual(greeting.y);
+  expect(logo.x + logo.width).toBeLessThan(pillBox.x);
+  // Row 2: the avatar sits in line with the greeting, at the right.
+  expect(avatar.y).toBeLessThan(greeting.y + greeting.height);
+  expect(avatar.y + avatar.height).toBeGreaterThan(greeting.y);
+  expect(avatar.x).toBeGreaterThan(greeting.x + greeting.width - 1);
+  expect(overlaps(pillBox, avatar)).toBe(false);
 });
 
-test('the Poof launcher welcomes once per session, idles without moving the layout, and opens one chat per tap', async ({ page }) => {
+test('the Poof pill opens one chat per tap, from the keyboard too, and holds still under Reduce Motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/insights/generate', (route) => route.abort());
-  const phases = await recordPoofPhases(page);
   await signIn(page);
-  const launcher = page.getByTestId('poof-launcher');
-
-  // Welcome plays first, then Poof settles into the idle loop.
-  await expect(launcher).toHaveAttribute('data-phase', 'idle', { timeout: 5000 });
-  expect(await phases()).toEqual(['pending', 'welcome', 'idle']);
-
-  // The idle float moves the bubble without moving anything around it.
-  const bubble = launcher.locator('> div').first();
-  const deck = page.getByTestId('card-deck');
-  const before = { deck: await deck.boundingBox(), launcher: await launcher.boundingBox(), transform: await bubble.evaluate((el) => getComputedStyle(el).transform) };
-  await page.waitForTimeout(900);
-  expect(await bubble.evaluate((el) => getComputedStyle(el).transform)).not.toBe(before.transform);
-  expect(await deck.boundingBox()).toEqual(before.deck);
-  expect(await launcher.boundingBox()).toEqual(before.launcher);
-
-  // A tap hops once and opens the chat straight away; a quick second tap neither stacks the hop nor opens a second chat.
-  await launcher.click();
-  await launcher.click({ force: true }).catch(() => undefined);
-  await expect(page.getByTestId('poof-assistant')).toHaveCount(1);
-  await expect(launcher).toHaveAttribute('data-reactions', '1');
+  const pill = page.getByTestId('poof-pill').filter({ visible: true });
+  const first = await pill.boundingBox();
   await page.waitForTimeout(600);
+  expect(await pill.boundingBox()).toEqual(first);
+
+  // A quick second tap does not open a second chat.
+  await pill.click();
+  await pill.click({ force: true }).catch(() => undefined);
   await expect(page.getByTestId('poof-assistant')).toHaveCount(1);
   await page.getByTestId('poof-close').click();
   await expect(page.getByTestId('poof-assistant')).toHaveCount(0);
-  await expect(launcher).toHaveAttribute('data-phase', 'idle', { timeout: 3000 });
 
-  // Coming back to Home in the same session goes straight to idle, without another welcome.
-  await page.getByRole('tab', { name: 'Finance' }).click();
-  await page.getByRole('tab', { name: 'Home' }).click();
-  await expect(launcher).toHaveAttribute('data-phase', 'idle');
-  expect((await phases()).filter((phase) => phase === 'welcome')).toHaveLength(1);
-
-  // The keyboard can open the chat too.
-  await launcher.focus();
+  await pill.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('poof-assistant')).toBeVisible();
-});
-
-test('with reduced motion the Poof launcher stays still and opens the chat immediately', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/api/insights/generate', (route) => route.abort());
-  const phases = await recordPoofPhases(page);
-  await signIn(page);
-  const launcher = page.getByTestId('poof-launcher');
-  await expect(launcher).toHaveAttribute('data-phase', 'static');
-  const bubble = launcher.locator('> div').first();
-  const first = await bubble.evaluate((el) => getComputedStyle(el).transform);
-  await page.waitForTimeout(1200);
-  expect(await bubble.evaluate((el) => getComputedStyle(el).transform)).toBe(first);
-  await launcher.click();
-  await expect(page.getByTestId('poof-assistant')).toBeVisible({ timeout: 2000 });
-  await expect(launcher).toHaveAttribute('data-reactions', '0');
-  expect(await phases()).not.toContain('welcome');
 });
 
 test('Home spent amounts roll into place, and the Money card waits until it is in front', async ({ page }) => {

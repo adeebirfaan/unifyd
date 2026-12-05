@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
+import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,18 +16,21 @@ const LIP = spacing.space6;
  * the brand colour frames every main page). It runs under the status bar and holds the page header in white; the
  * light page then starts with rounded top corners over the band's lower edge. Place it first in a scroll container
  * whose content has 24 pt side padding and no top padding (`bleed` cancels the side padding so the band is full width).
- * While the page is focused the status bar icons are white.
+ * While the page is focused the status bar icons are white: a `StatusBar` rendered only then outranks the root layout's
+ * dark one (an imperative style call was overridden by it on iOS), and unmounting it on blur restores the root style.
  */
 export function BrandBand({ children, testID = 'brand-band' }: { children: ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets();
-  const { mode, tokens } = useAppearance();
+  const { tokens } = useAppearance();
+  const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
-    setStatusBarStyle('light');
-    return () => setStatusBarStyle(mode === 'light' ? 'dark' : 'light');
-  }, [mode]));
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   return (
     <View style={styles.bleed}>
-      <View testID={testID} style={[styles.band, { paddingTop: insets.top + spacing.space4 }]}>{children}</View>
+      {focused && <StatusBar style="light" />}
+      <View testID={testID} style={[styles.band, { paddingTop: insets.top + spacing.space2 }]}>{children}</View>
       <View style={[styles.lip, { backgroundColor: tokens.screenBackground }]} />
     </View>
   );

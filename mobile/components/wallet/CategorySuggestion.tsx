@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { radius, spacing, typography } from '@/constants/theme';
 import type { SuggestionState } from '@/hooks/useCategorySuggestion';
@@ -39,8 +41,8 @@ export function CategorySuggestion({ state, onUse, onDismiss }: { state: Suggest
       <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('suggest.basis')}</Text>
     </View>
     <View style={styles.actions}>
-      <Pressable accessibilityRole="button" onPress={() => onUse(state.category)} style={[styles.use, { backgroundColor: tokens.brandBlue }]}>
-        <Text style={[styles.useText, { color: tokens.cardText }]}>{t('suggest.use', { category: name })}</Text>
+      <Pressable accessibilityRole="button" onPress={() => onUse(state.category)} style={[styles.use, buttonStyle('primary', tokens), styles.useFit]}>
+        <Text style={[styles.useText, { color: buttonColors('primary', tokens).text }]}>{t('suggest.use', { category: name })}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.dismiss}>
         <Text style={[styles.dismissText, { color: tokens.brandCyan }]}>{t('suggest.dismiss')}</Text>
@@ -55,6 +57,7 @@ const styles = StyleSheet.create({
   copy: { gap: spacing.space1 }, titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   label: { ...typography.label }, value: { ...typography.body, fontWeight: '700' }, hint: { ...typography.label, lineHeight: 19, flexShrink: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.space3 },
+  useFit: { minHeight: 44, paddingHorizontal: spacing.space4 },
   use: { minHeight: 44, borderRadius: radius.radiusSm, paddingHorizontal: spacing.space4, alignItems: 'center', justifyContent: 'center' },
   useText: { ...typography.body, fontWeight: '700' },
   dismiss: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.space2 }, dismissText: { ...typography.body, fontWeight: '600' },

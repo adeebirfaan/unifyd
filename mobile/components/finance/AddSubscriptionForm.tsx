@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text, TextInput } from '@/components/AppText';
+import { financeFontStyle } from '@/components/FinanceNumber';
 import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -148,9 +150,9 @@ export function AddSubscriptionForm({ onBack, onCreate, onRetryReminder, onConti
       <View onLayout={(event) => { sectionY.current.amount = event.nativeEvent.layout.y; }} style={card}>
         <Text style={[styles.fieldLabel, { color: tokens.cardText }]}>{t('subscription.amount')}</Text>
         <Pressable accessible={false} onPress={() => amountInput.current?.focus()} style={[styles.amountControl, { backgroundColor: tokens.cardElevated, borderColor: errors.amount ? tokens.cardErrorText : tokens.border }]}>
-          <Text style={[styles.amountPrefix, { color: tokens.cardMutedText }]}>RM</Text>
+          <Text style={[styles.amountPrefix, financeFontStyle, { color: tokens.cardMutedText }]}>RM</Text>
           <TextInput ref={amountInput} value={amountText} onChangeText={(value) => { setAmountText(value); clear('amount'); }} placeholder="0.00" placeholderTextColor={tokens.cardMutedText}
-            keyboardType="decimal-pad" selectionColor={tokens.brandCyan} accessibilityLabel={t('subscription.amount')} style={[styles.amountInput, { color: tokens.cardText }]} />
+            keyboardType="decimal-pad" selectionColor={tokens.brandCyan} accessibilityLabel={t('subscription.amount')} style={[styles.amountInput, financeFontStyle, { color: tokens.cardText }]} />
         </Pressable>
         {errors.amount && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{errors.amount}</Text>}
       </View>

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -119,9 +120,7 @@ export default function SplitBillEntryScreen() {
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-        <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('split.eyebrow')}</Text>
         <Text style={[styles.title, { color: tokens.screenText }]}>{id ? t('split.edit') : t('split.create')}</Text>
-        <Text style={[styles.helper, { color: tokens.mutedText }]}>{id ? t('split.editHelper') : t('split.createHelper')}</Text>
         {partial && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.partialSaveError')}</Text></View>}
         {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} />
           : <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
@@ -137,8 +136,7 @@ export default function SplitBillEntryScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { flexGrow: 1, paddingHorizontal: spacing.space6 }, inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 }, title: { ...typography.screenTitle, marginBottom: spacing.space2 },
-  helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space6 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 }, message: { ...typography.body, lineHeight: 23 },

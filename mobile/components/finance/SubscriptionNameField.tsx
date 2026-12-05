@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/AppText';
 import type { PressableInstance, TextInputInstance } from 'react-native';
 
 import { SubscriptionBrandIcon } from '@/components/finance/SubscriptionBrandIcon';

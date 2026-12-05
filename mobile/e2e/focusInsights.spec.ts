@@ -53,7 +53,7 @@ async function openInsights(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await visible(page, 'planner-quick-focus').click();
   await visible(page, 'focus-insights-link').click();
   await expect(page).toHaveURL(/\/focus-insights/);

@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import type { ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { QuickActionsButton, QuickActionsSheet } from '@/components/QuickActions';
+import { PillTabBar, pillBarHeight } from '@/components/PillTabBar';
+import { QuickActionsSheet } from '@/components/QuickActions';
 import { colors } from '@/constants/theme';
 import { DEFAULT_QUICK_ACTIONS, parseQuickActions, quickActionsStorageKey, sortQuickActions } from '@/lib/quickActions';
 import type { QuickActionId } from '@/lib/quickActions';
@@ -35,7 +36,7 @@ export default function TabLayout() {
   const userId = session?.user.id;
   // Each student's shortcut choice is kept on this device; the defaults apply until they change it.
   const [actions, setActions] = useState<QuickActionId[]>([...DEFAULT_QUICK_ACTIONS]);
-  const barHeight = 68 + insets.bottom;
+  const barHeight = pillBarHeight(insets.bottom);
 
   const setQuick = useCallback((next: boolean) => {
     setQuickOpen(next);
@@ -81,35 +82,23 @@ export default function TabLayout() {
 
   return (
     <View style={[styles.shell, { backgroundColor: tokens.screenBackground }]}>
-      <Tabs screenListeners={{ tabPress: () => { if (quickOpen) setQuick(false); } }} screenOptions={{
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarActiveTintColor: colors.brandCyan,
-        tabBarInactiveTintColor: colors.textTertiary,
-        tabBarStyle: { height: barHeight, paddingTop: 10, paddingBottom: insets.bottom + 10, backgroundColor: tokens.navigationBackground, borderTopColor: tokens.border, borderTopWidth: 1 },
-        tabBarItemStyle: { minHeight: 44 },
-      }}>
+      <Tabs screenListeners={{ tabPress: () => { if (quickOpen) setQuick(false); } }} screenOptions={{ headerShown: false }}
+        tabBar={(props) => <PillTabBar {...props} quickOpen={quickOpen} progress={progress} onQuickPress={() => setQuick(!quickOpen)} />}>
         <Tabs.Screen name="index" options={{ title: t('tab.home'), tabBarAccessibilityLabel: t('tab.home'), tabBarIcon: tabIcon('home-outline', 'home') }} />
         <Tabs.Screen name="wallet" options={{ title: t('tab.wallet'), tabBarAccessibilityLabel: t('tab.wallet'), tabBarIcon: tabIcon('wallet-outline', 'wallet') }} />
-        <Tabs.Screen name="quick" options={{
-          title: t('quick.title'),
-          // An empty centre slot keeps two tabs on each side; the elevated button floats over it.
-          tabBarButton: () => <View style={styles.centreSlot} />,
-        }} />
+        {/* The + sits at the right end of the bar (PillTabBar); this route only redirects a direct visit Home. */}
+        <Tabs.Screen name="quick" options={{ title: t('quick.title') }} />
         <Tabs.Screen name="planner" options={{ title: t('tab.planner'), tabBarAccessibilityLabel: t('tab.planner'), tabBarIcon: tabIcon('calendar-outline', 'calendar') }} />
         <Tabs.Screen name="mind" options={{ title: t('tab.mind'), tabBarAccessibilityLabel: t('tab.mind'), tabBarIcon: tabIcon('heart-outline', 'heart') }} />
-        {/* Profile opens from the Home avatar; hiding it keeps the bar balanced around the centre action.
-            No button instead of `href: null`: since SDK 58 a hidden tab redirects to Home, so Profile would be unreachable.
-            `display: 'none'` removes the item's flex:1 wrapper too; without it an empty sixth slot pushes Planner under the + button. */}
-        <Tabs.Screen name="profile" options={{ title: t('tab.profile'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+        {/* Profile opens from the Home avatar. PillTabBar leaves it out; never use `href: null`, because since
+            SDK 58 a hidden tab redirects to Home, so Profile would be unreachable. */}
+        <Tabs.Screen name="profile" options={{ title: t('tab.profile') }} />
       </Tabs>
       {sheetMounted && <QuickActionsSheet open={quickOpen} progress={progress} bottom={barHeight} actions={actions} onClose={() => setQuick(false)} onSelect={selectAction} onSave={saveActions} />}
-      <QuickActionsButton open={quickOpen} progress={progress} barHeight={barHeight} onPress={() => setQuick(!quickOpen)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: colors.background },
-  centreSlot: { flex: 1 },
 });

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { appFont } from '@/components/AppText';
 import type { GestureResponderEvent, LayoutChangeEvent, ViewInstance } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -86,7 +87,7 @@ export function SwipeToSave({ label, onComplete, disabled = false, resetKey, tes
     onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
     style={[styles.track, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, disabled && styles.disabled]}>
     <Animated.View pointerEvents="none" style={[styles.fill, { width: fillWidth, opacity: fillOpacity, backgroundColor: tokens.brandBlue }]} />
-    <Animated.Text pointerEvents="none" numberOfLines={1} style={[styles.label, { color: tokens.cardText, opacity: labelOpacity }]}>{label}</Animated.Text>
+    <Animated.Text pointerEvents="none" numberOfLines={1} style={[styles.label, appFont('700'), { color: tokens.cardText, opacity: labelOpacity }]}>{label}</Animated.Text>
     <Animated.View ref={thumb} testID={testID ? `${testID}-thumb` : undefined}
       onStartShouldSetResponder={(event) => {
         if (!canStart()) return false;

@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import type { TranslationKey } from '@/constants/i18n';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { REFLECTION_FEELINGS, reflectionOutcome } from '@/lib/wellbeing';
 import type { ReflectionAnswer } from '@/lib/wellbeing';
 import { useAppearance } from '@/providers/AppearanceProvider';
@@ -51,8 +53,8 @@ export default function HowHaveYouBeenScreen() {
         <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('wellbeing.reflect.title')}</Text>
         <Text style={[styles.body, { color: tokens.mutedText }]}>{t('wellbeing.reflect.intro')}</Text>
         <View style={styles.private}><Ionicons name="lock-closed-outline" size={16} color={tokens.pageAccent} /><Text style={[styles.small, { color: tokens.mutedText }]}>{t('wellbeing.reflect.private')}</Text></View>
-        <Pressable testID="reflect-start" accessibilityRole="button" onPress={() => { setAnswers([]); setIndex(0); }} style={({ pressed }) => [styles.primary, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
-          <Text style={[styles.buttonText, { color: colors.white }]}>{t('wellbeing.breathe.start')}</Text>
+        <Pressable testID="reflect-start" accessibilityRole="button" onPress={() => { setAnswers([]); setIndex(0); }} style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
+          <Text style={[styles.buttonText, { color: buttonColors('primary', tokens).text }]}>{t('wellbeing.breathe.start')}</Text>
         </Pressable>
       </>}
 
@@ -77,13 +79,13 @@ export default function HowHaveYouBeenScreen() {
         <View style={styles.resultActions}>
           {/* Get help is offered either way; it leads when any feeling was often (SRS-FR-1101, 1105). */}
           <Pressable testID="reflect-get-help" accessibilityRole="button" onPress={() => router.replace('/get-help')}
-            style={({ pressed }) => [outcome === 'suggestHelp' ? [styles.primary, { backgroundColor: tokens.brandBlue }] : [styles.primary, styles.outlined, { borderColor: tokens.border, backgroundColor: tokens.cardBackground }], pressed && styles.pressed]}>
-            <Ionicons name="help-buoy-outline" size={20} color={outcome === 'suggestHelp' ? colors.white : tokens.brandCyan} />
-            <Text style={[styles.buttonText, { color: outcome === 'suggestHelp' ? colors.white : tokens.cardText }]}>{t('wellbeing.getHelp')}</Text>
+            style={({ pressed }) => [styles.primary, buttonStyle(outcome === 'suggestHelp' ? 'primary' : 'secondary', tokens, true), pressed && styles.pressed]}>
+            <Ionicons name="help-buoy-outline" size={20} color={buttonColors(outcome === 'suggestHelp' ? 'primary' : 'secondary', tokens, true).text} />
+            <Text style={[styles.buttonText, { color: buttonColors(outcome === 'suggestHelp' ? 'primary' : 'secondary', tokens, true).text }]}>{t('wellbeing.getHelp')}</Text>
           </Pressable>
           <Pressable testID="reflect-done" accessibilityRole="button" onPress={() => router.back()}
-            style={({ pressed }) => [outcome === 'suggestHelp' ? [styles.primary, styles.outlined, { borderColor: tokens.border, backgroundColor: tokens.cardBackground }] : [styles.primary, { backgroundColor: tokens.brandBlue }], pressed && styles.pressed]}>
-            <Text style={[styles.buttonText, { color: outcome === 'suggestHelp' ? tokens.cardText : colors.white }]}>{t('wellbeing.reflect.done')}</Text>
+            style={({ pressed }) => [styles.primary, buttonStyle(outcome === 'suggestHelp' ? 'secondary' : 'primary', tokens, true), pressed && styles.pressed]}>
+            <Text style={[styles.buttonText, { color: buttonColors(outcome === 'suggestHelp' ? 'secondary' : 'primary', tokens, true).text }]}>{t('wellbeing.reflect.done')}</Text>
           </Pressable>
         </View>
       </View>}
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
   lately: { ...typography.body, marginTop: spacing.space6 },
   feeling: { ...typography.display, marginTop: spacing.space2, marginBottom: spacing.space8 },
   answers: { gap: spacing.space3 },
-  answer: { minHeight: 56, borderWidth: 1.5, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space5 },
+  answer: { minHeight: 56, borderWidth: 1.5, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space5 },
   result: { ...typography.sectionTitle, lineHeight: 28, marginTop: spacing.space6, marginBottom: spacing.space8 },
   resultActions: { gap: spacing.space3 },
   primary: { minHeight: 56, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space5 },

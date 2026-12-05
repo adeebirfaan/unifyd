@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { radius, spacing, typography } from '@/constants/theme';
 import type { CheckInLevel } from '@/lib/moodEntries';
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
   label: { ...typography.label },
   chosen: { ...typography.label, fontWeight: '700' },
   choices: { flexDirection: 'row', gap: spacing.space2 },
-  choice: { flex: 1, minHeight: 56, borderWidth: 1.5, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' },
+  choice: { flex: 1, minHeight: 56, borderWidth: 1.5, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   error: { ...typography.label },
   disabled: { opacity: 0.65 },
 });

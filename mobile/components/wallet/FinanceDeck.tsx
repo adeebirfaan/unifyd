@@ -6,10 +6,10 @@ export type FinanceDeckCard = InsightDeckCard;
 
 /**
  * Wallet's insight cards (overview, by category, needs attention) in the shared `InsightDeck`: stable direct
- * selection, dots named "Finance card N of M", and `hint` at the bottom of the overview card.
+ * selection, and tabs whose accessible names read "Finance card N of M".
  */
-export function FinanceDeck({ cards, hint }: { cards: FinanceDeckCard[]; hint?: string }) {
+export function FinanceDeck({ cards }: { cards: FinanceDeckCard[] }) {
   const { t } = useI18n();
-  return <InsightDeck testID="finance-deck" cards={cards} hint={hint}
+  return <InsightDeck testID="finance-deck" cards={cards}
     dotLabel={(card, position, total) => t('wallet.deckDot', { name: card.name, position: position + 1, total })} />;
 }

@@ -9,18 +9,26 @@ export const colors = {
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
-// Spending-category colours for small chart marks. They stay within the cyan-blue family plus neutrals
-// (no competing accents) and always appear next to a written category name, never as the only cue.
+/**
+ * Whether students can choose Light or Dark. Off since the 2026-12 colour revamp (owner decision: Light only, blue and
+ * white). The dark tokens and the saved preference are kept, so turning this back on restores dark mode.
+ */
+export const APPEARANCE_CHOICE = false;
+
+// Spending-category colours for chart marks (the Finance donut and its legend dots). Data colours may be playful
+// (owner request 2026-12-06); Unifyd blue stays the colour of every control. Checked with the dataviz validator on
+// white: all pairs pass the normal-vision floor (worst 18.7) and contrast >= 3:1; colour-blind separation of the worst
+// pair is 7.3, allowed because every slice is also named in the legend with its icon and slices have gaps. Red is
+// left out, as it means "over budget". Not validated for the dark surface (the app is Light only).
 export const categoryPalette = {
-  food: '#34C1FC',
+  food: '#EA580C',
   transport: '#007AFB',
-  academic_materials: '#9BE3FF',
-  personal: '#5B8DEF',
-  other: '#98A2B3',
+  academic_materials: '#0D9488',
+  personal: '#C026D3',
+  other: '#92400E',
 } as const;
 
-// The approved dark palette is preserved verbatim. Light changes only the page
-// surface and colours that sit directly on that page.
+// The approved dark palette is preserved verbatim (unused while APPEARANCE_CHOICE is off).
 export const semanticThemes = {
   dark: {
     screenBackground: colors.background,
@@ -52,50 +60,74 @@ export const semanticThemes = {
     poofBubbleGlow: colors.brandBlue,
     destructiveBackground: '#B42318',
     destructiveForeground: colors.white,
+    // Floating surfaces (toasts): fill and shadow strength.
+    raisedBackground: colors.surfaceElevated,
+    raisedShadowOpacity: 0.35,
+    // Bar charts: the highlighted bar (today, top subject) and the other bars.
+    chartHighlight: colors.brandCyan,
+    chartBar: colors.brandBlue,
     brandBlue: colors.brandBlue,
     brandCyan: colors.brandCyan,
     brandGradient: colors.brandGradient,
   },
+  // Blue and white (2026-12 colour revamp, owner decision: Light only, AEON/ASNB method). White cards and sheets on a
+  // light-grey page, dark text, and ONE blue accent: the `brandCyan` token keeps its name (219 uses) but here is the
+  // deep Unifyd blue, readable as small text on white (5.4:1). The filled blue stays `brandBlue`.
   light: {
-    screenBackground: '#F7F8FA',
-    screenText: '#17171C',
+    screenBackground: '#F4F6FA',
+    screenText: '#101828',
     mutedText: '#475467',
     subtleText: '#667085',
-    pageAccent: '#0057B7',
+    pageAccent: '#0066DB',
     errorText: '#B42318',
     successText: '#027A48',
-    cardBackground: colors.surface,
-    cardElevated: colors.surfaceElevated,
-    cardText: colors.textPrimary,
-    cardMutedText: colors.textSecondary,
-    cardErrorText: colors.danger,
-    // Cards stay dark in both themes, so the amber warning reads the same on each.
-    cardWarningText: colors.warning,
-    modalScrim: 'rgba(0,0,0,0.7)',
-    border: colors.border,
-    navigationBackground: colors.surface,
-    primaryButtonBorder: colors.border,
+    cardBackground: colors.white,
+    cardElevated: '#EEF2F7',
+    cardText: '#101828',
+    cardMutedText: '#475467',
+    cardErrorText: '#B42318',
+    // A darker amber, so warnings stay readable on white cards.
+    cardWarningText: '#B54708',
+    modalScrim: 'rgba(16,24,40,0.45)',
+    border: '#E4E7EC',
+    navigationBackground: colors.white,
+    primaryButtonBorder: '#E4E7EC',
     primaryButtonBorderWidth: 1,
-    actionInk: colors.background,
-    homeAvatarOutline: colors.textTertiary,
+    // Icons drawn on a filled blue or green badge.
+    actionInk: colors.white,
+    homeAvatarOutline: '#D0D5DD',
     // The light page already shows Poof clearly, so no disc is drawn.
     mascotBackdrop: 'transparent',
-    // On the light page the bubble is white with the darker accent edge, which keeps a 3:1 boundary contrast.
+    // On the light page the bubble is white with the blue edge, which keeps a 3:1 boundary contrast.
     poofBubble: colors.white,
-    poofBubbleBorder: '#0057B7',
-    poofBubbleGlow: '#0057B7',
+    poofBubbleBorder: '#0066DB',
+    poofBubbleGlow: '#0066DB',
     destructiveBackground: '#B42318',
     destructiveForeground: colors.white,
+    // Floating surfaces (toasts): white with a soft shadow on the light page.
+    raisedBackground: colors.white,
+    raisedShadowOpacity: 0.12,
+    // Bar charts on white: strong blue for the highlighted bar, a lighter blue (3.2:1 on white) for the others.
+    chartHighlight: '#0066DB',
+    chartBar: '#4F93E5',
     brandBlue: colors.brandBlue,
-    brandCyan: colors.brandCyan,
+    brandCyan: '#0066DB',
     brandGradient: colors.brandGradient,
   },
 } as const;
 
-// Finance display numbers use Space Mono, a bundled monospace font (SIL Open Font License) loaded in
-// app/_layout.tsx. Use it only through components/FinanceNumber.tsx; every other text keeps the system font.
+// Text uses Geist (Vercel, SIL Open Font License), bundled as one file per weight and loaded in
+// app/_layout.tsx. Screens never name it: components/AppText.tsx picks the file from fontWeight.
+// Money numbers use Geist Mono Medium (family name financeNumber), only through components/FinanceNumber.tsx.
+/** The semantic colours of either appearance (what `useAppearance().tokens` returns). */
+export type AppearanceTokens = (typeof semanticThemes)['dark'] | (typeof semanticThemes)['light'];
+
 export const fonts = {
   financeNumber: 'UnifydFinanceNumber',
+  regular: 'UnifydSans-Regular',
+  medium: 'UnifydSans-Medium',
+  semiBold: 'UnifydSans-SemiBold',
+  bold: 'UnifydSans-Bold',
 } as const;
 
 export const spacing = {
@@ -108,8 +140,9 @@ export const radius = {
 } as const;
 
 export const typography = {
-  display: { fontSize: 32, fontWeight: '700' },
-  screenTitle: { fontSize: 26, fontWeight: '700' },
+  // Titles are Geist Medium with slightly tight spacing, the same treatment as the owner's portfolio headings.
+  display: { fontSize: 32, fontWeight: '500', letterSpacing: -0.8 },
+  screenTitle: { fontSize: 26, fontWeight: '500', letterSpacing: -0.6 },
   sectionTitle: { fontSize: 19, fontWeight: '700' },
   body: { fontSize: 16, fontWeight: '400' },
   label: { fontSize: 13, fontWeight: '600' },

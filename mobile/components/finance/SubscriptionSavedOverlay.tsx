@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { SaveSuccessOverlay } from '@/components/finance/SaveSuccessOverlay';
 import type { OverlayPhase } from '@/components/finance/SaveSuccessOverlay';

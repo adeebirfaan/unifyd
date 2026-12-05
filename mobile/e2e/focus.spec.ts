@@ -71,7 +71,7 @@ async function openFocus(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await visible(page, 'planner-quick-focus').click();
   await expect(page).toHaveURL(/\/focus/);
   await expect(visible(page, 'focus-dial')).toBeVisible();
@@ -307,7 +307,7 @@ test('offline: a kept round waits on the device, says so, survives sign-out, and
   await expect.poll(() => db.rows.length).toBe(1);
   expect(db.rows[0]).toMatchObject({ user_id: userId, status: 'completed', focus_seconds: 900, preset: 'quick' });
   await expect.poll(() => blocks(page, userId)).toEqual([]);
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await visible(page, 'planner-quick-focus').click();
   await expect(visible(page, 'focus-sync')).toContainText('Your focus rounds are synced to your account.');
   await expect(visible(page, 'focus-completed')).toContainText('1');

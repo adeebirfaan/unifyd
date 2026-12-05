@@ -24,9 +24,9 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('tab', { name: 'Planner' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Planner' }).click();
-    await expect(page.getByText('Academic tasks')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Studies' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Studies' }).click();
+    await expect(page.getByRole('heading', { name: 'Studies', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Add task' }).click();
     await page.getByRole('button', { name: 'Save task' }).click();
     await expect(page.getByText('Enter a task title.')).toBeVisible();

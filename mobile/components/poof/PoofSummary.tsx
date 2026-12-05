@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import type { TranslationKey } from '@/constants/i18n';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import type { PoofActionId, PoofArea, PoofInsight, PoofTone } from '@/lib/poofEngine';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -13,13 +15,14 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const AREA_ICONS: Record<PoofArea, IconName> = {
   money: 'wallet-outline', planner: 'calendar-outline', academic: 'school-outline', wellbeing: 'heart-outline', profile: 'person-outline',
 };
-const TONE_COLOURS: Record<PoofTone, string> = { attention: colors.warning, good: colors.success, info: colors.brandCyan };
 
 export type PoofSummaryState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; insights: PoofInsight[] };
 
 /** The data summary at the top of the chat; each insight can link to the screen it describes. */
 export function PoofSummary({ state, onRetry, onAction }: { state: PoofSummaryState; onRetry: () => void; onAction: (id: PoofActionId) => void }) {
   const { tokens } = useAppearance();
+  // Status tones from the theme, so they stay readable on white cards (2026-12 colour revamp).
+  const TONE_COLOURS: Record<PoofTone, string> = { attention: tokens.cardWarningText, good: tokens.successText, info: tokens.brandCyan };
   const { t } = useI18n();
   return (
     <LinearGradient testID="poof-summary" colors={['rgba(0,122,251,0.20)', 'rgba(52,193,252,0.05)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
@@ -39,8 +42,8 @@ export function PoofSummary({ state, onRetry, onAction }: { state: PoofSummarySt
           <Ionicons name="cloud-offline-outline" size={18} color={tokens.cardMutedText} />
           <Text accessibilityRole="alert" style={[styles.text, { color: tokens.cardText }]}>{t('poof.summaryError')}</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={onRetry} style={({ pressed }) => [styles.retry, { borderColor: tokens.border }, pressed && styles.pressed]}>
-          <Text style={[styles.retryText, { color: tokens.cardText }]}>{t('poof.retry')}</Text>
+        <Pressable accessibilityRole="button" onPress={onRetry} style={({ pressed }) => [styles.retry, buttonStyle('secondary', tokens), styles.retryFit, pressed && styles.pressed]}>
+          <Text style={[styles.retryText, { color: buttonColors('secondary', tokens).text }]}>{t('poof.retry')}</Text>
         </Pressable>
       </View>}
       {state.status === 'ready' && <>
@@ -78,6 +81,7 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 32 },
   linkText: { ...typography.label, fontSize: 14 },
   note: { ...typography.label, fontWeight: '400', fontSize: 12, lineHeight: 17 },
+  retryFit: { minHeight: 44 },
   retry: { minHeight: 44, borderRadius: radius.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   retryText: { ...typography.body, fontWeight: '700' },
   pressed: { opacity: 0.75 },

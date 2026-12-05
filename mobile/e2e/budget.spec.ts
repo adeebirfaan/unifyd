@@ -55,7 +55,7 @@ async function openBudget(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByTestId('quick-budget').filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/set-budget/);
 }
@@ -136,8 +136,8 @@ test('a new budget: no description, live period preview, validation, partial swi
   await expect(page.getByTestId('budget-amount').filter({ visible: true })).toHaveText('RM 500.00');
   await expect(toast).toHaveCount(0, { timeout: 4000 });
   await expect(page).not.toHaveURL(/budgetSaved/);
-  await page.getByRole('tab', { name: 'Planner' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.waitForTimeout(500);
   await expect(page.getByTestId('wallet-toast')).toHaveCount(0);
   expect(store).toHaveLength(1);

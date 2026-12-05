@@ -52,7 +52,7 @@ export default function EditTaskScreen() {
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
-        <TaskPageHeader titleKey="task.edit" helperKey="task.editHelper" />
+        <TaskPageHeader titleKey="task.edit" />
         {state === 'ready' && task ? <TaskForm key={task.id} initial={task} onSave={save} editing /> : <TaskLoadCard state={state === 'ready' ? 'error' : state} onRetry={() => { void reload(); }} />}
       </View>
     </ScrollView>

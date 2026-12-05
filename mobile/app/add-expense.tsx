@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExpenseForm } from '@/components/wallet/ExpenseForm';
@@ -33,9 +34,7 @@ export default function AddExpenseScreen() {
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-        <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('wallet.eyebrow')}</Text>
         <Text style={[styles.title, { color: tokens.screenText }]}>{t('wallet.add')}</Text>
-        <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('expense.helper')}</Text>
         <ExpenseForm suggestCategory onSave={save} submitKey="expense.save" savingKey="expense.saving" errorKey="expense.saveError" />
       </View>
     </ScrollView>
@@ -45,6 +44,5 @@ export default function AddExpenseScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { flexGrow: 1, paddingHorizontal: spacing.space6 }, inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 },
-  title: { ...typography.screenTitle, marginBottom: spacing.space2 }, helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space6 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
 });

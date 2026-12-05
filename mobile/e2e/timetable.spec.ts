@@ -67,7 +67,7 @@ async function openTimetable(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await page.getByRole('button', { name: 'My timetable' }).click();
   await expect(page.getByText(/not official UMPSA registration/)).toBeVisible();
   await expect(page.getByRole('button', { name: `Academic session: ${session}` })).toBeVisible();

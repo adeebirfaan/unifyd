@@ -55,7 +55,7 @@ async function openWallet(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await expect(visible(page, 'budget-summary')).toBeVisible();
 }
 const visible = (page: Page, id: string) => page.getByTestId(id).filter({ visible: true });
@@ -109,7 +109,7 @@ test('sections appear in priority order with real figures, and recent expenses s
   const recent = (await page.getByText('Recent expenses', { exact: true }).filter({ visible: true }).boundingBox())!.y;
   expect([...order, recent]).toEqual([...order, recent].sort((a, b) => a - b));
   // Recent expenses starts within the first screen of a 390 × 844 phone, above the tab bar.
-  const tabBar = (await page.getByRole('tab', { name: 'Wallet' }).boundingBox())!;
+  const tabBar = (await page.getByRole('tab', { name: 'Finance' }).boundingBox())!;
   expect(recent).toBeLessThan(tabBar.y);
   await expect(visible(page, 'wallet-total')).toHaveAttribute('aria-label', 'All-time spent, RM 89.00');
   await expect(page.getByRole('button', { name: /Open details for KFC Gambang/ })).toBeAttached();
@@ -138,13 +138,12 @@ test('quick actions open Add expense, Scan receipt, Budget, Split bills, and Sub
     expect(box.height, `${tile} touch target`).toBeGreaterThanOrEqual(44);
     expect(box.width, `${tile} touch target`).toBeGreaterThanOrEqual(44);
   }
-  // Subscriptions is a standard tile, first on the second row: the same column and size as Add expense, no pill or chevron.
+  // Four round shortcuts in one row (as on every module); Subscriptions is the link under them (2026-12-06).
   const add = (await visible(page, 'quick-add').boundingBox())!;
   const split = (await visible(page, 'quick-split').boundingBox())!;
   const subscriptions = (await visible(page, 'quick-subscriptions').boundingBox())!;
-  expect(Math.abs(subscriptions.x - add.x)).toBeLessThan(1);
-  expect(Math.abs(subscriptions.width - split.width)).toBeLessThan(1);
-  expect(subscriptions.y).toBeGreaterThan(add.y + add.height);
+  expect(Math.abs(split.y - add.y)).toBeLessThan(1);
+  expect(subscriptions.y).toBeGreaterThanOrEqual(add.y + add.height - 1);
   await expect(visible(page, 'quick-subscriptions')).toHaveAttribute('aria-label', 'Subscriptions');
   await expect(actions.getByRole('button')).toHaveCount(5);
 });
@@ -165,15 +164,15 @@ test('no budget and no expenses show compact empty states, and the attention car
   await expect(page).toHaveURL(/\/add-expense/);
   await page.getByRole('button', { name: 'Go back' }).filter({ visible: true }).first().click();
   await expect(visible(page, 'finance-attention')).toHaveCount(0);
-  await expect(page.getByText('Your wallet is ready.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('No expenses yet.').filter({ visible: true })).toBeVisible();
   await expect(visible(page, 'view-all-expenses')).toHaveCount(0);
   // Back on Wallet the deck keeps its place; the overview's dot brings it forward (no separate back control).
   await expect(deckDots(page)).toHaveCount(2);
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
   await frontCard(page, 'Overview');
-  // With no attention card, the guide names only the card that is there.
-  await expect(visible(page, 'finance-deck-hint')).toContainText('Swipe or tap the card behind for spending by category');
+  // The tab row names every card; there is no swipe guide.
+  await expect(page.getByTestId('finance-deck-hint')).toHaveCount(0);
   await visible(page, 'budget-summary').getByRole('button', { name: 'Set a budget' }).click();
   await expect(page).toHaveURL(/\/set-budget/);
 });
@@ -224,7 +223,7 @@ test('reduced motion draws the final chart at once', async ({ page }) => {
   expect(drawn.fraction).toBeGreaterThan(0.95);
 });
 
-test('Light mode keeps cards dark and readable, and a 320 px phone shows everything above the tab bar', async ({ page }) => {
+test('Light mode keeps cards white and readable, and a 320 px phone shows everything above the tab bar', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await mockWallet(page, sample);
   await openWallet(page);
@@ -233,51 +232,31 @@ test('Light mode keeps cards dark and readable, and a 320 px phone shows everyth
     return Math.max(...amounts.map((el) => el.getBoundingClientRect().right));
   });
   expect(bottomOfContent, 'quick actions fit the width').toBeLessThanOrEqual(320);
-  // Even at 320 px, "Subscriptions" stays one unbroken line: its tile is no taller than Scan receipt's.
-  const tileHeight = async (id: string) => (await visible(page, id).boundingBox())!.height;
-  expect(await tileHeight('quick-subscriptions')).toBeLessThanOrEqual(await tileHeight('quick-scan') + 0.5);
+  // Even at 320 px, the Subscriptions link stays one line (a 44 pt row).
+  expect((await visible(page, 'quick-subscriptions').boundingBox())!.height).toBeLessThanOrEqual(48);
   // Scroll to the end: the last row must clear the tab bar.
   const lastRow = page.getByRole('button', { name: /^Open details for Mock 4/ }).filter({ visible: true });
   await lastRow.scrollIntoViewIfNeeded();
   const rowBox = (await lastRow.boundingBox())!;
-  const tabBar = (await page.getByRole('tab', { name: 'Wallet' }).boundingBox())!;
+  const tabBar = (await page.getByRole('tab', { name: 'Finance' }).boundingBox())!;
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(tabBar.y);
 
-  try {
-    await page.getByRole('tab', { name: 'Home' }).click();
-    await page.getByRole('button', { name: 'Open profile' }).click();
-    await page.getByRole('button', { name: 'Profile settings' }).click();
-    await page.getByRole('button', { name: /^Appearance:/ }).click();
-    await page.getByRole('radio', { name: /Light/ }).click();
-    await expect(page.getByRole('button', { name: 'Appearance: Light' })).toBeVisible();
-    await page.goBack();
-    await page.goBack();
-    await page.getByRole('tab', { name: 'Wallet' }).click();
-    await expect(visible(page, 'spending-breakdown')).toBeVisible();
-    const colours = await page.evaluate(() => {
-      const bg = (el: Element | null) => { let node = el; while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement; return node ? getComputedStyle(node).backgroundColor : ''; };
-      const card = [...document.querySelectorAll('[data-testid="spending-breakdown"]')].find((el) => (el as HTMLElement).offsetParent !== null)!;
-      const heroAncestor = (() => { let node: Element | null = [...document.querySelectorAll('[data-testid="budget-summary"]')].find((el) => (el as HTMLElement).offsetParent !== null)!; while (node && !getComputedStyle(node).backgroundImage.includes('gradient')) node = node.parentElement; return node; })();
-      const amount = [...document.querySelectorAll('[data-testid="budget-summary"] [data-testid="budget-amount"]')].find((el) => (el as HTMLElement).offsetParent !== null)!;
-      const title = [...document.querySelectorAll('div, h1, h2, [role="heading"]')].find((el) => el.textContent === 'Wallet' && (el as HTMLElement).offsetParent !== null && el.children.length === 0)!;
-      return { card: bg(card), page: bg(title), title: getComputedStyle(title).color,
-        hero: heroAncestor ? getComputedStyle(heroAncestor).backgroundImage : '', heroText: getComputedStyle(amount).color };
-    });
-    expect(colours.page).toBe('rgb(247, 248, 250)');
-    expect(colours.card).toBe('rgb(23, 23, 28)');
-    // The overview card reuses the Home overview gradient (#007AFB → #34C1FC) with white figures.
-    expect(colours.hero).toContain('rgb(0, 122, 251)');
-    expect(colours.hero).toContain('rgb(52, 193, 252)');
-    expect(colours.heroText).toBe('rgb(255, 255, 255)');
-    expect(colours.title).toBe('rgb(23, 23, 28)');
-  } finally {
-    await page.getByRole('tab', { name: 'Home' }).click();
-    await page.getByRole('button', { name: 'Open profile' }).click();
-    await page.getByRole('button', { name: 'Profile settings' }).click();
-    await page.getByRole('button', { name: /^Appearance:/ }).click();
-    await page.getByRole('radio', { name: /Dark/ }).click();
-    await expect(page.getByRole('button', { name: 'Appearance: Dark' })).toBeVisible();
-  }
+  // Light only since 2026-12-06: white cards on the light grey page, the title white on the blue band.
+  const backdrop = (el: Element) => { let node: Element | null = el; while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement; return node ? getComputedStyle(node).backgroundColor : ''; };
+  const band = visible(page, 'brand-band').filter({ has: page.getByRole('heading', { name: 'Finance', exact: true }) });
+  expect(await band.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 122, 251)');
+  expect(await band.getByRole('heading', { name: 'Finance', exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
+  expect(await visible(page, 'spending-breakdown').first().evaluate(backdrop)).toBe('rgb(255, 255, 255)');
+  const colours = await page.evaluate(() => {
+    const shown = (id: string) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((el) => (el as HTMLElement).offsetParent !== null)!;
+    const heroAncestor = (() => { let node: Element | null = shown('budget-summary'); while (node && !getComputedStyle(node).backgroundImage.includes('gradient')) node = node.parentElement; return node; })();
+    const amount = [...document.querySelectorAll('[data-testid="budget-summary"] [data-testid="budget-amount"]')].find((el) => (el as HTMLElement).offsetParent !== null)!;
+    return { hero: heroAncestor ? getComputedStyle(heroAncestor).backgroundImage : '', heroText: getComputedStyle(amount).color };
+  });
+  // The overview card reuses the Home overview gradient (#007AFB → #34C1FC) with white figures.
+  expect(colours.hero).toContain('rgb(0, 122, 251)');
+  expect(colours.hero).toContain('rgb(52, 193, 252)');
+  expect(colours.heroText).toBe('rgb(255, 255, 255)');
 });
 
 const many: Data = { budget: 500, expenses: Array.from({ length: 8 }, (_, index) => ({ amount: 10 + index, category: index % 2 ? 'transport' : 'food', title: `Recent ${index + 1}` })) };
@@ -460,15 +439,10 @@ test('the Finance deck changes cards in one stable place, with a guide and no ba
   const card = (key: string) => page.getByTestId(`finance-deck-card-${key}`).filter({ visible: true });
   const actions = async () => (await visible(page, 'finance-quick-actions').boundingBox())!;
 
-  // The guide sits inside the overview card, below its figures, and names the real cards behind.
+  // The tab row under the deck names the real cards behind, in short words.
   await frontCard(page, 'Overview');
-  const hint = visible(page, 'finance-deck-hint');
-  await expect(hint).toContainText('Swipe or tap the cards behind for spending by category and items that need attention');
+  await expect(deckDots(page)).toHaveText(['Overview', 'Categories', 'Attention']);
   const overviewBox = (await card('overview').boundingBox())!;
-  const hintBox = (await hint.boundingBox())!;
-  const figuresBox = (await visible(page, 'budget-daily-average').boundingBox())!;
-  expect(hintBox.y).toBeGreaterThanOrEqual(figuresBox.y + figuresBox.height);
-  expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(overviewBox.y + overviewBox.height);
   const layoutBefore = await actions();
 
   await swipe(-1); // nothing before the first card

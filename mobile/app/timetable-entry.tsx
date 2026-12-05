@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -106,7 +108,6 @@ export default function TimetableEntryScreen() {
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('semester.eyebrow')}</Text>
       <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t(id ? 'timetable.editTitle' : 'timetable.addTitle')}</Text>
       {!validChoice ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('timetable.needSession')}</Text></View>
         : state === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('timetable.loading')}</Text></View>
@@ -119,8 +120,8 @@ export default function TimetableEntryScreen() {
               {error && !confirming && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{error}</Text>}
               <PrimaryButton onPress={() => { void save(); }} loading={busy && !confirming}>{busy && !confirming ? t('timetable.saving') : t('timetable.save')}</PrimaryButton>
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.back()} style={styles.cancel}><Text style={[styles.cancelText, { color: tokens.mutedText }]}>{t('timetable.cancel')}</Text></Pressable>
-              {id && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setError(null); setConfirming(true); }} style={[styles.deleteButton, { borderColor: tokens.border }]}>
-                <Ionicons name="trash-outline" size={20} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('timetable.delete')}</Text>
+              {id && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setError(null); setConfirming(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens)]}>
+                <Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens).text }]}>{t('timetable.delete')}</Text>
               </Pressable>}
             </>}
     </ScrollView>
@@ -141,7 +142,7 @@ export default function TimetableEntryScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 }, eyebrow: { ...typography.label, letterSpacing: 2 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 },
   title: { ...typography.screenTitle }, helper: { ...typography.body, lineHeight: 23 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 }, cardTitle: { ...typography.sectionTitle },
   muted: { ...typography.body, lineHeight: 22 }, error: { ...typography.label },

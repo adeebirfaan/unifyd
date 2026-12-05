@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { PoofAvatar } from '@/components/mascot/PoofAvatar';
 import type { TranslationKey } from '@/constants/i18n';

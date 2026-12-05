@@ -103,7 +103,7 @@ test('a round finished in the app is saved to the account once and leaves the de
     await page.getByRole('textbox', { name: 'Email' }).fill(process.env.E2E_TEST_EMAIL!);
     await page.getByRole('textbox', { name: 'Password' }).fill(process.env.E2E_TEST_PASSWORD!);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('tab', { name: 'Planner' }).click();
+    await page.getByRole('tab', { name: 'Studies' }).click();
     await page.getByTestId('planner-quick-focus').filter({ visible: true }).click();
     await page.clock.install();
     await page.getByTestId('focus-preset-quick').filter({ visible: true }).click();

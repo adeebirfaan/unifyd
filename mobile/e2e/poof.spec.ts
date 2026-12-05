@@ -99,7 +99,7 @@ test('Poof greets, summarises real data, answers with AI or rules, and links int
   expect(chatRequests).toHaveLength(before);
 
   // An action closes Poof and opens the matching screen; nothing is changed.
-  await poof.getByTestId('poof-message-poof').nth(1).getByRole('button', { name: 'Open Planner' }).click();
+  await poof.getByTestId('poof-message-poof').nth(1).getByRole('button', { name: 'Open Studies' }).click();
   await expect(page).toHaveURL(/\/planner/);
   await expect(sheet(page)).toHaveCount(0);
 });

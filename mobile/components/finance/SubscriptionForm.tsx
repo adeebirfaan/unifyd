@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
@@ -77,7 +78,7 @@ export function SubscriptionForm({ initial, onSave }: { initial?: SubscriptionRe
 
   return <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <ExpenseTextField label={t('subscription.name')} value={name} onChangeText={(value) => { setName(value); setErrors((current) => ({ ...current, name: undefined })); }} placeholder={t('subscription.namePlaceholder')} maxLength={120} error={errors.name} />
-    <ExpenseTextField label={t('subscription.amount')} value={amountText} onChangeText={(value) => { setAmountText(value); setErrors((current) => ({ ...current, amount: undefined })); }} placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.amount} />
+    <ExpenseTextField label={t('subscription.amount')} value={amountText} onChangeText={(value) => { setAmountText(value); setErrors((current) => ({ ...current, amount: undefined })); }} money placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.amount} />
     <SelectionField label={t('subscription.frequency')} labelOnCard value={frequency} placeholder={t('subscription.frequencyPlaceholder')} options={BILLING_FREQUENCIES.map((id) => ({ id, label: t(`subscription.frequency.${id}`) }))} onSelect={(id) => { setFrequency(id as BillingFrequency); setErrors((current) => ({ ...current, frequency: undefined })); }} error={errors.frequency} />
     <ExpenseDatePicker value={nextDate} onChange={(value) => { setNextDate(value); setErrors((current) => ({ ...current, date: undefined })); }} error={errors.date} label={t('subscription.nextDate')} pickerTitle={t('subscription.nextDatePicker')} />
     <SelectionField label={t('subscription.category')} labelOnCard value={category ?? NO_CATEGORY} placeholder={t('subscription.categoryNone')} options={[{ id: NO_CATEGORY, label: t('subscription.categoryNone') }, ...EXPENSE_CATEGORIES.map((id) => ({ id, label: t(`expense.category.${id}`) }))]} onSelect={(id) => setCategory(id === NO_CATEGORY ? null : id as ExpenseCategory)} />

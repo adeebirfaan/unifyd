@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/AppText';
+import { financeFontStyle } from '@/components/FinanceNumber';
 import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -121,11 +123,11 @@ export function ScanReview({ imageUri, result, onSave, onBack, onRetake }: {
         <View onLayout={(event) => { layout.current.fields.amount = event.nativeEvent.layout.y; }} style={styles.field}>
           {label(t('scan.total'), 'total')}
           <Pressable accessible={false} onPress={() => amountInput.current?.focus()} style={[styles.amountControl, { backgroundColor: tokens.cardElevated, borderColor: errors.amount ? tokens.cardErrorText : tokens.border }]}>
-            <Text style={[styles.prefix, { color: tokens.cardMutedText }]}>RM</Text>
+            <Text style={[styles.prefix, financeFontStyle, { color: tokens.cardMutedText }]}>RM</Text>
             <TextInput ref={amountInput} testID="scan-total" value={draft.amountText} keyboardType="decimal-pad"
               onChangeText={(value) => { draft.setAmountText(value); markEdited('total'); }}
               placeholder={flagged('total') && !draft.amountText ? t('scan.notFound') : '0.00'} placeholderTextColor={tokens.cardMutedText}
-              selectionColor={tokens.brandCyan} accessibilityLabel={a11y(t('scan.total'), 'total')} style={[styles.amountInput, { color: tokens.cardText }]} />
+              selectionColor={tokens.brandCyan} accessibilityLabel={a11y(t('scan.total'), 'total')} style={[styles.amountInput, financeFontStyle, { color: tokens.cardText }]} />
           </Pressable>
           {errors.amount && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{errors.amount}</Text>}
         </View>

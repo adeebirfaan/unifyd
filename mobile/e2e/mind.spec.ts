@@ -42,9 +42,9 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('tab', { name: 'Mind' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Mind' }).click();
-    await expect(page.getByText('How are you feeling?')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Wellbeing' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Wellbeing' }).click();
+    await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save check-in' }).click();
     await expect(page.getByText('Choose a mood level.')).toBeVisible();
@@ -166,7 +166,7 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Mind' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
   const week = page.getByTestId('mind-week');
   const daily = page.getByTestId('mind-daily');
   const ideas = page.getByTestId('mind-for-you-card');
@@ -175,15 +175,15 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await expect(ideas).toContainText('IDEAS');
 
   stage = 'single';
-  await page.getByRole('tab', { name: 'Wallet' }).click();
-  await page.getByRole('tab', { name: 'Mind' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
   await expect(page.getByTestId('mind-week-count')).toHaveAttribute('aria-label', 'Check-ins: 1');
   await expect(page.getByTestId('mind-week-mood')).toHaveAttribute('aria-label', 'Average mood: 2.0');
   await expect(page.getByTestId('mind-week-comparison')).toHaveCount(0);
 
   stage = 'populated';
-  await page.getByRole('tab', { name: 'Wallet' }).click();
-  await page.getByRole('tab', { name: 'Mind' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
   await expect(page.getByTestId('mind-week-count')).toHaveAttribute('aria-label', 'Check-ins: 3');
   await expect(page.getByTestId('mind-week-mood')).toHaveAttribute('aria-label', 'Average mood: 3.7');
   await expect(page.getByTestId('mind-week-stress')).toHaveAttribute('aria-label', 'Average stress: 3.0');
@@ -235,7 +235,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('tab', { name: 'Mind' }).click();
+    await page.getByRole('tab', { name: 'Wellbeing' }).click();
     await page.getByTestId('mind-history').click();
     const row = page.locator(`[data-testid="mind-entry-${entryId}"]`);
     await expect(row.getByText(`${prefix} edit original`)).toBeVisible();

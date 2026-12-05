@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { Screen } from '@/components/Screen';
@@ -72,7 +73,6 @@ export default function SplitBillsScreen() {
 
   return <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('split.refreshing')} />}>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('split.eyebrow')}</Text>
     <Text style={[styles.title, { color: tokens.screenText }]}>{t('split.title')}</Text>
     <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('split.helper')}</Text>
     {feedback && state === 'ready' && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{feedback}</Text></View>}
@@ -104,7 +104,7 @@ export default function SplitBillsScreen() {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 }, title: { ...typography.screenTitle, marginBottom: spacing.space2 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space2 },
   helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space6 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },

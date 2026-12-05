@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -58,7 +60,6 @@ export default function ExpenseDetailScreen() {
 
   return <Screen>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('wallet.eyebrow')}</Text>
     <Text style={[styles.heading, { color: tokens.screenText }]}>{t('expense.detailTitle')}</Text>
     {state !== 'ready' || !expense ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
       {state === 'loading' ? <><ActivityIndicator size="large" color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('expense.detailLoading')}</Text></> : <>
@@ -81,7 +82,7 @@ export default function ExpenseDetailScreen() {
       </View>
       <View style={styles.actions}>
         <PrimaryButton onPress={() => router.push({ pathname: '/edit-expense', params: { id: expense.id, budgetPeriod: budgetPeriod === 'weekly' ? 'weekly' : 'monthly' } })}>{t('expense.edit')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={[styles.deleteButton, { backgroundColor: tokens.destructiveBackground }]}><Ionicons name="trash-outline" size={20} color={tokens.destructiveForeground} /><Text style={[styles.deleteText, { color: tokens.destructiveForeground }]}>{t('expense.delete')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}><Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('expense.delete')}</Text></Pressable>
       </View>
       <Modal visible={confirmVisible} transparent animationType="fade" onRequestClose={() => { if (!deleting) setConfirmVisible(false); }}>
         <View style={styles.modalRoot}>
@@ -103,7 +104,7 @@ export default function ExpenseDetailScreen() {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 }, heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
+  heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4, alignItems: 'flex-start' },
   muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 },
   categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 }, iconWrap: { width: 52, height: 52, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' }, category: { ...typography.label },

@@ -64,10 +64,9 @@ async function openSubscriptions(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByTestId('quick-subscriptions').filter({ visible: true }).click();
-  await expect(page.getByText('YOUR FINANCES')).toBeVisible();
-  await expect(page.getByText('Track recurring plans and renewal dates.')).toBeVisible();
+  await expect(page.getByText('Subscriptions', { exact: true }).last()).toBeVisible();
 }
 
 const date = (iso: string) => new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
@@ -219,7 +218,7 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   ];
   const { store, writes } = await mockSubscriptions(page, rows);
   await openSubscriptions(page);
-  await expect(page.getByText('Track recurring plans and renewal dates.')).toBeVisible();
+  await expect(page.getByText('Subscriptions', { exact: true }).last()).toBeVisible();
   await expect(page.getByText(/divided by 3|52 weeks/)).toHaveCount(0);
   await expect(page.getByTestId('subscriptions-summary')).toContainText('Monthly equivalent');
   await expect(page.getByTestId('subscriptions-summary')).toContainText('5 active subscriptions');
@@ -299,13 +298,13 @@ test('overview sections show at most five rows grouped by renewal date, and View
   await expect(active.getByRole('heading').first()).toHaveText(date('2026-10-09'));
 
   // One accent for every identity icon (mark and initial alike); status colours are untouched.
-  const cyan = 'rgb(52, 193, 252)';
+  const cyan = 'rgb(0, 102, 219)'; // the one accent blue (Light only since 2026-12-06)
   const fill = await active.getByTestId('subscription-mark-spotify').locator('path').first().evaluate((el) => getComputedStyle(el).fill);
   expect(fill).toBe(cyan);
   const initial = await active.getByTestId('subscription-icon-initial').first().evaluate((el) => getComputedStyle(el.querySelector('div') ?? el).color);
   expect(initial).toBe(cyan);
   const overdue = await active.getByText('Overdue').first().evaluate((el) => getComputedStyle(el).color);
-  expect(overdue).toBe('rgb(239, 68, 68)');
+  expect(overdue).toBe('rgb(180, 35, 24)');
 
   // View all: every active plan, grouped by date across the year boundary.
   await page.getByTestId('view-all-active').click();
@@ -364,7 +363,7 @@ test('Wallet shows upcoming renewals separately from spending totals', async ({ 
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await expect(page.getByTestId('attention-renewals-text').filter({ visible: true })).toHaveText('2 renewals in the next 7 days');
   await expect(page.getByTestId('finance-attention').filter({ visible: true })).toContainText('Not included in your spending totals.');
 });

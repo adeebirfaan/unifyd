@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -23,11 +25,11 @@ export function HomeInviteCard({ testID, icon, title, body, actionLabel, onActio
         </View>
       </View>
       <View style={styles.actions}>
-        <Pressable testID={`${testID}-open`} accessibilityRole="button" onPress={onAction} style={({ pressed }) => [styles.button, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
-          <Text style={[styles.label, { color: colors.white }]}>{actionLabel}</Text>
+        <Pressable testID={`${testID}-open`} accessibilityRole="button" onPress={onAction} style={({ pressed }) => [styles.button, buttonStyle('primary', tokens), styles.fit, pressed && styles.pressed]}>
+          <Text style={[styles.label, { color: buttonColors('primary', tokens).text }]}>{actionLabel}</Text>
         </Pressable>
-        <Pressable testID={`${testID}-dismiss`} accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.button, styles.quiet, { borderColor: tokens.border }, pressed && styles.pressed]}>
-          <Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('wellbeing.notNow')}</Text>
+        <Pressable testID={`${testID}-dismiss`} accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.button, buttonStyle('secondary', tokens), styles.fit, pressed && styles.pressed]}>
+          <Text style={[styles.label, { color: buttonColors('secondary', tokens).text }]}>{t('wellbeing.notNow')}</Text>
         </Pressable>
       </View>
     </View>
@@ -43,7 +45,7 @@ const styles = StyleSheet.create({
   // Buttons keep their natural width on the left, so Home's floating Poof launcher never covers them.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space3, paddingRight: 72 },
   button: { minHeight: 48, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space5 },
-  quiet: { borderWidth: 1 },
+  fit: { minHeight: 48, paddingHorizontal: spacing.space4 },
   label: { ...typography.body, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 });

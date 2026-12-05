@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { SelectionField } from '@/components/profile/SelectionField';
 import { UMPSA_FACULTIES, UMPSA_NAME, facultyForLabel, programmeForLabel } from '@/constants/umpsa-academic-catalog';
@@ -27,9 +28,9 @@ export function AcademicFields({ faculty, programme, studyYear, onFacultyChange,
 
   return (
     <>
-      <View style={styles.universityCard}>
-        <Text style={styles.universityLabel}>{t('academic.university')}</Text>
-        <Text style={styles.universityName}>{UMPSA_NAME}</Text>
+      <View style={[styles.universityCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+        <Text style={[styles.universityLabel, { color: tokens.cardMutedText }]}>{t('academic.university')}</Text>
+        <Text style={[styles.universityName, { color: tokens.cardText }]}>{UMPSA_NAME}</Text>
       </View>
       <SelectionField
         label={t('academic.faculty')}

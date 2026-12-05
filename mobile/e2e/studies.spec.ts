@@ -54,7 +54,7 @@ async function openStudies(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await expect(visible(page, 'planner-quick-actions')).toBeVisible();
 }
 
@@ -80,13 +80,10 @@ test('five icon shortcuts in a balanced 3 + 2 grid open their screens', async ({
   await expect(page.getByText('Keep assignments and deadlines in view.')).toHaveCount(0);
   const quick = visible(page, 'planner-quick-actions');
   await expect(quick.getByRole('button')).toHaveCount(5);
-  // Three on the first row; Focus mode and Reminders on the second, at the same tile width, starting from the left.
+  // Four round shortcuts in one row (as on every module); Reminders is the link under them.
   const boxes = await Promise.all(['add', 'semester', 'timetable', 'focus', 'reminders'].map(async (key) => (await visible(page, `planner-quick-${key}`).boundingBox())!));
-  expect(new Set(boxes.slice(0, 3).map((box) => Math.round(box.y))).size).toBe(1);
-  expect(Math.round(boxes[3].y)).toBe(Math.round(boxes[4].y));
-  expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
-  expect(Math.abs(boxes[3].x - boxes[0].x)).toBeLessThan(1);
-  expect(Math.abs(boxes[3].width - boxes[0].width)).toBeLessThan(1);
+  expect(new Set(boxes.slice(0, 4).map((box) => Math.round(box.y))).size).toBe(1);
+  expect(boxes[4].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
   for (const [name, url] of [['Add task', /\/add-task/], ['My semester', /\/my-semester/], ['My timetable', /\/timetable/], ['Unifyd Focus', /\/focus/], ['Reminders', /\/reminders/]] as const) {
     await quick.getByRole('button', { name, exact: true }).click();
     await expect(page).toHaveURL(url);
@@ -149,12 +146,9 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   await expect(focus.getByTestId('studies-focus-upcoming')).toHaveAttribute('aria-label', 'Upcoming: 4');
   await expect(focus.getByTestId('studies-progress')).toHaveText('1 of 8 tasks completed');
   expect(await card('tasks').evaluate((node) => [...node.querySelectorAll('div')].some((el) => getComputedStyle(el).backgroundImage.includes('linear-gradient')))).toBe(true);
-  await expect(card('tasks').getByTestId('studies-deck-hint')).toContainText('Swipe or tap the cards behind for Today and Semester');
-  // The guide sits below the progress, inside the card.
-  const hintBox = (await card('tasks').getByTestId('studies-deck-hint').boundingBox())!;
-  const progressBox = (await focus.getByTestId('studies-progress').boundingBox())!;
-  expect(hintBox.y).toBeGreaterThan(progressBox.y + progressBox.height);
-  await expect(page.getByTestId('studies-deck-hint')).toHaveCount(1);
+  // The tab row names every card, so there is no swipe guide (2026-12-06).
+  await expect(page.getByTestId('studies-deck-hint')).toHaveCount(0);
+  await expect(dot(page, 'Academic focus')).toHaveText('Tasks');
   await page.waitForTimeout(700); // let the deck finish sizing to its tallest card
   const first = (await card('tasks').boundingBox())!;
   const layout = await below();
@@ -167,7 +161,6 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   await expect(visible(page, 'planner-next-class')).toContainText('Tomorrow, 08:00–09:50');
   await expect(visible(page, 'planner-next-class')).toContainText('BZ-01-112');
   await expect(visible(page, 'planner-next-class')).not.toContainText('Starts in');
-  await expect(card('today').getByTestId('studies-deck-hint')).toHaveCount(0);
   const same = (box: { x: number; y: number; width: number; height: number }) => { for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box[key] - first[key])).toBeLessThan(1); };
   same((await card('today').boundingBox())!);
   expect(await below()).toEqual(layout);
@@ -183,7 +176,6 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   await expect(semester).toContainText('2 subjects');
   await expect(semester).toContainText('2026/2027 · Semester 1');
   await expect(semester.getByTestId('studies-credits')).toHaveText('Credits not verified');
-  await expect(card('semester').getByTestId('studies-deck-hint')).toHaveCount(0);
   same((await card('semester').boundingBox())!);
   expect(await below()).toEqual(layout);
   await expect(page.getByText('Back to overview', { exact: true })).toHaveCount(0);
@@ -200,7 +192,7 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
 test('no tasks, no timetable, and no semester stay calm and usable', async ({ page }) => {
   await mockStudies(page, {});
   await openStudies(page);
-  await expect(visible(page, 'priority-empty')).toContainText('Your planner is ready.');
+  await expect(visible(page, 'priority-empty')).toContainText('No tasks yet.');
   await expect(visible(page, 'view-all-tasks')).toHaveCount(0);
   await expect(visible(page, 'studies-focus')).toContainText('No tasks yet.');
   await dot(page, 'Semester').click();
@@ -239,16 +231,16 @@ test('Light mode, a 320 px phone, and Reduce Motion keep the page readable and i
   await openStudies(page);
   // No horizontal overflow, and all four shortcut labels fit inside the screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  for (const key of ['add', 'semester', 'timetable', 'reminders']) {
+  for (const key of ['add', 'semester', 'timetable', 'focus', 'reminders']) {
     const box = (await visible(page, `planner-quick-${key}`).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
-  // Secondary cards stay dark in Light mode; under Reduce Motion a dot switches cards at once.
+  // Secondary cards are white (Light only since 2026-12-06); under Reduce Motion a tab switches cards at once.
   await dot(page, 'Today').click();
   await frontCard(page, 'Today');
   const surface = await visible(page, 'studies-deck-card-today').evaluate((node) => [...node.querySelectorAll('div')].map((el) => getComputedStyle(el).backgroundColor).find((colour) => colour !== 'rgba(0, 0, 0, 0)'));
-  expect(surface).toBe('rgb(23, 23, 28)');
+  expect(surface).toBe('rgb(255, 255, 255)');
   await dot(page, 'Semester').click();
   await frontCard(page, 'Semester');
   await expect(visible(page, 'studies-semester')).toContainText('1 subject');

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, appFont } from '@/components/AppText';
 
 import { AuthScaffold } from '@/components/auth/AuthScaffold';
 import { FormField } from '@/components/auth/FormField';
@@ -51,12 +52,12 @@ export default function CreateAccountScreen() {
   if (checkEmail) {
     return (
       <AuthScaffold title={t('auth.checkEmail')} subtitle={t('auth.checkEmailSubtitle')}>
-        <View style={styles.notice}>
-          <Ionicons name="mail-outline" size={28} color={colors.brandCyan} />
-          <Text style={styles.noticeTitle}>{t('auth.oneMoreStep')}</Text>
-          <Text style={styles.noticeText}>{t('auth.emailInstruction', { email: email.trim().toLowerCase() })}</Text>
+        <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+          <Ionicons name="mail-outline" size={28} color={tokens.brandCyan} />
+          <Text style={[styles.noticeTitle, { color: tokens.cardText }]}>{t('auth.oneMoreStep')}</Text>
+          <Text style={[styles.noticeText, { color: tokens.cardMutedText }]}>{t('auth.emailInstruction', { email: email.trim().toLowerCase() })}</Text>
         </View>
-        <Link href="/login" style={[styles.link, { color: tokens.pageAccent }]}>{t('auth.backToSignIn')}</Link>
+        <Link href="/login" style={[styles.link, appFont('700'), { color: tokens.pageAccent }]}>{t('auth.backToSignIn')}</Link>
       </AuthScaffold>
     );
   }
@@ -70,7 +71,7 @@ export default function CreateAccountScreen() {
       <PrimaryButton onPress={handleSignUp} loading={loading}>{t('auth.createButton')}</PrimaryButton>
       <View style={styles.switchRow}>
         <Text style={[styles.secondary, { color: tokens.mutedText }]}>{t('auth.haveAccount')}</Text>
-        <Link href="/login" style={[styles.inlineLink, { color: tokens.pageAccent }]}>{t('auth.signIn')}</Link>
+        <Link href="/login" style={[styles.inlineLink, appFont('700'), { color: tokens.pageAccent }]}>{t('auth.signIn')}</Link>
       </View>
     </AuthScaffold>
   );

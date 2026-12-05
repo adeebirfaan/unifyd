@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import Svg, { Circle } from 'react-native-svg';
 
 import { AnimatedMoneyAmount } from '@/components/AnimatedMoneyAmount';
@@ -70,8 +72,8 @@ export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry
       </View>
       <View style={styles.footer}>
         {daily}
-        <Pressable accessibilityRole="button" onPress={onSetBudget} style={[styles.setBudget, { backgroundColor: c.buttonBg, borderColor: c.buttonBorder }]}>
-          <Ionicons name="add" size={18} color={c.accent} /><Text style={[styles.linkText, { color: c.text }]}>{t('wallet.setBudgetAction')}</Text>
+        <Pressable accessibilityRole="button" onPress={onSetBudget} style={[styles.setBudget, buttonStyle(embedded ? 'onColor' : 'secondary', tokens), styles.setBudgetFit]}>
+          <Ionicons name="add" size={18} color={buttonColors(embedded ? 'onColor' : 'secondary', tokens).text} /><Text style={[styles.linkText, { color: buttonColors(embedded ? 'onColor' : 'secondary', tokens).text }]}>{t('wallet.setBudgetAction')}</Text>
         </Pressable>
       </View>
     </View>;
@@ -142,5 +144,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.space3 },
   figures: { borderTopWidth: 1, paddingTop: spacing.space3, justifyContent: 'flex-start', gap: spacing.space5 },
   figure: { gap: 2 }, figureLabel: { ...typography.label }, figureValue: { fontSize: 15 },
+  setBudgetFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
   setBudget: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1 },
 });

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -85,7 +86,7 @@ export default function RemindersScreen() {
   return <ScrollView style={{ backgroundColor: tokens.screenBackground }}
     contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
-    <TaskPageHeader titleKey="reminders.title" helperKey="reminders.helper" />
+    <TaskPageHeader titleKey="reminders.title" />
     {state.status === 'loading' && <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('reminders.loading')}</Text></View>}
     {state.status === 'error' && <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Text style={[styles.muted, { color: tokens.cardText }]} accessibilityRole="alert">{t('reminders.loadError')}</Text><PrimaryButton onPress={() => { void load(); }}>{t('reminders.retry')}</PrimaryButton></View>}
     {state.status === 'ready' && <>

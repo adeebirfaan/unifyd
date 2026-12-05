@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -92,24 +93,22 @@ export default function EditProfileScreen() {
       <ScrollView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
           <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.backToProfile')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-          <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('common.account')}</Text>
           <Text style={[styles.title, { color: tokens.screenText }]}>{t('profile.edit')}</Text>
-          <Text style={[styles.subtitle, { color: tokens.mutedText }]}>{t('edit.subtitle')}</Text>
 
-          <View style={styles.preview}>
+          <View style={[styles.preview, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
             <Avatar id={avatarId} size={72} />
             <View style={styles.previewText}>
-              <Text style={styles.previewName}>{fullName.trim() || t('edit.fallbackName')}</Text>
-              <Text style={styles.previewHint}>{t('edit.selectedAvatar')}</Text>
+              <Text style={[styles.previewName, { color: tokens.cardText }]}>{fullName.trim() || t('edit.fallbackName')}</Text>
+              <Text style={[styles.previewHint, { color: tokens.cardMutedText }]}>{t('edit.selectedAvatar')}</Text>
             </View>
           </View>
 
           <View style={styles.form}>
             <FormField label={t('common.fullName')} value={fullName} onChangeText={setFullName} placeholder={t('common.fullNamePlaceholder')} autoComplete="name" textContentType="name" error={fieldErrors.fullName} />
-            <View style={styles.readOnly}>
-              <Text style={styles.readOnlyLabel}>{t('common.email')}</Text>
-              <Text style={styles.readOnlyValue}>{profile.email ?? session.user.email ?? t('edit.emailUnavailable')}</Text>
-              <Text style={styles.readOnlyHint}>{t('edit.emailHint')}</Text>
+            <View style={[styles.readOnly, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+              <Text style={[styles.readOnlyLabel, { color: tokens.cardText }]}>{t('common.email')}</Text>
+              <Text style={[styles.readOnlyValue, { color: tokens.cardMutedText }]}>{profile.email ?? session.user.email ?? t('edit.emailUnavailable')}</Text>
+              <Text style={[styles.readOnlyHint, { color: tokens.subtleText }]}>{t('edit.emailHint')}</Text>
             </View>
             <AcademicFields faculty={faculty} programme={programme} studyYear={studyYear} onFacultyChange={setFaculty} onProgrammeChange={setProgramme} onStudyYearChange={setStudyYear} errors={fieldErrors} />
             <SelectionField label={t('edit.reminder')} value={reminderTiming} placeholder={t('edit.reminderPlaceholder')} options={reminderOptions} onSelect={setReminderTiming} error={fieldErrors.reminder} />
@@ -128,7 +127,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: spacing.space6 },
   inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  eyebrow: { ...typography.label, color: colors.brandCyan, letterSpacing: 2, marginBottom: spacing.space2 },
   title: { ...typography.screenTitle, color: colors.textPrimary },
   subtitle: { ...typography.body, color: colors.textSecondary, lineHeight: 23, marginTop: spacing.space2 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4, marginTop: spacing.space6, padding: spacing.space4, borderRadius: radius.radiusLg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },

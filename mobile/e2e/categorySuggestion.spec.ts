@@ -34,7 +34,7 @@ async function openAddExpense(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Add expense' }).filter({ visible: true }).first().click();
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
 }
@@ -113,7 +113,7 @@ test('OCR review can show a suggestion from the draft title only, and saving sta
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Scan receipt' }).click();
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose photo or screenshot' }).click();

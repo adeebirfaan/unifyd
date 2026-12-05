@@ -34,4 +34,4 @@ export default function Root({ children }: { children: ReactNode }) {
   );
 }
 
-const responsiveBackground = `body { background-color: #0B0B0F; }`;
+const responsiveBackground = `body { background-color: #F4F6FA; }`;

@@ -25,7 +25,7 @@ async function openWallet(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
 }
 
 const amount = (page: Page) => page.getByTestId('budget-spent').filter({ visible: true });
@@ -72,14 +72,14 @@ test('only the primary amount rolls, within about a second, while the card and l
 
   // Returning with the same total does not replay the roll.
   await page.getByRole('tab', { name: 'Home' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await expect(amount(page)).toHaveAttribute('aria-label', 'Spent this month, RM 1,234.50');
   await expect(amount(page).getByTestId('budget-spent-roll')).toHaveCount(0);
 
   // A lower total rolls from the previous value, keeping two decimals and separators.
   amounts.current = [5.5];
   await page.getByRole('tab', { name: 'Home' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await expect(amount(page)).toHaveAttribute('aria-label', 'Spent this month, RM 5.50');
   const after = await sample(page, 1300);
   expect(after.some((row) => row.y !== null && Math.abs(row.y) > 0.5), 'the decrease rolls').toBe(true);

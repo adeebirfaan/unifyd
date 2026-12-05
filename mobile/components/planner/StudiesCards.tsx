@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { dayKey } from '@/components/timetable/ClassFields';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -32,8 +34,8 @@ function Eyebrow({ icon, children }: { icon: IconName; children: string }) {
 function CardAction({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
   const { tokens } = useAppearance();
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-    style={({ pressed }) => [styles.action, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
-    <Text style={[styles.actionText, { color: tokens.cardText }]}>{label}</Text>
+    style={({ pressed }) => [styles.action, buttonStyle('secondary', tokens), styles.actionFit, pressed && styles.pressed]}>
+    <Text style={[styles.actionText, { color: buttonColors('secondary', tokens).text }]}>{label}</Text>
     <Ionicons name="chevron-forward" size={16} color={tokens.brandCyan} />
   </Pressable>;
 }
@@ -162,6 +164,7 @@ const styles = StyleSheet.create({
   status: { minHeight: 96, justifyContent: 'center', alignItems: 'flex-start', gap: spacing.space2 },
   pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, paddingVertical: spacing.space1, marginTop: spacing.space1 },
   pillText: { ...typography.label, fontWeight: '600' },
+  actionFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
   action: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space3, marginTop: spacing.space2 },
   actionText: { ...typography.label, fontWeight: '600' }, pressed: { opacity: 0.75 },
   stats: { flexDirection: 'row', gap: spacing.space2 },

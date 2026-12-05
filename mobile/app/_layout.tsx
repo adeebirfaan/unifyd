@@ -2,7 +2,8 @@ import { DarkTheme, Stack, ThemeProvider, router } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
@@ -20,14 +21,20 @@ function RootNavigator() {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [signOutError, setSignOutError] = useState<string | null>(null);
-  // The bundled finance-number font loads before any screen shows, so amounts never flash in another font.
-  // If it fails to load, the app continues and those numbers fall back to the system font.
-  const [fontsLoaded, fontError] = useFonts({ [fonts.financeNumber]: require('../assets/fonts/SpaceMono-Regular.ttf') });
+  // The bundled fonts load before any screen shows, so text never flashes in another font.
+  // If they fail to load, the app continues in the system font.
+  const [fontsLoaded, fontError] = useFonts({
+    [fonts.financeNumber]: require('../assets/fonts/GeistMono-Medium.ttf'),
+    [fonts.regular]: require('../assets/fonts/Geist-Regular.ttf'),
+    [fonts.medium]: require('../assets/fonts/Geist-Medium.ttf'),
+    [fonts.semiBold]: require('../assets/fonts/Geist-SemiBold.ttf'),
+    [fonts.bold]: require('../assets/fonts/Geist-Bold.ttf'),
+  });
 
   if (gate === 'loading' || (!fontsLoaded && !fontError)) {
     return (
       <View style={[styles.center, { backgroundColor: tokens.screenBackground }]}>
-        <ActivityIndicator size="large" color={colors.brandCyan} />
+        <ActivityIndicator size="large" color={tokens.brandCyan} />
         <Text style={[styles.message, { color: tokens.mutedText }]}>{t('gate.opening')}</Text>
       </View>
     );

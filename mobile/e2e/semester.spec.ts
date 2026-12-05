@@ -39,13 +39,12 @@ async function signInToMySemester(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('tab', { name: 'Planner' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await expect(page.getByRole('tab', { name: 'Studies' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await page.getByRole('button', { name: 'My semester' }).click();
-  await expect(page.getByText('YOUR ACADEMICS')).toBeVisible();
-  // The Planner link underneath the stack also reads "My semester"; the title is the last match.
+  await expect(page.getByText('Your own plan. Not official UMPSA registration.')).toBeVisible();
+  // The Studies link underneath the stack also reads "My semester"; the title is the last match.
   await expect(page.getByText('My semester', { exact: true }).last()).toBeVisible();
-  await expect(page.getByText(/not official UMPSA registration/)).toBeVisible();
   await expect(page.getByRole('button', { name: `Academic session: ${session}` })).toBeVisible();
 }
 

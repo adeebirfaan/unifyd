@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { BrandBand } from '@/components/BrandBand';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { FinanceToast } from '@/components/finance/FinanceToast';
@@ -15,7 +16,7 @@ import { FinanceDeck } from '@/components/wallet/FinanceDeck';
 import { FinanceOverviewCard } from '@/components/wallet/FinanceOverviewCard';
 import { FinanceQuickActions } from '@/components/wallet/FinanceQuickActions';
 import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFinancePlans } from '@/hooks/useFinancePlans';
 import { currentBudgetPeriod } from '@/lib/budgetPeriod';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
@@ -44,7 +45,6 @@ export default function WalletScreen() {
   const { session } = useAuth();
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
-  const insets = useSafeAreaInsets();
   const { saved, updated, deleted, budgetSaved, budgetPeriod } = useLocalSearchParams<{ saved?: string; updated?: string; deleted?: string; budgetSaved?: string; budgetPeriod?: string }>();
   const userId = session?.user.id;
   const selectedPeriod: BudgetPeriodType = budgetPeriod === 'weekly' ? 'weekly' : 'monthly';
@@ -166,7 +166,7 @@ export default function WalletScreen() {
 
   return <><SectionList
     style={{ backgroundColor: tokens.screenBackground }}
-    contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]}
+    contentContainerStyle={styles.content}
     sections={previewSections}
     keyExtractor={(expense) => expense.id}
     stickySectionHeadersEnabled={false}
@@ -174,22 +174,21 @@ export default function WalletScreen() {
     renderItem={({ item, index, section }) => <ExpenseHistoryRow expense={item} first={index === 0} last={index === section.data.length - 1} onPress={() => openExpense(item)} />}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWallet('refresh'); void loadPeriod(); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('wallet.refreshing')} />}
     ListHeaderComponent={<View style={styles.header}>
-      {/* 1. Compact header, the same as Studies and Mind (eyebrow and title only), so every page's deck starts at the same height. */}
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('wallet.eyebrow')}</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('tab.wallet')}</Text>
+      {/* 1. Brand band with the page title, the same as Studies and Wellbeing, so every page's deck starts at the same height. */}
+      <BrandBand><Text accessibilityRole="header" style={[styles.title, { color: colors.white }]}>{t('tab.wallet')}</Text></BrandBand>
       {state === 'ready' && (saved === '1' || updated === '1' || deleted === '1') && notice(deleted === '1' ? t('wallet.deleted') : updated === '1' ? t('wallet.updated') : t('wallet.saved'))}
 
       {/* 2. Insight deck (same stacked, swipeable deck as Home): overview first, then by category, then
           needs attention only when there is something to act on. */}
-      <FinanceDeck hint={t(attention.length ? 'wallet.deckHint' : 'wallet.deckHintCategories')} cards={[
+      <FinanceDeck cards={[
         { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front) => <FinanceOverviewCard embedded play={front} period={selectedPeriod} summary={summary} state={periodState}
           memoryKey={`wallet-overview:${userId}:${selectedPeriod}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget} /> },
         // While the period reloads (for example on returning to Wallet), the category card stays in the deck with
         // a loading state, so the deck keeps its place instead of collapsing and rebuilding.
-        ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), surface: 'plain' as const, render: () => periodState === 'ready'
+        ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), tab: t('wallet.tabCategories'), surface: 'plain' as const, render: () => periodState === 'ready'
           ? <SpendingBreakdownCard embedded period={selectedPeriod} spentCents={summary.spentCents} categories={summary.categories} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
           : <View testID="breakdown-loading" style={styles.deckLoading}><ActivityIndicator color={tokens.brandCyan} accessibilityLabel={t('budget.summaryLoading')} /></View> }] : []),
-        ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), surface: 'plain' as const, render: () => <FinanceAttentionCard embedded items={attention} period={selectedPeriod}
+        ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), tab: t('wallet.tabAttention'), surface: 'plain' as const, render: () => <FinanceAttentionCard embedded items={attention} period={selectedPeriod}
           onBudget={openBudget} onSubscriptions={() => router.push('/subscriptions')} onSplitBills={() => router.push('/split-bills')} /> }] : []),
       ]} />
       {/* 2b. The period the deck shows, right under it: date range and the Weekly/Monthly switch (moved from the header 2026-11-15). */}
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: spacing.space6, paddingBottom: 112 },
   header: { gap: spacing.space3, marginBottom: spacing.space3 },
   // Same rhythm as Studies and Mind: eyebrow, 12 pt, title with 8 pt below, 12 pt, deck.
-  eyebrow: { ...typography.label, letterSpacing: 2 }, title: { ...typography.screenTitle, marginBottom: spacing.space2 },
+  title: { ...typography.screenTitle },
   periodRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 },
   periodSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: 3 },
   periodButton: { minHeight: 38, minWidth: 44, paddingHorizontal: spacing.space3, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },

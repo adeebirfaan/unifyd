@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { Avatar } from '@/components/Avatar';
 import { AVATARS } from '@/constants/avatars';
 import type { AvatarId } from '@/constants/avatars';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -28,7 +29,7 @@ export function AvatarPicker({ value, onChange, error }: { value: AvatarId; onCh
               style={({ pressed }) => [styles.choice, { backgroundColor: selected ? tokens.cardElevated : tokens.cardBackground, borderColor: selected ? tokens.brandCyan : tokens.border }, selected && styles.selected, pressed && styles.pressed]}>
               <Avatar id={id} size={60} />
               <Text style={[styles.name, { color: selected ? tokens.cardText : tokens.cardMutedText }, selected && styles.nameSelected]} numberOfLines={2}>{t(labelKey)}</Text>
-              {selected && <View style={[styles.check, { backgroundColor: tokens.brandCyan }]}><Ionicons name="checkmark" size={13} color={colors.background} /></View>}
+              {selected && <View style={[styles.check, { backgroundColor: tokens.brandCyan }]}><Ionicons name="checkmark" size={13} color={tokens.actionInk} /></View>}
             </Pressable>
           );
         })}

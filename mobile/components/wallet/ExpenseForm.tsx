@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
@@ -33,7 +34,7 @@ export function ExpenseForm({ initial, onSave, submitKey, savingKey, errorKey, s
 
   return <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <ExpenseTextField label={t('expense.title')} value={draft.title} onChangeText={draft.setTitle} placeholder={t('expense.titlePlaceholder')} maxLength={120} error={errors.title} />
-    <ExpenseTextField label={t('expense.amount')} value={draft.amountText} onChangeText={draft.setAmountText} placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.amount} />
+    <ExpenseTextField label={t('expense.amount')} value={draft.amountText} onChangeText={draft.setAmountText} money placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.amount} />
     {draft.suggestion.visible && <CategorySuggestion state={draft.suggestion.state} onUse={draft.suggestion.use} onDismiss={draft.suggestion.dismiss} />}
     <SelectionField label={t('expense.category')} labelOnCard value={draft.category} placeholder={t('expense.categoryPlaceholder')} options={categoryOptions} onSelect={(id) => draft.setCategory(id as ExpenseCategory)} error={errors.category} />
     <ExpenseDatePicker value={draft.expenseDate} onChange={draft.setExpenseDate} error={errors.date} />

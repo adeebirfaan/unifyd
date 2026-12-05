@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 
-import { radius, spacing } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
 export type DeckControls = { goTo: (index: number) => void; front: boolean };
-export type DeckCard = { key: string; name: string; render: (controls: DeckControls) => ReactNode };
+/** `tab` is the short word shown in the deck's tab row (default: `name`). */
+export type DeckCard = { key: string; name: string; tab?: string; render: (controls: DeckControls) => ReactNode };
 
 export const DECK_CARD_HEIGHT = 404;
 const PEEK = 14; // visible strip of each card stacked behind the front card
@@ -26,7 +28,8 @@ const webSnapPage = (isWeb ? { scrollSnapAlign: 'start', scrollSnapStop: 'always
  * phone's own scrolling handles swipes (and cooperates with the vertical page).
  * Each card's position, peek, and scale follow the scroll offset: upcoming cards
  * sit stacked behind the front card, and the front card slides away as you swipe.
- * Swipe, tap a peeking edge, or use the dots. Only the front card is interactive
+ * Swipe, tap a peeking edge, or tap a word in the tab row under the deck (it names every card, so nobody has to
+ * guess that more cards sit behind; 2026-12-06, replacing dots). Only the front card is interactive
  * or visible to screen readers.
  */
 export type DeckOptions = {
@@ -34,7 +37,7 @@ export type DeckOptions = {
   height?: number;
   /** Test ID of the deck; each card is `${testID}-card-${key}` (default: Home's `card-deck` / `deck-card-${key}`). */
   testID?: string;
-  /** Accessible names for the dots, which are also the screen-reader alternative to swiping (default: Home's "Show {name} card"). */
+  /** Accessible names for the tabs, which are also the screen-reader alternative to swiping (default: Home's "Show {name} card"). */
   dotLabel?: (card: DeckCard, position: number, total: number) => string;
   /**
    * Cards swiped past keep their full size and fade out as they leave, instead of shrinking and staying behind at the
@@ -77,6 +80,8 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
   });
 
   const pageHeight = height + PEEK * STACK_DEPTH;
+  // On a narrow phone (320 pt) four words only fit with tighter tabs.
+  const narrow = width > 0 && width < 340;
   return (
     // Deck text is not selectable: on the web a drag would otherwise select text.
     <View style={styles.noSelect}>
@@ -109,13 +114,14 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
           </Animated.ScrollView>
         )}
       </View>
-      <View style={styles.dots}>
+      <View style={styles.tabs}>
         {cards.map((card, position) => {
           const active = position === index;
           return (
             <Pressable key={card.key} accessibilityRole="button" accessibilityLabel={dotLabel ? dotLabel(card, position, cards.length) : t('home.showCard', { name: card.name })}
-              accessibilityState={{ selected: active }} aria-selected={active} onPress={() => goTo(position)} style={styles.dotTarget}>
-              <View style={[styles.dot, { width: active ? 22 : 8, backgroundColor: active ? tokens.pageAccent : tokens.subtleText }]} />
+              accessibilityState={{ selected: active }} aria-selected={active} onPress={() => goTo(position)} hitSlop={4}
+              style={({ pressed }) => [styles.tab, narrow && styles.tabNarrow, { borderColor: active ? tokens.pageAccent : 'transparent' }, pressed && styles.pressed]}>
+              <Text numberOfLines={1} style={[styles.tabText, narrow && styles.tabTextNarrow, { color: active ? tokens.pageAccent : tokens.mutedText }]}>{card.tab ?? card.name}</Text>
             </Pressable>
           );
         })}
@@ -130,7 +136,11 @@ const styles = StyleSheet.create({
   page: { paddingTop: PEEK * STACK_DEPTH },
   card: { borderRadius: radius.radiusLg, overflow: 'hidden' },
   peek: { position: 'absolute', left: 0, right: 0, top: 0, height: PEEK + spacing.space2 },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.space1 },
-  dotTarget: { minWidth: 28, minHeight: 28, alignItems: 'center', justifyContent: 'center' },
-  dot: { height: 8, borderRadius: radius.radiusFull },
+  // The selected word has a brand outline, like a secondary button; the others are muted words.
+  tabs: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.space1, marginTop: spacing.space2 },
+  tab: { minHeight: 36, flexShrink: 1, borderWidth: 1.5, borderRadius: radius.radiusFull, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  tabText: { ...typography.label, fontWeight: '600' },
+  tabNarrow: { paddingHorizontal: spacing.space1 },
+  tabTextNarrow: { fontSize: 12 },
+  pressed: { opacity: 0.8 },
 });

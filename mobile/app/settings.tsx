@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { LANGUAGE_OPTIONS } from '@/constants/i18n';
 import type { LanguagePreference, TranslationKey } from '@/constants/i18n';
-import { radius, spacing, typography } from '@/constants/theme';
+import { APPEARANCE_CHOICE, radius, spacing, typography } from '@/constants/theme';
 import type { ThemePreference } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -82,10 +83,10 @@ export default function SettingsScreen() {
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.backToProfile')} style={styles.back}>
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
       </Pressable>
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('common.account')}</Text>
       <Text style={[styles.title, { color: tokens.screenText }]}>{t('settings.title')}</Text>
-      <Text style={[styles.subtitle, { color: tokens.mutedText }]}>{t('settings.subtitle')}</Text>
       <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+        {/* Hidden while the app is Light only (APPEARANCE_CHOICE, 2026-12 colour revamp). */}
+        {APPEARANCE_CHOICE && <>
         <Pressable
           onPress={() => toggle('appearance')}
           disabled={saving !== null}
@@ -121,6 +122,7 @@ export default function SettingsScreen() {
           </View>
         )}
         <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+        </>}
         <Pressable
           onPress={() => toggle('language')}
           disabled={saving !== null}
@@ -175,9 +177,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 },
-  title: { ...typography.screenTitle },
-  subtitle: { ...typography.body, lineHeight: 23, marginTop: spacing.space2, marginBottom: spacing.space6 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
   card: { padding: spacing.space4, borderRadius: radius.radiusLg, borderWidth: 1 },
   legalCard: { marginTop: spacing.space4 },
   legalTitle: { marginBottom: spacing.space2 },

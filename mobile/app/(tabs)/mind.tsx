@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/AppText';
+import { BrandBand } from '@/components/BrandBand';
 
 import { IconQuickActions } from '@/components/IconQuickActions';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -12,7 +13,7 @@ import { LevelChoices } from '@/components/mind/LevelChoices';
 import { MOOD_ICONS, STRESS_ICONS } from '@/components/mind/levelIcons';
 import { DailyDeckCard, IdeasDeckCard, WeekDeckCard } from '@/components/mind/MindCards';
 import type { TrendLoad } from '@/components/mind/MindCards';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { CHECK_IN_LEVELS, isCheckInLevel, moodLabelKey, stressLabelKey } from '@/lib/moodEntries';
 import type { CheckInLevel } from '@/lib/moodEntries';
 import { moodPeriodBounds, summarizeMoodTrend } from '@/lib/moodTrends';
@@ -38,7 +39,6 @@ export default function MindScreen() {
   const userId = session?.user.id;
   const { tokens } = useAppearance();
   const { t } = useI18n();
-  const insets = useSafeAreaInsets();
   const [mood, setMood] = useState<CheckInLevel | null>(null);
   const [stress, setStress] = useState<CheckInLevel | null>(null);
   const [note, setNote] = useState('');
@@ -123,14 +123,13 @@ export default function MindScreen() {
   const retry = () => { void loadWeek(); };
 
   return (
-    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]} keyboardShouldPersistTaps="handled"
+    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWeek(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
-      {/* 1. Compact header. */}
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('mind.eyebrow')}</Text>
-      <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('mind.heading')}</Text>
+      {/* 1. Brand band with the page title (2026-12 colour revamp). */}
+      <BrandBand><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text></BrandBand>
 
       {/* 2. Mind deck, as Wallet's and Studies' decks: This week on the brand gradient, then Each day and Ideas. */}
-      <InsightDeck testID="mind-deck" hint={t('mind.deckHint')}
+      <InsightDeck testID="mind-deck"
         dotLabel={(item, position, total) => t('mind.deckDot', { name: item.name, position: position + 1, total })}
         cards={[
           { key: 'week', name: t('mind.cardWeek'), surface: 'hero', render: () => <WeekDeckCard load={week} onRetry={retry} /> },
@@ -168,7 +167,7 @@ export default function MindScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.space6, paddingBottom: 112, gap: spacing.space3, width: '100%', maxWidth: 568, alignSelf: 'center' },
-  eyebrow: { ...typography.label, letterSpacing: 2 }, heading: { ...typography.screenTitle, marginBottom: spacing.space2 },
+  heading: { ...typography.screenTitle },
   sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space3 },
   formCard: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space5 },
   noteInput: { ...typography.body, minHeight: 88, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },

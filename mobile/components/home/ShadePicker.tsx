@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/i18n';
@@ -9,7 +11,7 @@ import type { CardShade } from '@/lib/cardShades';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-/** Sheet for choosing a dark shade for one module card; a choice applies immediately. */
+/** Sheet for choosing a blue shade for one module card; a choice applies immediately. */
 export function ShadePicker({ cardName, value, onChange, onClose }: {
   cardName: string | null; value: CardShade; onChange: (shade: CardShade) => void; onClose: () => void;
 }) {
@@ -30,17 +32,17 @@ export function ShadePicker({ cardName, value, onChange, onClose }: {
               return (
                 <Pressable key={shade} accessibilityRole="radio" accessibilityLabel={t(`shade.${shade}` as TranslationKey)} accessibilityState={{ checked: selected }} aria-checked={selected}
                   onPress={() => onChange(shade)} style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
-                  <View style={[styles.swatch, { backgroundColor: CARD_SHADES[shade], borderColor: selected ? tokens.brandCyan : 'rgba(255,255,255,0.14)' }]}>
+                  <View style={[styles.swatch, { backgroundColor: CARD_SHADES[shade], borderColor: selected ? tokens.brandCyan : tokens.border }]}>
                     <View style={styles.swatchLine} />
-                    {selected && <View style={[styles.check, { backgroundColor: tokens.brandCyan }]}><Ionicons name="checkmark" size={14} color={colors.background} /></View>}
+                    {selected && <View style={[styles.check, { backgroundColor: tokens.brandCyan }]}><Ionicons name="checkmark" size={14} color={tokens.actionInk} /></View>}
                   </View>
                   <Text style={[styles.name, { color: selected ? tokens.cardText : tokens.cardMutedText }, selected && styles.nameSelected]}>{t(`shade.${shade}` as TranslationKey)}</Text>
                 </Pressable>
               );
             })}
           </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.done, { borderColor: tokens.border }, pressed && styles.pressed]}>
-            <Text style={[styles.doneText, { color: tokens.cardText }]}>{t('home.colourDone')}</Text>
+          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.done, buttonStyle('primary', tokens), pressed && styles.pressed]}>
+            <Text style={[styles.doneText, { color: buttonColors('primary', tokens).text }]}>{t('home.colourDone')}</Text>
           </Pressable>
         </View>
       </View>
@@ -58,7 +60,7 @@ const styles = StyleSheet.create({
   option: { flexBasis: '30%', flexGrow: 1, gap: spacing.space2, alignItems: 'center' },
   pressed: { opacity: 0.8 },
   swatch: { width: '100%', height: 64, borderRadius: radius.radiusMd, borderWidth: 2, justifyContent: 'flex-end', padding: spacing.space2 },
-  swatchLine: { width: 28, height: 3, borderRadius: radius.radiusFull, backgroundColor: colors.brandCyan, opacity: 0.8 },
+  swatchLine: { width: 28, height: 3, borderRadius: radius.radiusFull, backgroundColor: colors.white, opacity: 0.8 },
   check: { position: 'absolute', top: spacing.space2, right: spacing.space2, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   name: { ...typography.label },
   nameSelected: { fontWeight: '700' },

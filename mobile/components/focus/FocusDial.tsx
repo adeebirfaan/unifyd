@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Svg, { Circle } from 'react-native-svg';
 
 import { spacing, typography } from '@/constants/theme';

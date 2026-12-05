@@ -67,9 +67,9 @@ test('dashboard deck shows verified facts and opens each module, with no AI summ
     await expect(overview).toContainText(text);
   }
   // Cards behind the front one are not exposed as controls.
-  await expect(page.getByRole('button', { name: 'Open Wallet' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open Finance' })).toHaveCount(0);
 
-  await showCard(page, 'Money');
+  await showCard(page, 'Finance');
   const money = front(page, 'money');
   for (const text of ['RM 150.00', '2 expenses', '30% of budget', 'Top spending', 'Food80%', 'Transport20%']) await expect(money).toContainText(text);
   await showCard(page, 'Studies');
@@ -84,15 +84,15 @@ test('dashboard deck shows verified facts and opens each module, with no AI summ
   await expect(page.getByText('AI summary', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh summary' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Open Mind' }).click();
+  await page.getByRole('button', { name: 'Open Wellbeing' }).click();
   await expect(page).toHaveURL(/\/mind/);
   await page.getByRole('tab', { name: 'Home' }).click();
-  await showCard(page, 'Money');
-  await page.getByRole('button', { name: 'Open Wallet' }).click();
+  await showCard(page, 'Finance');
+  await page.getByRole('button', { name: 'Open Finance' }).click();
   await expect(page).toHaveURL(/\/wallet/);
   await page.getByRole('tab', { name: 'Home' }).click();
   await showCard(page, 'Studies');
-  await page.getByRole('button', { name: 'Open Planner' }).click();
+  await page.getByRole('button', { name: 'Open Studies' }).click();
   await expect(page).toHaveURL(/\/planner/);
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(front(page, 'overview')).toContainText('RM 150.00');
@@ -117,14 +117,14 @@ test('the deck moves by swipe, peeking cards, dots, and the overview button', as
   await swipe(-1); // nothing before the first card
   await selected('Overview');
   await swipe(1);
-  await selected('Money');
+  await selected('Finance');
   // Only the front card's controls are exposed.
-  await expect(page.getByRole('button', { name: 'Open Wallet' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open Planner' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open Finance' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Studies' })).toHaveCount(0);
   await swipe(1);
   await selected('Studies');
   await swipe(-1);
-  await selected('Money');
+  await selected('Finance');
 
   await page.getByRole('button', { name: 'Back to overview' }).click();
   await selected('Overview');
@@ -132,7 +132,7 @@ test('the deck moves by swipe, peeking cards, dots, and the overview button', as
   // Tapping the edge of the card peeking behind brings it forward.
   const box = (await page.getByTestId('deck-card-overview').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y - 9);
-  await selected('Money');
+  await selected('Finance');
 
   await showCard(page, 'Wellbeing');
   await selected('Wellbeing');
@@ -149,7 +149,7 @@ test('empty data shows explicit empty states, never invented figures', async ({ 
   // Empty data shows explicit empty states, never invented figures.
   const overview = front(page, 'overview');
   for (const text of ['RM 0.00', 'No monthly budget set', 'No upcoming deadlines', 'No check-ins yet']) await expect(overview).toContainText(text);
-  await showCard(page, 'Money');
+  await showCard(page, 'Finance');
   await expect(front(page, 'money')).toContainText('No expenses recorded this month yet.');
   await showCard(page, 'Studies');
   await expect(front(page, 'studies')).toContainText('No active tasks right now.');
@@ -165,7 +165,7 @@ test('dashboard loads the signed-in student’s real records without errors', as
   await page.route('**/api/insights/generate', (route) => route.abort());
   await signIn(page);
   await expect(front(page, 'overview')).toContainText('Spent this month');
-  for (const name of ['Overview', 'Money', 'Studies', 'Wellbeing']) await expect(page.getByRole('button', { name: `Show ${name} card` })).toBeVisible();
+  for (const name of ['Overview', 'Finance', 'Studies', 'Wellbeing']) await expect(page.getByRole('button', { name: `Show ${name} card` })).toBeVisible();
   await expect(page.getByText('We could not load your overview.', { exact: false })).toHaveCount(0);
 });
 
@@ -176,16 +176,16 @@ test('the greeting follows the local time of day', async ({ page }) => {
   await signIn(page);
   await expect(page.getByText(/^Good morning,\s/)).toBeVisible();
   await page.clock.setFixedTime(new Date(`${today}T15:00:00+08:00`));
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByText(/^Good afternoon,\s/)).toBeVisible();
   await page.clock.setFixedTime(new Date(`${today}T21:00:00+08:00`));
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByText(/^Good evening,\s/)).toBeVisible();
 });
 
-test('the centre button opens quick actions, and the avatar opens Profile', async ({ page }) => {
+test('the + button opens quick actions, and the avatar opens Profile', async ({ page }) => {
   await page.route('**/api/insights/generate', (route) => route.abort());
   await signIn(page);
 
@@ -194,13 +194,13 @@ test('the centre button opens quick actions, and the avatar opens Profile', asyn
   const tabs = page.getByRole('tab');
   await expect(tabs).toHaveCount(4);
   await expect(page.getByRole('tab', { name: 'Home' })).toBeVisible();
-  // The hidden Profile item takes no slot, so Wallet and Planner sit evenly either side of the centre button.
+  // The pill shows the four tabs in order, each with its word, and the + sits to the right of the pill.
   const fab = (await page.getByTestId('quick-fab').boundingBox())!;
-  const wallet = (await page.getByRole('tab', { name: 'Wallet' }).boundingBox())!;
-  const planner = (await page.getByRole('tab', { name: 'Planner' }).boundingBox())!;
-  const fabCentre = fab.x + fab.width / 2;
-  expect(Math.abs((planner.x + planner.width / 2 - fabCentre) - (fabCentre - (wallet.x + wallet.width / 2)))).toBeLessThan(4);
-  expect(planner.x).toBeGreaterThanOrEqual(fab.x + fab.width - 1);
+  const boxes = await Promise.all(['Home', 'Finance', 'Studies', 'Wellbeing'].map(async (name) => (await page.getByRole('tab', { name }).boundingBox())!));
+  for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x);
+  expect(fab.x).toBeGreaterThanOrEqual(boxes[3].x + boxes[3].width - 1);
+  for (const name of ['Home', 'Finance', 'Studies', 'Wellbeing']) await expect(page.getByRole('tab', { name })).toContainText(name);
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
 
   const sheet = page.getByTestId('quick-actions-sheet');
   const open = page.getByRole('button', { name: 'Open quick actions' });
@@ -208,8 +208,7 @@ test('the centre button opens quick actions, and the avatar opens Profile', asyn
   await expect(page.getByTestId('quick-fab')).toHaveAttribute('aria-label', 'Close quick actions');
   for (const name of ['Add expense', 'Scan receipt', 'Add task', 'Log mood']) await expect(sheet.getByRole('button', { name })).toBeVisible();
 
-  // The × closes it again.
-  // The × is the raised centre button itself.
+  // The × on the + closes it again.
   await page.getByTestId('quick-fab').click();
   await expect(open).toBeVisible();
 
@@ -226,11 +225,11 @@ test('the centre button opens quick actions, and the avatar opens Profile', asyn
   await go('Scan receipt', /\/scan-receipt/);
   await page.getByRole('button', { name: 'Go back' }).first().click();
   await go('Log mood', /\/mind/);
-  await expect(page.getByText('How are you feeling?')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
   // Switching tabs while the sheet is open closes it.
   await page.getByRole('button', { name: 'Open quick actions' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await expect(page.getByRole('button', { name: 'Open quick actions' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Home' }).click();
@@ -247,7 +246,7 @@ test('students can choose up to four quick-action shortcuts, saved for next time
   const openSheet = () => page.getByRole('button', { name: 'Open quick actions' }).click();
 
   await openSheet();
-  await sheet.getByRole('button', { name: 'Edit', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Edit shortcuts', exact: true }).click();
   await expect(sheet.getByText('Choose your shortcuts')).toBeVisible();
   await expect(sheet.getByText('4 of 4 selected')).toBeVisible();
   await expect(sheet.getByRole('checkbox')).toHaveCount(7);
@@ -278,7 +277,7 @@ test('students can choose up to four quick-action shortcuts, saved for next time
   await expect(sheet.getByRole('button', { name: 'Scan receipt' })).toHaveCount(0);
 
   // At least one shortcut stays selected, and Reset restores the defaults.
-  await sheet.getByRole('button', { name: 'Edit', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Edit shortcuts', exact: true }).click();
   for (const name of ['Add expense', 'Add task', 'Reminders']) await sheet.getByRole('checkbox', { name }).click();
   await expect(sheet.getByText('1 of 4 selected')).toBeVisible();
   await sheet.getByRole('checkbox', { name: 'Log mood' }).click();
@@ -300,25 +299,25 @@ test('module card colours can be changed and are remembered; Overview keeps its 
   // The Overview card has no colour option.
   await expect(page.getByRole('button', { name: /card colour$/ })).toHaveCount(0);
 
-  await showCard(page, 'Money');
-  expect(await background('money')).toBe('rgb(15, 38, 32)'); // Emerald default
-  await page.getByRole('button', { name: 'Change Money card colour' }).click();
+  await showCard(page, 'Finance');
+  expect(await background('money')).toBe('rgb(11, 91, 211)'); // Royal blue default
+  await page.getByRole('button', { name: 'Change Finance card colour' }).click();
   const picker = page.getByTestId('shade-picker');
-  await expect(picker.getByText('Money card colour')).toBeVisible();
+  await expect(picker.getByText('Finance card colour')).toBeVisible();
   await expect(picker.getByRole('radio')).toHaveCount(6);
-  await expect(picker.getByRole('radio', { name: 'Emerald' })).toHaveAttribute('aria-checked', 'true');
+  await expect(picker.getByRole('radio', { name: 'Royal blue' })).toHaveAttribute('aria-checked', 'true');
   await picker.getByRole('radio', { name: 'Ocean' }).click();
   await expect(picker.getByRole('radio', { name: 'Ocean' })).toHaveAttribute('aria-checked', 'true');
   await picker.getByRole('button', { name: 'Done' }).click();
   await expect(picker).toHaveCount(0);
-  await expect.poll(() => background('money')).toBe('rgb(13, 34, 48)'); // Ocean
+  await expect.poll(() => background('money')).toBe('rgb(10, 76, 125)'); // Ocean
   // Other cards keep their own colours.
-  expect(await background('studies')).toBe('rgb(20, 27, 45)'); // Midnight default
+  expect(await background('studies')).toBe('rgb(15, 46, 107)'); // Navy default
 
   // The choice is remembered when the app is opened again.
   await page.goto('/');
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
-  await expect.poll(() => background('money')).toBe('rgb(13, 34, 48)');
+  await expect.poll(() => background('money')).toBe('rgb(10, 76, 125)');
 });
 
 // Records every animation phase the Poof chat launcher reports, from the first render onward.
@@ -362,10 +361,10 @@ test('Home shows one Poof: the chat launcher in a speech bubble, clear of the ca
   expect(await shape.locator('path').getAttribute('d')).toMatch(/A 31 31/);
   expect(await launcher.locator('img').count()).toBe(1);
 
-  // No gap where the upper Poof was: the greeting follows the eyebrow directly.
-  const eyebrow = (await page.getByText('YOUR SPACE').boundingBox())!;
+  // No gap where the upper Poof was: the greeting follows the brand row directly.
+  const brand = (await page.getByText('unifyd.', { exact: true }).boundingBox())!;
   const greeting = (await page.getByText(/^Good (morning|afternoon|evening),/).boundingBox())!;
-  expect(greeting.y - (eyebrow.y + eyebrow.height)).toBeLessThan(16);
+  expect(greeting.y - (brand.y + brand.height)).toBeLessThan(24);
 
   // The launcher does not cover the deck, its dots, the centre button, the tab bar, or the avatar.
   const launcherBox = (await launcher.boundingBox())!;
@@ -412,7 +411,7 @@ test('the Poof launcher welcomes once per session, idles without moving the layo
   await expect(launcher).toHaveAttribute('data-phase', 'idle', { timeout: 3000 });
 
   // Coming back to Home in the same session goes straight to idle, without another welcome.
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(launcher).toHaveAttribute('data-phase', 'idle');
   expect((await phases()).filter((phase) => phase === 'welcome')).toHaveLength(1);
@@ -454,7 +453,7 @@ test('Home spent amounts roll into place, and the Money card waits until it is i
   await expect(money).toHaveAttribute('aria-label', 'Spent this month, RM 150.00');
   await page.waitForTimeout(1200);
   expect(await money.getByTestId('money-spent-roll').count(), 'still waiting behind the front card').toBeGreaterThan(0);
-  await showCard(page, 'Money');
+  await showCard(page, 'Finance');
   await expect(money.getByTestId('money-spent-roll')).toHaveCount(0);
   await expect(front(page, 'money')).toContainText('RM 150.00');
 
@@ -466,7 +465,7 @@ test('Home spent amounts roll into place, and the Money card waits until it is i
   await expect(overview).toContainText('RM 150.00');
 
   // Returning to Home from another tab, with Overview still in front and the same total, does not replay.
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByTestId('overview-spent')).toHaveAttribute('aria-label', 'Spent this month, RM 150.00');
   await expect(page.getByTestId('overview-spent').getByTestId('overview-spent-roll')).toHaveCount(0);

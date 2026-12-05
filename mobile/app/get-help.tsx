@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { SUPPORT_LINES, UMPSA_COUNSELLING } from '@/constants/supportLines';
@@ -43,13 +45,12 @@ export default function GetHelpScreen() {
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
       </Pressable>
       <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('wellbeing.help.title')}</Text>
-      <Text style={[styles.intro, { color: tokens.mutedText }]}>{t('wellbeing.help.intro')}</Text>
 
       <View testID="help-counsellor" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.counsellorTitle')}</Text>
         <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.counsellorBody')}</Text>
         <Pressable testID="help-book" accessibilityRole="link" accessibilityLabel={t('wellbeing.help.bookA11y')} onPress={() => open(UMPSA_COUNSELLING.bookingUrl)}
-          style={({ pressed }) => [styles.primary, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
           <Ionicons name="calendar-outline" size={20} color={colors.white} />
           <Text style={styles.primaryText}>{t('wellbeing.help.book')}</Text>
         </Pressable>
@@ -74,8 +75,7 @@ export default function GetHelpScreen() {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  title: { ...typography.screenTitle },
-  intro: { ...typography.body, lineHeight: 23, marginTop: spacing.space2, marginBottom: spacing.space6 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, marginBottom: spacing.space4 },
   cardTitle: { ...typography.sectionTitle },
   body: { ...typography.body, lineHeight: 23 },

@@ -6,13 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/brand/unifyd-logo.png",
     "scheme": "unifyd",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B0B0F",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/brand/unifyd-logo.png"
       },
       "predictiveBackGestureEnabled": false
@@ -51,7 +51,7 @@
         {
           "image": "./assets/brand/unifyd-logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0B0B0F"
+          "backgroundColor": "#F4F6FA"
         }
       ]
     ],

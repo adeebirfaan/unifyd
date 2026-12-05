@@ -100,7 +100,7 @@ test('receipt selection sends a bearer-authenticated image and shows an unsaved 
     }) });
   });
   await signIn(page);
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Scan receipt' }).click();
   await expect(page.getByTestId('scan-start')).toBeVisible();
   const fileChooser = page.waitForEvent('filechooser');
@@ -150,7 +150,7 @@ test('a photo that cannot be converted shows an error and is never uploaded', as
     await route.fulfill({ status: 500 });
   });
   await signIn(page);
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Scan receipt' }).click();
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose photo or screenshot' }).click();
@@ -180,7 +180,7 @@ test('OCR review requires missing fields before an expense can be saved', async 
     }) });
   });
   await signIn(page);
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Scan receipt' }).click();
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose photo or screenshot' }).click();
@@ -264,40 +264,20 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await page.getByRole('button', { name: 'Back to profile' }).click();
 
     await page.getByRole('button', { name: 'Profile settings' }).click();
-    const appearance = page.getByRole('button', { name: /^Appearance:/ });
-    await expect(page.getByRole('radio', { name: /System/ })).toHaveCount(0);
-    await appearance.click();
-    await expect(page.getByRole('radio', { name: /System/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /Light/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /Dark/ })).toBeVisible();
-    await appearance.click();
-    await expect(page.getByRole('radio', { name: /System/ })).toHaveCount(0);
-    await appearance.click();
-    await page.getByRole('radio', { name: /Light/ }).click();
-    await expect(page.getByRole('button', { name: 'Appearance: Light' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /System/ })).toHaveCount(0);
+    // Light only since 2026-12-06: no Appearance row; the page is light grey and cards are white.
+    await expect(page.getByRole('button', { name: /^Appearance:/ })).toHaveCount(0);
     const pageColor = await page.getByText('Settings', { exact: true }).evaluate((element) => {
       let node: Element | null = element;
       while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
       return node ? getComputedStyle(node).backgroundColor : '';
     });
-    const cardColor = await page.getByText('Appearance', { exact: true }).evaluate((element) => {
+    const cardColor = await page.getByText('Language', { exact: true }).evaluate((element) => {
       let node: Element | null = element;
       while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
       return node ? getComputedStyle(node).backgroundColor : '';
     });
-    expect(pageColor).toBe('rgb(247, 248, 250)');
-    expect(cardColor).toBe('rgb(23, 23, 28)');
-    await page.getByRole('button', { name: 'Appearance: Light' }).click();
-    await page.getByRole('radio', { name: /Dark/ }).click();
-    await expect(page.getByRole('button', { name: 'Appearance: Dark' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /System/ })).toHaveCount(0);
-    const darkColor = await page.getByText('Settings', { exact: true }).evaluate((element) => {
-      let node: Element | null = element;
-      while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
-      return node ? getComputedStyle(node).backgroundColor : '';
-    });
-    expect(darkColor).toBe('rgb(11, 11, 15)');
+    expect(pageColor).toBe('rgb(244, 246, 250)');
+    expect(cardColor).toBe('rgb(255, 255, 255)');
 
     const language = page.getByRole('button', { name: /^Language:/ });
     await expect(page.getByRole('radio', { name: 'Bahasa Melayu' })).toHaveCount(0);
@@ -342,8 +322,8 @@ test('manual expense validation and complete CRUD without touching other rows', 
   const transport = `${runPrefix} Transport`;
   try {
     await signIn(page);
-    await page.getByRole('tab', { name: 'Wallet' }).click();
-    await expect(page.getByText('YOUR WALLET', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Finance' }).click();
+    await expect(page.getByRole('heading', { name: 'Finance', exact: true })).toBeVisible();
     const baseline = await spentTotal(page);
     const periodBaseline = await periodSpent(page);
 
@@ -428,7 +408,7 @@ test('manual expense validation and complete CRUD without touching other rows', 
 
 test('current monthly and weekly budgets use only their period expenses', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   const dates = await page.evaluate(() => {
     const today = new Date();
     const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

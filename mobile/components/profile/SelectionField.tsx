@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -35,30 +36,30 @@ export function SelectionField({ label, value, placeholder, options, onSelect, e
       {variant === 'row' ? <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${selected?.label ?? placeholder}`} onPress={() => setVisible(true)} style={styles.row}>
         <Text style={[styles.rowLabel, { color: tokens.cardText }]}>{label}</Text>
         <Text style={[styles.rowValue, { color: error ? tokens.cardErrorText : tokens.cardMutedText }]} numberOfLines={1}>{selected?.label ?? placeholder}</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+        <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
       </Pressable> : <>
         <Text style={[styles.label, { color: labelOnCard ? tokens.cardText : tokens.screenText }]}>{label}</Text>
-        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${selected?.label ?? placeholder}`} onPress={() => setVisible(true)} style={[styles.control, error && styles.controlError]}>
-          <Text style={[styles.value, !selected && styles.placeholder]} numberOfLines={2}>{selected?.label ?? placeholder}</Text>
-          <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
+        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${selected?.label ?? placeholder}`} onPress={() => setVisible(true)} style={[styles.control, { backgroundColor: labelOnCard ? tokens.cardElevated : tokens.cardBackground, borderColor: tokens.border }, error && [styles.controlError, { borderColor: tokens.errorText }]]}>
+          <Text style={[styles.value, { color: tokens.cardText }, !selected && [styles.placeholder, { color: tokens.subtleText }]]} numberOfLines={2}>{selected?.label ?? placeholder}</Text>
+          <Ionicons name="chevron-down" size={20} color={tokens.cardMutedText} />
         </Pressable>
       </>}
       {error && <Text style={[styles.error, { color: labelOnCard ? tokens.cardErrorText : tokens.errorText }]}>{error}</Text>}
       <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
         <View style={styles.modalRoot}>
           <Pressable style={styles.scrim} accessibilityLabel={t('common.closeChoices')} onPress={() => setVisible(false)} />
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
+          <View style={[styles.sheet, { backgroundColor: tokens.cardBackground, paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{label}</Text>
+              <Text style={[styles.sheetTitle, { color: tokens.cardText }]}>{label}</Text>
               <Pressable onPress={() => setVisible(false)} accessibilityRole="button" accessibilityLabel={t('common.closeChoices')} style={styles.close}>
-                <Ionicons name="close" size={22} color={colors.textPrimary} />
+                <Ionicons name="close" size={22} color={tokens.cardText} />
               </Pressable>
             </View>
             <ScrollView style={styles.options} keyboardShouldPersistTaps="handled">
               {options.map((option) => (
-                <Pressable key={option.id} accessibilityRole="radio" accessibilityState={{ selected: value === option.id }} onPress={() => { onSelect(option.id); setVisible(false); }} style={[styles.option, value === option.id && styles.optionSelected]}>
-                  <Text style={[styles.optionText, value === option.id && styles.optionTextSelected]}>{option.label}</Text>
-                  {value === option.id && <Ionicons name="checkmark-circle" size={22} color={colors.brandCyan} />}
+                <Pressable key={option.id} accessibilityRole="radio" accessibilityState={{ selected: value === option.id }} onPress={() => { onSelect(option.id); setVisible(false); }} style={[styles.option, { borderBottomColor: tokens.border }, value === option.id && [styles.optionSelected, { backgroundColor: tokens.cardElevated }]]}>
+                  <Text style={[styles.optionText, { color: tokens.cardText }, value === option.id && [styles.optionTextSelected, { color: tokens.brandCyan }]]}>{option.label}</Text>
+                  {value === option.id && <Ionicons name="checkmark-circle" size={22} color={tokens.brandCyan} />}
                 </Pressable>
               ))}
             </ScrollView>

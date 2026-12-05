@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -55,7 +56,7 @@ function ItemForm({ editing, onDone, onRemove, onClose }: { editing: ItemEditing
           <ExpenseTextField label={t('scan.itemQty')} value={quantity} onChangeText={(value) => { setQuantity(value); setErrors((current) => ({ ...current, quantity: undefined })); }} placeholder="1" keyboardType="number-pad" maxLength={3} error={errors.quantity && t('scan.itemQtyInvalid')} />
         </View>}
         <View style={styles.price}>
-          <ExpenseTextField label={t(discount ? 'scan.discountAmount' : 'scan.itemPrice')} value={price} onChangeText={(value) => { setPrice(value); setErrors((current) => ({ ...current, price: undefined })); }} placeholder="0.00" prefix={discount ? '−RM' : 'RM'} keyboardType="decimal-pad" error={errors.price && t('scan.itemPriceInvalid')} />
+          <ExpenseTextField label={t(discount ? 'scan.discountAmount' : 'scan.itemPrice')} value={price} onChangeText={(value) => { setPrice(value); setErrors((current) => ({ ...current, price: undefined })); }} money placeholder="0.00" prefix={discount ? '−RM' : 'RM'} keyboardType="decimal-pad" error={errors.price && t('scan.itemPriceInvalid')} />
         </View>
       </View>
       <PrimaryButton onPress={done}>{t('scan.itemDone')}</PrimaryButton>

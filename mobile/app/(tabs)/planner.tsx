@@ -1,16 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
+import { BrandBand } from '@/components/BrandBand';
 
 import { IconQuickActions } from '@/components/IconQuickActions';
+import { ShortcutLink } from '@/components/ShortcutLink';
 import { InsightDeck } from '@/components/home/InsightDeck';
 import { AllTasksSheet } from '@/components/planner/AllTasksSheet';
 import { FocusDeckCard, NextClassDeckCard, SemesterDeckCard } from '@/components/planner/StudiesCards';
 import type { Loadable } from '@/components/planner/StudiesCards';
 import { TaskRow } from '@/components/planner/TaskRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { loadStudentCourses, readSemesterChoice } from '@/lib/semesterCourses';
 import type { SemesterChoice, StudentSemesterCourse } from '@/lib/semesterCourses';
 import { PRIORITY_PREVIEW_LIMIT, academicFocus, priorityTasks } from '@/lib/studiesOverview';
@@ -39,7 +42,6 @@ export default function PlannerScreen() {
   const userId = session?.user.id;
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
-  const insets = useSafeAreaInsets();
   const { saved, updated, deleted, statusChanged, reminderIssue } = useLocalSearchParams<{ saved?: string; updated?: string; deleted?: string; statusChanged?: string; reminderIssue?: string }>();
   const [state, setState] = useState<LoadState>('loading');
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -133,34 +135,34 @@ export default function PlannerScreen() {
   const focus: Loadable<ReturnType<typeof academicFocus>> = state === 'ready' ? { state, value: academicFocus(tasks, now) } : { state };
 
   return <>
-    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]}
+    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setNow(new Date()); void loadTasks(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
-      {/* 1. Compact header: eyebrow and title only. */}
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('task.eyebrow')}</Text>
-      <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('task.heading')}</Text>
+      {/* 1. Brand band with the page title (2026-12 colour revamp). */}
+      <BrandBand><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.planner')}</Text></BrandBand>
 
       {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
       {statusError && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{t('task.statusError')}</Text>}
       {reminderMessage && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{reminderMessage}</Text>}
 
-      {/* 2. Studies deck, as Wallet's Finance deck: Academic focus is the main card on the brand gradient, with the
-          guide; Today and Semester wait behind it on the dark card surface. */}
-      <InsightDeck testID="studies-deck" hint={t('studies.deckHint')}
+      {/* 2. Studies deck, as Wallet's Finance deck: Academic focus is the main card on the brand gradient; Today and
+          Semester wait behind it on the dark card surface, named in the tab row under the deck. */}
+      <InsightDeck testID="studies-deck"
         dotLabel={(item, position, total) => t('studies.deckDot', { name: item.name, position: position + 1, total })}
         cards={[
-          { key: 'tasks', name: t('studies.cardTasks'), surface: 'hero', render: () => <FocusDeckCard focus={focus} /> },
+          { key: 'tasks', name: t('studies.cardTasks'), tab: t('studies.tabTasks'), surface: 'hero', render: () => <FocusDeckCard focus={focus} /> },
           { key: 'today', name: t('studies.cardToday'), surface: 'plain', render: () => <NextClassDeckCard classes={classes} now={now} onOpenTimetable={() => router.push('/timetable')} /> },
           { key: 'semester', name: t('studies.cardSemester'), surface: 'plain', render: () => <SemesterDeckCard semester={semester} onOpenSemester={() => router.push('/my-semester')} /> },
         ]} />
 
-      {/* 3. Icon shortcuts below the deck as on Wallet; three columns, so the five read as a balanced 3 + 2. */}
-      <View testID="planner-quick-actions"><IconQuickActions testIDPrefix="planner-quick" columns={3} actions={[
+      {/* 3. Four round shortcuts below the deck, as on every module; Reminders is the quiet link under them. */}
+      <View testID="planner-quick-actions"><IconQuickActions testIDPrefix="planner-quick" actions={[
         { key: 'add', icon: 'add', label: t('task.add'), a11y: t('task.add'), onPress: addTask, primary: true },
         { key: 'semester', icon: 'book-outline', label: t('studies.actionSemester'), a11y: t('semester.title'), onPress: () => router.push('/my-semester') },
         { key: 'timetable', icon: 'grid-outline', label: t('studies.actionTimetable'), a11y: t('timetable.title'), onPress: () => router.push('/timetable') },
         { key: 'focus', icon: 'timer-outline', label: t('focus.actionLabel'), a11y: t('focus.actionA11y'), onPress: () => router.push('/focus') },
-        { key: 'reminders', icon: 'notifications-outline', label: t('reminders.title'), a11y: t('reminders.title'), onPress: () => router.push('/reminders') },
-      ]} /></View>
+      ]} />
+        <ShortcutLink testID="planner-quick-reminders" icon="notifications-outline" label={t('reminders.title')} onPress={() => router.push('/reminders')} />
+      </View>
 
       {/* 4. Priority tasks: incomplete only, at most five, in one grouped card. */}
       <View style={styles.sectionHeader}>
@@ -181,8 +183,8 @@ export default function PlannerScreen() {
             <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{tasks.length ? t('studies.caughtUp') : t('task.emptyTitle')}</Text>
             <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{tasks.length ? t('studies.caughtUpBody') : t('task.emptyBody')}</Text>
             <Pressable testID="priority-add" accessibilityRole="button" accessibilityLabel={t('studies.addFirst')} onPress={addTask}
-              style={({ pressed }) => [styles.addFirst, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
-              <Ionicons name="add" size={18} color={tokens.actionInk} /><Text style={[styles.addFirstText, { color: tokens.actionInk }]}>{t('studies.addFirst')}</Text>
+              style={({ pressed }) => [styles.addFirst, buttonStyle('primary', tokens), styles.addFirstFit, pressed && styles.pressed]}>
+              <Ionicons name="add" size={18} color={buttonColors('primary', tokens).text} /><Text style={[styles.addFirstText, { color: buttonColors('primary', tokens).text }]}>{t('studies.addFirst')}</Text>
             </Pressable>
           </View>
             : <View testID="priority-tasks">{preview.map((task, index) => <TaskRow key={task.id} task={task} now={now} first={index === 0} last={index === preview.length - 1}
@@ -197,7 +199,7 @@ export default function PlannerScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.space6, paddingBottom: 112, gap: spacing.space3, width: '100%', maxWidth: 568, alignSelf: 'center' },
-  eyebrow: { ...typography.label, letterSpacing: 2 }, heading: { ...typography.screenTitle, marginBottom: spacing.space2 },
+  heading: { ...typography.screenTitle },
   feedback: { ...typography.label },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 }, cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 23 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space3 },
@@ -205,6 +207,7 @@ const styles = StyleSheet.create({
   viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
   viewAllText: { ...typography.label, fontWeight: '700' }, pressed: { opacity: 0.7 },
   retry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }, retryText: { ...typography.body, fontWeight: '600' },
+  addFirstFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
   addFirst: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4 },
   addFirstText: { ...typography.body, fontWeight: '700' },
 });

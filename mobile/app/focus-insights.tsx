@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { FocusSuggestionsCard } from '@/components/focus/FocusCompanion';
@@ -110,7 +112,7 @@ export default function FocusInsightsScreen() {
 
   return <Screen compact refreshControl={<RefreshControl refreshing={refreshing} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]}
     onRefresh={() => { setRefreshing(true); if (userId) void syncFocusRounds(userId); void load(true).finally(() => setRefreshing(false)); }} />}>
-    <TaskPageHeader titleKey="focus.insightsTitle" helperKey="focus.insightsHelper" />
+    <TaskPageHeader titleKey="focus.insightsTitle" />
     <View style={styles.stack}>
       {loading ? <View style={[card, styles.center]}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('focus.insightsLoading')}</Text></View> : <>
         {remote.state === 'error' && <View testID="focus-insights-error" style={card}>
@@ -144,8 +146,8 @@ export default function FocusInsightsScreen() {
         {history.state === 'moreError' && <Text accessibilityRole="alert" style={[styles.muted, { color: tokens.errorText }]}>{t('focus.historyMoreError')}</Text>}
         <Pressable testID="focus-history-more" accessibilityRole="button" disabled={history.state === 'loadingMore'} accessibilityState={{ busy: history.state === 'loadingMore' }}
           onPress={() => { if (history.state === 'moreError') setHistory({ ...history, state: 'ready' }); void loadMore(); }}
-          style={({ pressed }) => [styles.moreButton, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
-          {history.state === 'loadingMore' ? <ActivityIndicator color={tokens.brandCyan} /> : <Text style={[styles.retryText, { color: tokens.cardText }]}>{t('focus.loadMore')}</Text>}
+          style={({ pressed }) => [styles.moreButton, buttonStyle('secondary', tokens, true), pressed && styles.pressed]}>
+          {history.state === 'loadingMore' ? <ActivityIndicator color={buttonColors('secondary', tokens, true).text} /> : <Text style={[styles.retryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('focus.loadMore')}</Text>}
         </Pressable>
       </View>}
     </View>

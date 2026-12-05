@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -109,13 +111,11 @@ export default function SubscriptionEntryScreen() {
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-        <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('subscription.eyebrow')}</Text>
         <Text style={[styles.title, { color: tokens.screenText }]}>{id ? t('subscription.edit') : t('subscription.add')}</Text>
-        <Text style={[styles.helper, { color: tokens.mutedText }]}>{id ? t('subscription.editHelper') : t('subscription.addHelper')}</Text>
         {state === 'ready' && (!id || subscription) ? <>
           <SubscriptionForm key={subscription?.id ?? 'new'} initial={subscription ?? undefined} onSave={save} />
-          {subscription && <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, { backgroundColor: tokens.destructiveBackground }]}>
-            <Ionicons name="trash-outline" size={20} color={tokens.destructiveForeground} /><Text style={[styles.deleteText, { color: tokens.destructiveForeground }]}>{t('subscription.delete')}</Text>
+          {subscription && <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}>
+            <Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('subscription.delete')}</Text>
           </Pressable>}
         </> : <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           {state === 'loading' && <ActivityIndicator size="large" color={tokens.brandCyan} />}
@@ -134,8 +134,7 @@ export default function SubscriptionEntryScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { flexGrow: 1, paddingHorizontal: spacing.space6 }, inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 }, title: { ...typography.screenTitle, marginBottom: spacing.space2 },
-  helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space6 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 }, message: { ...typography.body, lineHeight: 23 },
   deleteButton: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4, marginTop: spacing.space4 },
   deleteText: { ...typography.body, fontWeight: '700' },

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { POOF_ASPECT, POOF_IMAGE, PoofMascot } from '@/components/mascot/PoofMascot';
 import type { TranslationKey } from '@/constants/i18n';
@@ -150,7 +151,7 @@ const styles = StyleSheet.create({
   reflectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 },
   reflectionTitle: { ...typography.body, fontWeight: '700', flexShrink: 1 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
-  choice: { flexGrow: 1, flexBasis: '22%', minHeight: 44, borderWidth: 1, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 },
+  choice: { flexGrow: 1, flexBasis: '22%', minHeight: 44, borderWidth: 1, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 },
   choiceText: { ...typography.label, fontSize: 14 },
   note: { ...typography.label, fontWeight: '400', lineHeight: 18 },
   thanks: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },

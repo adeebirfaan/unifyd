@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -51,9 +52,9 @@ export function FinanceToast({ toast, onDone, testID = 'subscriptions-toast' }: 
     <Animated.View style={{ opacity: shown, transform: [{ translateY }] }}>
       <Pressable testID={testID} accessibilityRole="button" accessibilityLiveRegion="polite"
         accessibilityLabel={toast.detailLabel ? `${toast.text} ${toast.detailLabel}` : toast.text} onPress={onDone}
-        style={[styles.toast, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }]}>
+        style={[styles.toast, { backgroundColor: tokens.raisedBackground, borderColor: tokens.border, shadowOpacity: tokens.raisedShadowOpacity }]}>
         {/* Fixed green with dark ink (≈ 8:1); the toast is dark in both themes. */}
-        <View style={[styles.badge, { backgroundColor: colors.success }]}><Ionicons name="checkmark" size={18} color={tokens.actionInk} /></View>
+        <View style={[styles.badge, { backgroundColor: tokens.successText }]}><Ionicons name="checkmark" size={18} color={tokens.actionInk} /></View>
         <View style={styles.copy}>
           <Text style={[styles.text, { color: tokens.cardText }]} numberOfLines={2}>{toast.text}</Text>
           {toast.detail && <Text style={[styles.detail, { color: tokens.cardMutedText }]} numberOfLines={2}>{toast.detail}</Text>}

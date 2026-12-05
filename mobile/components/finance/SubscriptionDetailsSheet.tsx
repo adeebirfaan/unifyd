@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
-import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
@@ -47,10 +49,11 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
   const tone = status === 'overdue' ? tokens.cardErrorText : status === 'today' ? tokens.cardWarningText : status === 'soon' ? tokens.brandCyan : tokens.cardMutedText;
   const statusIcon: IconName = !shown.is_active ? 'pause-circle-outline' : status === 'later' ? 'checkmark-circle-outline' : statusIcons[status];
   const action = (key: string, icon: IconName, label: string, a11y: string, onPress: () => void, variant: 'primary' | 'plain' | 'danger' = 'plain') => {
-    const colour = variant === 'danger' ? tokens.cardErrorText : variant === 'primary' ? tokens.cardText : tokens.cardText;
+    const kind = variant === 'plain' ? 'secondary' : variant;
+    const colour = buttonColors(kind, tokens).text;
     return <Pressable key={key} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
-      style={({ pressed }) => [styles.action, variant === 'primary' ? [styles.primaryAction, { backgroundColor: tokens.brandBlue }] : { backgroundColor: tokens.cardElevated, borderColor: tokens.border, borderWidth: 1 }, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={18} color={variant === 'primary' ? tokens.cardText : variant === 'danger' ? tokens.cardErrorText : tokens.brandCyan} />
+      style={({ pressed }) => [styles.action, variant === 'primary' && styles.primaryAction, buttonStyle(kind, tokens), styles.actionFit, pressed && styles.pressed]}>
+      <Ionicons name={icon} size={18} color={colour} />
       <Text style={[styles.actionText, { color: colour }]} numberOfLines={1}>{label}</Text>
     </Pressable>;
   };
@@ -103,12 +106,12 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
           {confirm.error && <Text style={[styles.confirmBody, { color: tokens.cardErrorText }]} accessibilityRole="alert">{confirm.error}</Text>}
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: confirm.busy }} disabled={confirm.busy} onPress={onCancelConfirm}
-              style={({ pressed }) => [styles.action, { backgroundColor: tokens.cardElevated, borderColor: tokens.border, borderWidth: 1 }, pressed && styles.pressed]}>
-              <Text style={[styles.actionText, { color: tokens.cardText }]}>{t('subscription.cancel')}</Text>
+              style={({ pressed }) => [styles.action, buttonStyle('secondary', tokens), styles.actionFit, pressed && styles.pressed]}>
+              <Text style={[styles.actionText, { color: buttonColors('secondary', tokens).text }]}>{t('subscription.cancel')}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: confirm.busy, busy: confirm.busy }} disabled={confirm.busy} onPress={onConfirm}
-              style={({ pressed }) => [styles.action, { backgroundColor: confirm.kind === 'delete' ? tokens.destructiveBackground : tokens.brandBlue }, pressed && styles.pressed]}>
-              {confirm.busy ? <ActivityIndicator color={tokens.destructiveForeground} /> : <Text style={[styles.actionText, { color: tokens.destructiveForeground }]}>{confirm.confirmLabel}</Text>}
+              style={({ pressed }) => [styles.action, buttonStyle(confirm.kind === 'delete' ? 'dangerFilled' : 'primary', tokens), styles.actionFit, pressed && styles.pressed]}>
+              {confirm.busy ? <ActivityIndicator color={buttonColors('primary', tokens).text} /> : <Text style={[styles.actionText, { color: buttonColors('primary', tokens).text }]}>{confirm.confirmLabel}</Text>}
             </Pressable>
           </View>
         </View> : <View style={styles.actions}>
@@ -139,6 +142,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
   // The primary action takes a full row so its label never truncates; the others share rows below.
   primaryAction: { flexBasis: '100%' },
+  actionFit: { minHeight: 48, paddingHorizontal: spacing.space3, gap: spacing.space1 },
   action: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3 },
   actionText: { ...typography.body, fontWeight: '600' },
   pressed: { opacity: 0.75 },

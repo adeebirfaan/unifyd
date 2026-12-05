@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -68,7 +70,7 @@ export function WeekSummary({ userId }: { userId: string }) {
       {state.status === 'idle' && <>
         <Text style={[styles.text, { color: tokens.cardMutedText }]}>{t('poof.week.intro')}</Text>
         <Pressable testID="poof-week-summarise" accessibilityRole="button" onPress={() => { void summarise(); }}
-          style={({ pressed }) => [styles.primary, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
           <Ionicons name="sparkles" size={18} color={colors.white} />
           <Text style={[styles.primaryText, { color: colors.white }]}>{t('poof.week.action')}</Text>
         </Pressable>
@@ -84,8 +86,8 @@ export function WeekSummary({ userId }: { userId: string }) {
           <Ionicons name="cloud-offline-outline" size={18} color={tokens.cardMutedText} />
           <Text accessibilityRole="alert" style={[styles.text, { color: tokens.cardText }]}>{t('poof.week.error')}</Text>
         </View>
-        <Pressable testID="poof-week-retry" accessibilityRole="button" onPress={() => { void summarise(); }} style={({ pressed }) => [styles.retry, { borderColor: tokens.border }, pressed && styles.pressed]}>
-          <Text style={[styles.retryText, { color: tokens.cardText }]}>{t('poof.retry')}</Text>
+        <Pressable testID="poof-week-retry" accessibilityRole="button" onPress={() => { void summarise(); }} style={({ pressed }) => [styles.retry, buttonStyle('secondary', tokens), styles.retryFit, pressed && styles.pressed]}>
+          <Text style={[styles.retryText, { color: buttonColors('secondary', tokens).text }]}>{t('poof.retry')}</Text>
         </Pressable>
       </View>}
 
@@ -123,6 +125,7 @@ const styles = StyleSheet.create({
   primary: { minHeight: 48, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2 },
   primaryText: { ...typography.body, fontWeight: '700' },
   errorBox: { gap: spacing.space3 },
+  retryFit: { minHeight: 44 },
   retry: { minHeight: 44, borderRadius: radius.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   retryText: { ...typography.body, fontWeight: '700' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space2, paddingVertical: 2 },

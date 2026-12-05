@@ -35,7 +35,7 @@ async function openAdd(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByTestId('quick-subscriptions').filter({ visible: true }).click();
   await page.getByRole('button', { name: 'Add your first subscription' }).click();
   await expect(page.getByRole('heading', { name: 'Add subscription' })).toBeVisible();

@@ -7,12 +7,12 @@ import { fonts } from '@/constants/theme';
 const WEB = Platform.OS === 'web';
 // On the web a generic monospace stands in if the font file is ever unavailable; native needs one exact name.
 const FAMILY = WEB ? `${fonts.financeNumber}, ui-monospace, Menlo, Consolas, monospace` : fonts.financeNumber;
-// Space Mono's natural line height is about 1.48 × its size (the system font's is about 1.2), so it is fixed
+// Geist Mono's natural line height is about 1.3 × its size; it is fixed
 // here to keep rows and cards the same height as before.
 export const LINE_HEIGHT = 1.25;
 export const LETTER_SPACING = -0.5;
-// Every Space Mono glyph is 0.612 em wide, so a value's width can be calculated exactly.
-export const ADVANCE = 0.612;
+// Every Geist Mono glyph is 0.6 em wide, so a value's width can be calculated exactly.
+export const ADVANCE = 0.6;
 export const MIN_SCALE = 0.6;
 
 /**

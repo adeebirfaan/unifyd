@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Svg, { Rect } from 'react-native-svg';
 
 import { radius, spacing, typography } from '@/constants/theme';
@@ -57,7 +58,7 @@ export function FocusWeekChart({ summary, language }: { summary: FocusSummary; l
           const x = index * column + (column - bar) / 2;
           return [
             <Rect key={`${day.key}-track`} x={x} y={0} width={bar} height={CHART_HEIGHT} rx={6} fill={tokens.cardElevated} opacity={day.isFuture ? 0.4 : 1} />,
-            height > 0 && <Rect key={day.key} x={x} y={CHART_HEIGHT - height} width={bar} height={height} rx={6} fill={day.isToday ? tokens.brandCyan : tokens.brandBlue} />,
+            height > 0 && <Rect key={day.key} x={x} y={CHART_HEIGHT - height} width={bar} height={height} rx={6} fill={day.isToday ? tokens.chartHighlight : tokens.chartBar} />,
           ];
         })}
       </Svg>}
@@ -88,7 +89,7 @@ export function FocusSubjects({ summary }: { summary: FocusSummary }) {
             <Text style={[styles.subjectValue, { color: tokens.cardMutedText }]}>{duration(item.seconds)} · {item.percent}%</Text>
           </View>
           <View style={[styles.track, { backgroundColor: tokens.cardElevated }]}>
-            <View style={[styles.fill, { width: `${item.percent}%`, backgroundColor: index === 0 ? tokens.brandCyan : tokens.brandBlue }]} />
+            <View style={[styles.fill, { width: `${item.percent}%`, backgroundColor: index === 0 ? tokens.chartHighlight : tokens.chartBar }]} />
           </View>
         </View>;
       })}
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
   reached: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
   note: { ...typography.label, fontWeight: '400', lineHeight: 18 },
   editor: { gap: spacing.space3 }, chips: { flexDirection: 'row', gap: spacing.space2 },
-  chip: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 },
+  chip: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 },
   chipText: { ...typography.label, fontSize: 14 }, pressed: { opacity: 0.75 }, dimmed: { opacity: 0.6 },
   // Label and controls share one row; on a narrow phone or with a long label the controls wrap below, right-aligned.
   stepper: { minHeight: 56, borderWidth: 1, borderRadius: radius.radiusMd, paddingLeft: spacing.space4, paddingRight: spacing.space2, paddingVertical: spacing.space1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.space2 },

@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { BrandBand } from '@/components/BrandBand';
 import { Avatar } from '@/components/Avatar';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { CardDeck } from '@/components/home/CardDeck';
@@ -90,27 +92,26 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.page}>
-    <Screen compact refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
-      <View>
+    <Screen flush refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
+      {/* Brand band (2026-12 colour revamp): logo, greeting and avatar in white on solid Unifyd blue. */}
+      <BrandBand>
         <View style={styles.brandRow}>
-          <Image source={require('../../assets/brand/unifyd-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Unifyd logo" />
-          <Text style={[styles.brandName, { color: tokens.screenText }]}>unifyd.</Text>
+          <Image source={require('../../assets/brand/unifyd-logo.png')} style={[styles.logo, { tintColor: colors.white }]} resizeMode="contain" accessibilityLabel="Unifyd logo" />
+          <Text style={[styles.brandName, { color: colors.white }]}>unifyd.</Text>
         </View>
-        <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('home.space')}</Text>
-      </View>
       <View style={styles.greetingRow}>
-        <Text style={[styles.greeting, { color: tokens.screenText }]}>{t(greetingKey(hour, language), { name: firstName })}</Text>
+        <Text style={[styles.greeting, { color: colors.white }]}>{t(greetingKey(hour, language), { name: firstName })}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('home.openProfile')} onPress={() => router.navigate('/(tabs)/profile')} style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}>
           <View style={styles.avatarFrame}>
             <Avatar id={profile?.avatar_id} size={58} />
-            <View pointerEvents="none" style={[styles.avatarOutline, { borderColor: tokens.homeAvatarOutline }]} />
+            <View pointerEvents="none" style={[styles.avatarOutline, { borderColor: 'rgba(255,255,255,0.7)' }]} />
           </View>
-          <View style={[styles.avatarBadge, { backgroundColor: tokens.cardBackground, borderColor: tokens.screenBackground }]}>
+          <View style={[styles.avatarBadge, { backgroundColor: tokens.cardBackground, borderColor: colors.brandBlue }]}>
             <Ionicons name="settings-outline" size={12} color={tokens.cardText} />
           </View>
         </Pressable>
       </View>
-      <Text style={[styles.intro, { color: tokens.mutedText }]}>{t('home.intro')}</Text>
+      </BrandBand>
 
       {factsState.status === 'loading' && <View style={[styles.stateCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.stateText, { color: tokens.cardMutedText }]}>{t('home.loading')}</Text>
@@ -122,9 +123,9 @@ export default function HomeScreen() {
 
       {facts && <CardDeck cards={[
         { key: 'overview', name: t('home.cardOverview'), render: ({ front }) => <OverviewCard facts={facts} front={front} memoryKey={`home-overview:${userId}`} /> },
-        { key: 'money', name: t('home.panelMoney'), render: ({ goTo, front }) => <MoneyCard facts={facts} front={front} memoryKey={`home-money:${userId}`} shade={CARD_SHADES[shades.money]} onCustomise={() => setPicking('money')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/wallet')} /> },
-        { key: 'studies', name: t('home.panelStudies'), render: ({ goTo }) => <StudiesCard facts={facts} shade={CARD_SHADES[shades.studies]} onCustomise={() => setPicking('studies')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/planner')} /> },
-        { key: 'wellbeing', name: t('home.panelWellbeing'), render: ({ goTo }) => <WellbeingCard facts={facts} shade={CARD_SHADES[shades.wellbeing]} onCustomise={() => setPicking('wellbeing')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/mind')} /> },
+        { key: 'money', name: t('home.panelMoney'), tab: t('tab.wallet'), render: ({ goTo, front }) => <MoneyCard facts={facts} front={front} memoryKey={`home-money:${userId}`} shade={CARD_SHADES[shades.money]} onCustomise={() => setPicking('money')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/wallet')} /> },
+        { key: 'studies', name: t('home.panelStudies'), tab: t('tab.planner'), render: ({ goTo }) => <StudiesCard facts={facts} shade={CARD_SHADES[shades.studies]} onCustomise={() => setPicking('studies')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/planner')} /> },
+        { key: 'wellbeing', name: t('home.panelWellbeing'), tab: t('tab.mind'), render: ({ goTo }) => <WellbeingCard facts={facts} shade={CARD_SHADES[shades.wellbeing]} onCustomise={() => setPicking('wellbeing')} onOverview={() => goTo(0)} onOpen={() => open('/(tabs)/mind')} /> },
       ]} />}
 
       {/* One wellbeing invite at a time: the reflection (low-mood rule, SRS-FR-1106) comes before the daily check-in (SRS-FR-1104). */}
@@ -146,17 +147,15 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginBottom: spacing.space3 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   logo: { width: 30, height: 30, borderRadius: 7 },
   brandName: { ...typography.sectionTitle, color: colors.textPrimary, letterSpacing: -0.5 },
-  eyebrow: { ...typography.label, color: colors.brandCyan, letterSpacing: 2, marginBottom: spacing.space1 },
   greetingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
   avatarButton: { width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }, pressed: { opacity: 0.8 },
   avatarFrame: { width: 58, height: 58, borderRadius: 29, overflow: 'hidden' },
   avatarBadge: { position: 'absolute', right: 0, bottom: 0, width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   avatarOutline: { ...StyleSheet.absoluteFill, borderRadius: 29, borderWidth: 1.5 },
   greeting: { ...typography.display, fontSize: 28, color: colors.textPrimary, lineHeight: 34, flex: 1 },
-  intro: { ...typography.body, color: colors.textSecondary, marginTop: spacing.space1, marginBottom: spacing.space3 },
   stateCard: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4, alignItems: 'stretch' },
   stateText: { ...typography.body, lineHeight: 22, textAlign: 'center' },
 });

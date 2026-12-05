@@ -14,9 +14,10 @@ async function openReminders(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Planner' }).click();
+  await page.getByRole('tab', { name: 'Studies' }).click();
   await page.getByRole('button', { name: 'Reminders' }).click();
-  await expect(page.getByText('Reminder times worked out from your tasks.', { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/reminders/);
+  await expect(page.getByText('Reminders', { exact: true }).last()).toBeVisible();
 }
 
 test('reminder history lists upcoming and recent reminders and opens their tasks', async ({ page }) => {

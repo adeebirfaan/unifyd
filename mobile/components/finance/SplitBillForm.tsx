@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
@@ -116,7 +117,7 @@ export function SplitBillForm({ initial, onSave }: { initial?: SplitBillRecord; 
   const fieldColors = { backgroundColor: tokens.cardElevated, borderColor: tokens.border };
   return <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <ExpenseTextField label={t('split.billTitle')} value={title} onChangeText={(value) => { setTitle(value); setErrors((current) => ({ ...current, title: undefined })); }} placeholder={t('split.billTitlePlaceholder')} maxLength={120} error={errors.title} />
-    <ExpenseTextField label={t('split.total')} value={totalText} onChangeText={(value) => { setTotalText(value); setErrors((current) => ({ ...current, total: undefined, split: undefined })); }} placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.total} />
+    <ExpenseTextField label={t('split.total')} value={totalText} onChangeText={(value) => { setTotalText(value); setErrors((current) => ({ ...current, total: undefined, split: undefined })); }} money placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={errors.total} />
     <ExpenseDatePicker value={billDate} onChange={(value) => { setBillDate(value); setErrors((current) => ({ ...current, date: undefined })); }} error={errors.date} label={t('split.date')} pickerTitle={t('split.datePicker')} />
     <SelectionField label={t('split.category')} labelOnCard value={category ?? NO_CATEGORY} placeholder={t('split.categoryNone')} options={[{ id: NO_CATEGORY, label: t('split.categoryNone') }, ...EXPENSE_CATEGORIES.map((id) => ({ id, label: t(`expense.category.${id}`) }))]} onSelect={(id) => setCategory(id === NO_CATEGORY ? null : id as ExpenseCategory)} />
     <ExpenseTextField label={t('split.notes')} value={notes} onChangeText={setNotes} placeholder={t('split.notesPlaceholder')} multiline maxLength={1000} />
@@ -153,7 +154,7 @@ export function SplitBillForm({ initial, onSave }: { initial?: SplitBillRecord; 
           {person.isSelf ? <View style={styles.selfRow}><Ionicons name="person-circle-outline" size={22} color={tokens.brandCyan} /><View style={styles.selfCopy}><Text style={[styles.selfName, { color: tokens.cardText }]}>{t('split.you')}</Text><Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('split.youHint')}</Text></View></View>
             : <ExpenseTextField label={t('split.personName', { number: index + 1 })} value={person.name} onChangeText={(value) => updatePerson(index, { name: value })} placeholder={t('split.personPlaceholder')} maxLength={80} error={error.name} />}
           {method === 'custom'
-            ? <ExpenseTextField label={t('split.shareFor', { name: displayName })} value={person.amountText} onChangeText={(value) => updatePerson(index, { amountText: value })} placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={error.share} />
+            ? <ExpenseTextField label={t('split.shareFor', { name: displayName })} value={person.amountText} onChangeText={(value) => updatePerson(index, { amountText: value })} money placeholder="0.00" prefix="RM" keyboardType="decimal-pad" error={error.share} />
             : <Text style={[styles.share, { color: tokens.cardMutedText }]}>{share !== null ? t('split.shareOf', { amount: formatRinggit(share / 100) }) : t('split.enterTotalFirst')}</Text>}
         </View>;
       })}
@@ -176,10 +177,10 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space5 },
   group: { gap: spacing.space3 }, label: { ...typography.label }, hint: { ...typography.label, lineHeight: 19 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
-  stepButton: { width: 48, height: 48, borderWidth: 1, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' }, dimmed: { opacity: 0.45 },
+  stepButton: { width: 48, height: 48, borderWidth: 1, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' }, dimmed: { opacity: 0.45 },
   stepValue: { ...typography.body, fontWeight: '700', minWidth: 96, textAlign: 'center' },
   methods: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
-  method: { flexGrow: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3 },
+  method: { flexGrow: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.radiusFull, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3 },
   methodText: { ...typography.body, fontWeight: '600' },
   person: { borderTopWidth: 1, paddingTop: spacing.space3, gap: spacing.space3 },
   selfRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, selfCopy: { flex: 1, gap: spacing.space1 }, selfName: { ...typography.body, fontWeight: '700' },

@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -39,17 +41,17 @@ export function ScanStart({ busy, error, onBack, onCamera, onLibrary, onManual, 
           <Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} />
           <Text accessibilityRole="alert" style={[styles.errorText, { color: tokens.cardText }]}>{error.message}</Text>
         </View>
-        {error.canRetry && <Pressable testID="scan-error-retry" accessibilityRole="button" onPress={onRetry} style={[styles.retry, { borderColor: tokens.border, backgroundColor: tokens.cardElevated }]}>
-          <Ionicons name="refresh" size={18} color={tokens.cardText} /><Text style={[styles.retryText, { color: tokens.cardText }]}>{t('scan.retry')}</Text>
+        {error.canRetry && <Pressable testID="scan-error-retry" accessibilityRole="button" onPress={onRetry} style={[styles.retry, buttonStyle('secondary', tokens)]}>
+          <Ionicons name="refresh" size={18} color={buttonColors('secondary', tokens).text} /><Text style={[styles.retryText, { color: buttonColors('secondary', tokens).text }]}>{t('scan.retry')}</Text>
         </Pressable>}
       </View>}
       <Pressable testID="scan-camera" accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onCamera}
-        style={({ pressed }) => [styles.primary, { borderColor: tokens.primaryButtonBorder, borderWidth: tokens.primaryButtonBorderWidth }, (pressed || busy) && styles.dimmed]}>
-        {busy ? <ActivityIndicator color={colors.black} /> : <><Ionicons name="camera-outline" size={21} color={colors.background} /><Text style={styles.primaryText}>{t('scan.camera')}</Text></>}
+        style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), (pressed || busy) && styles.dimmed]}>
+        {busy ? <ActivityIndicator color={colors.white} /> : <><Ionicons name="camera-outline" size={21} color={colors.white} /><Text style={[styles.primaryText, { color: colors.white }]}>{t('scan.camera')}</Text></>}
       </Pressable>
       <Pressable testID="scan-library" accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onLibrary}
-        style={({ pressed }) => [styles.secondary, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, (pressed || busy) && styles.dimmed]}>
-        <Ionicons name="images-outline" size={21} color={tokens.cardText} /><Text style={[styles.secondaryText, { color: tokens.cardText }]}>{t('scan.library')}</Text>
+        style={({ pressed }) => [styles.secondary, buttonStyle('secondary', tokens, true), (pressed || busy) && styles.dimmed]}>
+        <Ionicons name="images-outline" size={21} color={buttonColors('secondary', tokens, true).text} /><Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('scan.library')}</Text>
       </Pressable>
       <Pressable testID="scan-manual" accessibilityRole="button" onPress={onManual} style={styles.manual}>
         <Text style={[styles.manualText, { color: tokens.pageAccent }]}>{t('scan.manual')}</Text>

@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -93,10 +95,10 @@ export default function BreathingScreen() {
       </View>
 
       {run.status === 'running'
-        ? <Pressable testID="breathing-stop" accessibilityRole="button" onPress={stop} style={({ pressed }) => [styles.button, styles.secondary, { borderColor: tokens.border, backgroundColor: tokens.cardBackground }, pressed && styles.pressed]}>
-            <Text style={[styles.buttonText, { color: tokens.cardText }]}>{t('wellbeing.breathe.stop')}</Text>
+        ? <Pressable testID="breathing-stop" accessibilityRole="button" onPress={stop} style={({ pressed }) => [styles.button, buttonStyle('secondary', tokens, true), pressed && styles.pressed]}>
+            <Text style={[styles.buttonText, { color: buttonColors('secondary', tokens, true).text }]}>{t('wellbeing.breathe.stop')}</Text>
           </Pressable>
-        : <Pressable testID="breathing-start" accessibilityRole="button" onPress={start} style={({ pressed }) => [styles.button, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
+        : <Pressable testID="breathing-start" accessibilityRole="button" onPress={start} style={({ pressed }) => [styles.button, buttonStyle('primary', tokens), pressed && styles.pressed]}>
             <Text style={[styles.buttonText, { color: colors.white }]}>{t(run.status === 'done' ? 'wellbeing.breathe.again' : 'wellbeing.breathe.start')}</Text>
           </Pressable>}
       <Text style={[styles.note, { color: tokens.mutedText }]}>{t('wellbeing.breathe.note')}</Text>

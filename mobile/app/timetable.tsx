@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppButton, buttonColors, buttonStyle } from '@/components/AppButton';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
 import { dayKey } from '@/components/timetable/ClassFields';
@@ -86,19 +88,17 @@ export default function TimetableScreen() {
   return <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />} keyboardShouldPersistTaps="handled">
     <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('semester.eyebrow')}</Text>
     <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t('timetable.title')}</Text>
-    <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('timetable.helper')}</Text>
     <View style={[card, styles.selectors]}>
       {sessionOptions.length ? <SelectionField label={t('semester.session')} value={academicSession || null} placeholder={t('semester.sessionPlaceholder')} options={sessionOptions} onSelect={setAcademicSession} labelOnCard />
         : <><ExpenseTextField label={t('semester.sessionManual')} value={academicSession} onChangeText={setAcademicSession} placeholder="2026/2027" maxLength={9} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.sessionManualHint')}</Text></>}
       <SelectionField label={t('semester.semester')} value={String(semester)} placeholder={t('semester.semester1')} options={[{ id: '1', label: t('semester.semester1') }, { id: '2', label: t('semester.semester2') }]} onSelect={(id) => setSemester(Number(id) as Semester)} labelOnCard />
     </View>
     <View style={styles.actions}>
-      <View style={styles.action}><PrimaryButton onPress={() => router.push({ pathname: '/timetable-import', params })} disabled={!validSession}>{t('timetable.import')}</PrimaryButton></View>
+      <View style={styles.action}><AppButton label={t('timetable.import')} onPress={() => router.push({ pathname: '/timetable-import', params })} disabled={!validSession} style={styles.actionFit} /></View>
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: !validSession }} disabled={!validSession} onPress={() => router.push({ pathname: '/timetable-entry', params })}
-        style={[styles.secondaryButton, styles.action, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, !validSession && styles.dimmed]}>
-        <Ionicons name="add-circle-outline" size={20} color={tokens.brandCyan} /><Text style={[styles.secondaryText, { color: tokens.cardText }]}>{t('timetable.add')}</Text>
+        style={[styles.secondaryButton, styles.action, buttonStyle('secondary', tokens, true), styles.actionFit, !validSession && styles.dimmed]}>
+        <Ionicons name="add-circle-outline" size={20} color={buttonColors('secondary', tokens, true).text} /><Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('timetable.add')}</Text>
       </Pressable>
     </View>
     {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
@@ -124,8 +124,10 @@ export default function TimetableScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Two pills share a row, so they keep a smaller side padding.
+  actionFit: { paddingHorizontal: spacing.space3 },
   content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 }, eyebrow: { ...typography.label, letterSpacing: 2 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 },
   title: { ...typography.screenTitle }, helper: { ...typography.body, lineHeight: 23 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { ...typography.label, flex: 1, lineHeight: 20 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 }, cardTitle: { ...typography.sectionTitle, flex: 1 },

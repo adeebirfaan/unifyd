@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
@@ -114,7 +116,7 @@ export default function FocusScreen() {
   }, [loadLinks, loadFacts, userId]));
 
   if (!snapshot) {
-    return <Screen compact><TaskPageHeader titleKey="focus.title" helperKey="focus.subtitle" />
+    return <Screen compact><TaskPageHeader titleKey="focus.title" />
       <View style={[styles.card, styles.center, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('focus.loading')}</Text>
       </View>
@@ -195,7 +197,7 @@ export default function FocusScreen() {
 
   return <>
     <Screen compact>
-      <TaskPageHeader titleKey="focus.title" helperKey="focus.subtitle" />
+      <TaskPageHeader titleKey="focus.title" />
       <View style={styles.stack}>
         {state.notice && <View testID="focus-notice" style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           <Ionicons name={state.notice === 'discarded' ? 'information-circle-outline' : 'checkmark-circle'} size={20} color={tokens.brandCyan} />
@@ -208,15 +210,15 @@ export default function FocusScreen() {
         <View style={[styles.card, styles.timerCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           <FocusDial state={state} at={at} size={dialSize} onExpire={catchUp} />
           <Pressable testID="focus-primary" accessibilityRole="button" accessibilityLabel={primary.label} onPress={primary.action}
-            style={({ pressed }) => [styles.primary, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
             <Ionicons name={primary.icon} size={20} color={colors.white} />
             <Text style={styles.primaryText}>{primary.label}</Text>
           </Pressable>
           {secondary.length > 0 && <View style={styles.secondaryRow}>
             {secondary.map((item) => <Pressable key={item.key} testID={`focus-${item.key}`} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.onPress}
-              style={({ pressed }) => [styles.secondary, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
-              <Ionicons name={item.icon} size={18} color={tokens.cardText} />
-              <Text style={[styles.secondaryText, { color: tokens.cardText }]} numberOfLines={2}>{item.label}</Text>
+              style={({ pressed }) => [styles.secondary, buttonStyle('secondary', tokens), styles.secondaryFit, pressed && styles.pressed]}>
+              <Ionicons name={item.icon} size={18} color={buttonColors('secondary', tokens).text} />
+              <Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens).text }]} numberOfLines={2}>{item.label}</Text>
             </Pressable>)}
           </View>}
           {saveFailed && <Text style={[styles.note, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t('focus.saveFailed')}</Text>}
@@ -294,6 +296,8 @@ const styles = StyleSheet.create({
   secondaryRow: { flexDirection: 'row', gap: spacing.space2 },
   secondary: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
   secondaryText: { ...typography.label, flexShrink: 1, textAlign: 'center' },
+  // Three pills share one row, so they keep a smaller side padding than a full-width button.
+  secondaryFit: { paddingHorizontal: spacing.space3, gap: spacing.space1 },
   note: { ...typography.label, fontWeight: '400', lineHeight: 18 },
   stats: { flexDirection: 'row', gap: spacing.space3 },
   stat: { flex: 1, borderWidth: 1, borderRadius: radius.radiusMd, padding: spacing.space4, gap: spacing.space1 },

@@ -32,7 +32,7 @@ async function openScan(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('button', { name: 'Scan receipt' }).click();
   await expect(page.getByTestId('scan-start')).toBeVisible();
 }

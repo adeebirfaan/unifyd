@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { Screen } from '@/components/Screen';
@@ -92,7 +94,6 @@ export default function SplitBillDetailScreen() {
 
   return <Screen>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('split.eyebrow')}</Text>
     <Text style={[styles.heading, { color: tokens.screenText }]}>{t('split.detailTitle')}</Text>
     {state !== 'ready' || !bill ? <View style={card}>
       {state === 'loading' ? <><ActivityIndicator size="large" color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.detailLoading')}</Text></> : <>
@@ -130,7 +131,7 @@ export default function SplitBillDetailScreen() {
               <Ionicons name={participant.is_settled ? 'checkmark-circle-outline' : 'time-outline'} size={16} color={participant.is_settled ? tokens.successText : tokens.brandCyan} />
               <Text style={[styles.statusText, { color: tokens.cardMutedText }]}>{participant.is_self ? t('split.youPaid') : participant.is_settled ? t('split.paid') : t('split.owes')}</Text>
             </View>
-            {!participant.is_self && <Pressable accessibilityRole="button" accessibilityLabel={t(participant.is_settled ? 'split.markUnpaidLabel' : 'split.markPaidLabel', { name })} accessibilityState={{ disabled: !!busyId, busy: busyId === participant.id }} disabled={!!busyId} onPress={() => { void toggleSettled(participant); }} style={[styles.toggle, { borderColor: tokens.border, backgroundColor: tokens.cardElevated }]}>
+            {!participant.is_self && <Pressable accessibilityRole="button" accessibilityLabel={t(participant.is_settled ? 'split.markUnpaidLabel' : 'split.markPaidLabel', { name })} accessibilityState={{ disabled: !!busyId, busy: busyId === participant.id }} disabled={!!busyId} onPress={() => { void toggleSettled(participant); }} style={[styles.toggle, buttonStyle('secondary', tokens), styles.toggleFit]}>
               {busyId === participant.id ? <ActivityIndicator color={tokens.brandCyan} /> : <Ionicons name={participant.is_settled ? 'arrow-undo-outline' : 'checkmark-done-outline'} size={19} color={tokens.brandCyan} />}
               <Text style={[styles.toggleText, { color: tokens.brandCyan }]}>{t(participant.is_settled ? 'split.markUnpaid' : 'split.markPaid')}</Text>
             </Pressable>}
@@ -140,7 +141,7 @@ export default function SplitBillDetailScreen() {
 
       <View style={styles.actions}>
         <PrimaryButton onPress={() => router.push({ pathname: '/split-bill-entry', params: { id: bill.id } })}>{t('split.edit')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, { backgroundColor: tokens.destructiveBackground }]}><Ionicons name="trash-outline" size={20} color={tokens.destructiveForeground} /><Text style={[styles.deleteText, { color: tokens.destructiveForeground }]}>{t('split.delete')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}><Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('split.delete')}</Text></Pressable>
       </View>
       <ConfirmDialog testID="split-delete-dialog" visible={confirming} busy={deleting} destructive error={deleteError ? t('split.deleteError') : null}
         title={t('split.deleteTitle')} body={t('split.deleteBody', { title: bill.title })} confirmLabel={t('split.delete')} cancelLabel={t('split.cancel')}
@@ -151,7 +152,7 @@ export default function SplitBillDetailScreen() {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 }, heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
+  heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3, alignItems: 'flex-start' },
@@ -166,6 +167,7 @@ const styles = StyleSheet.create({
   personTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 }, personName: { ...typography.body, fontWeight: '700', flex: 1 }, share: { ...typography.numeric, fontSize: 18 },
   status: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, statusText: { ...typography.label },
   toggle: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, marginTop: spacing.space1 },
+  toggleFit: { minHeight: 44, paddingHorizontal: spacing.space4 },
   toggleText: { ...typography.body, fontWeight: '600' },
   actions: { gap: spacing.space3, marginTop: spacing.space6 },
   deleteButton: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4 }, deleteText: { ...typography.body, fontWeight: '700' },

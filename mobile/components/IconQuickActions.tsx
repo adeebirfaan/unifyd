@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
@@ -12,8 +13,8 @@ export type IconQuickAction = { key: string; icon: IconName; label: string; a11y
 const COLUMNS = 4;
 const LABEL_SIZE = typography.label.fontSize;
 const MIN_LABEL_SIZE = 10; // reached only on 320 pt phones
-// A semibold label's average glyph is about half its size; slightly over-estimated so a word never breaks.
-const GLYPH = 0.53;
+// A Geist SemiBold label's average glyph is about 0.58 of its size (2026-12-06; was 0.53 for the system font); slightly over-estimated so a word never breaks.
+const GLYPH = 0.58;
 
 /** One label size for the whole grid: the largest (up to 13 pt) at which its longest word fits a tile. */
 export function quickLabelSize(gridWidth: number, labels: readonly string[], columns = COLUMNS): number {
@@ -24,7 +25,7 @@ export function quickLabelSize(gridWidth: number, labels: readonly string[], col
 }
 
 /**
- * A grid of compact icon shortcuts (rounded-square icon over a short label), shared by Wallet and Studies.
+ * A grid of compact icon shortcuts (round icon over a short label), shared by Wallet and Studies.
  * The primary action is filled Unifyd blue; the rest use the dark card surface with a cyan icon.
  * Four equal columns: more actions continue on the next row in order, and a short last row stays left-aligned
  * with the same tile width (empty spacers fill it), so a single extra tile is never stretched. Four fit a 320 pt
@@ -35,6 +36,8 @@ export function IconQuickActions({ actions, testIDPrefix, columns = COLUMNS }: {
   const { tokens } = useAppearance();
   const [width, setWidth] = useState(0);
   const size = quickLabelSize(width, actions.map((action) => action.label), columns);
+  // Each label may use half of each 8 pt gap; set as a width because a negative margin does not widen it on the web.
+  const labelWidth = width ? (width - spacing.space2 * (columns - 1)) / columns + spacing.space2 : undefined;
   const rows: IconQuickAction[][] = [];
   for (let index = 0; index < actions.length; index += columns) rows.push(actions.slice(index, index + columns));
   return <View style={styles.grid} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>{rows.map((row, rowIndex) => <View key={rowIndex} style={styles.row}>
@@ -45,7 +48,7 @@ export function IconQuickActions({ actions, testIDPrefix, columns = COLUMNS }: {
         : { backgroundColor: tokens.cardBackground, borderColor: tokens.border, borderWidth: 1 }]}>
         <Ionicons name={action.icon} size={action.primary ? 26 : 22} color={action.primary ? colors.white : tokens.brandCyan} />
       </View>
-      <Text style={[styles.label, { color: tokens.screenText, fontSize: size, lineHeight: size + 3 }, action.primary && styles.primaryLabel]} numberOfLines={2}>{action.label}</Text>
+      <Text style={[styles.label, { color: tokens.screenText, fontSize: size, lineHeight: size + 3, width: labelWidth, maxWidth: labelWidth }, action.primary && styles.primaryLabel]} numberOfLines={2}>{action.label}</Text>
     </Pressable>)}
     {Array.from({ length: columns - row.length }, (_, index) => <View key={`spacer-${index}`} style={styles.tile} />)}
   </View>)}</View>;
@@ -56,7 +59,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.space2 },
   tile: { flex: 1, minHeight: 72, alignItems: 'center', gap: spacing.space2, paddingTop: spacing.space1 },
   pressed: { opacity: 0.75 },
-  icon: { width: 48, height: 48, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' },
-  // A label may use half of each 8 pt gap, so a long word fits a narrow phone without breaking.
-  label: { ...typography.label, textAlign: 'center', letterSpacing: -0.2, alignSelf: 'stretch', marginHorizontal: -spacing.space1 }, primaryLabel: { fontWeight: '700' },
+  icon: { width: 52, height: 52, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  label: { ...typography.label, textAlign: 'center', letterSpacing: -0.2, flexShrink: 0 }, primaryLabel: { fontWeight: '700' },
 });

@@ -4,7 +4,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -174,7 +176,6 @@ export default function TimetableImportScreen() {
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} disabled={busy === 'saving'} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('semester.eyebrow')}</Text>
       <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t(drafts ? 'timetable.reviewTitle' : 'timetable.import')}</Text>
       {!validChoice ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('timetable.needSession')}</Text></View>
         : loadState === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('timetable.loading')}</Text></View>
@@ -185,9 +186,9 @@ export default function TimetableImportScreen() {
               <View style={card}>
                 {asset && <View style={styles.row}><Ionicons name={asset.name.toLowerCase().endsWith('.pdf') ? 'document-text-outline' : 'image-outline'} size={22} color={tokens.brandCyan} /><Text style={[styles.fileName, { color: tokens.cardText }]} numberOfLines={2}>{t('timetable.selectedFile', { name: asset.name })}</Text></View>}
                 {([['photos', 'images-outline', 'timetable.choosePhoto'], ['files', 'folder-open-outline', 'timetable.chooseFile']] as const).map(([source, icon, label]) =>
-                  <Pressable key={source} accessibilityRole="button" disabled={!!busy} onPress={() => { void pick(source); }} style={[styles.secondaryButton, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }]}>
-                    <Ionicons name={icon} size={20} color={tokens.brandCyan} />
-                    <Text style={[styles.secondaryText, { color: tokens.cardText }]}>{t(label)}</Text>
+                  <Pressable key={source} accessibilityRole="button" disabled={!!busy} onPress={() => { void pick(source); }} style={[styles.secondaryButton, buttonStyle('secondary', tokens)]}>
+                    <Ionicons name={icon} size={20} color={buttonColors('secondary', tokens).text} />
+                    <Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens).text }]}>{t(label)}</Text>
                   </Pressable>)}
                 {busy === 'picking' && <ActivityIndicator color={tokens.brandCyan} />}
                 {errorKey && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t(errorKey)}</Text>}
@@ -226,8 +227,8 @@ export default function TimetableImportScreen() {
                   {open && <View style={styles.details}><ClassFields draft={draft} onChange={updateDraft} subjects={subjects} errors={errors} clashNames={clashNames} /></View>}
                 </View>;
               })}
-              <Pressable accessibilityRole="button" disabled={!!busy} onPress={addDraft} style={[styles.secondaryButton, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-                <Ionicons name="add-circle-outline" size={20} color={tokens.brandCyan} /><Text style={[styles.secondaryText, { color: tokens.cardText }]}>{t('timetable.addAnother')}</Text>
+              <Pressable accessibilityRole="button" disabled={!!busy} onPress={addDraft} style={[styles.secondaryButton, buttonStyle('secondary', tokens)]}>
+                <Ionicons name="add-circle-outline" size={20} color={buttonColors('secondary', tokens).text} /><Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens).text }]}>{t('timetable.addAnother')}</Text>
               </Pressable>
               {notSaved > 0 && toSave.length > 0 && <Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.notSavedCount', { count: notSaved })}</Text>}
               {!toSave.length && <Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.noneToSave')}</Text>}
@@ -241,7 +242,7 @@ export default function TimetableImportScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 }, eyebrow: { ...typography.label, letterSpacing: 2 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 },
   title: { ...typography.screenTitle }, helper: { ...typography.body, lineHeight: 23 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { ...typography.label, flex: 1, lineHeight: 20 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 },

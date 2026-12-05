@@ -48,7 +48,7 @@ test('studies, focus, and mood describe counts and averages only', () => {
   const summary = quickWeekSummary(facts({ tasks, focusSessions, moods }), en, 'en');
   assert.equal(summary.academic, '2 open tasks: 1 overdue, 1 due in the next 7 days. You finished 1 task in the last 7 days.');
   assert.equal(summary.focus, 'You focused for 1 h 15 min this week across 2 rounds.');
-  assert.equal(summary.wellness, 'From 3 check-ins in the last 7 days, your average mood was 2 of 5 and stress 4 of 5. Some days felt low. Get help is always in Mind.');
+  assert.equal(summary.wellness, 'From 3 check-ins in the last 7 days, your average mood was 2 of 5 and stress 4 of 5. Some days felt low. Get help is always in Wellbeing.');
   assert.ok(!JSON.stringify(summary).includes('Lab') && !JSON.stringify(summary).includes('Quiz'), 'task titles never appear');
 });
 

@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { creditSummary, isAcademicSession, loadCatalogCourses, loadCatalogSessions, loadStudentCourses, parseCreditHours, readSemesterChoice, writeSemesterChoice } from '@/lib/semesterCourses';
 import type { CatalogCourse, Semester, StudentSemesterCourse } from '@/lib/semesterCourses';
 import { supabase } from '@/lib/supabase';
@@ -171,7 +173,6 @@ export default function MySemesterScreen() {
   return <View style={[styles.fill, { backgroundColor: tokens.screenBackground }]}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadSelected(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />} keyboardShouldPersistTaps="handled">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('semester.eyebrow')}</Text>
       <Text style={[styles.title, { color: tokens.screenText }]}>{t('semester.title')}</Text>
       <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('semester.helper')}</Text>
       <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
@@ -182,13 +183,13 @@ export default function MySemesterScreen() {
       {actionError && !pickerOpen && !form && !confirm && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{actionError}</Text>}
       {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
       <View style={styles.actions}><PrimaryButton onPress={() => { void openCatalog(); }} disabled={!isAcademicSession(academicSession)}>{t('semester.add')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => openForm('new')} style={[styles.secondaryButton, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="add-circle-outline" size={20} color={tokens.brandCyan} /><Text style={[styles.secondaryText, { color: tokens.cardText }]}>{t('semester.addCustom')}</Text></Pressable></View>
+        <Pressable accessibilityRole="button" onPress={() => openForm('new')} style={[styles.secondaryButton, buttonStyle('secondary', tokens, true)]}><Ionicons name="add-circle-outline" size={20} color={buttonColors('secondary', tokens, true).text} /><Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('semester.addCustom')}</Text></Pressable></View>
       <Text style={[styles.section, { color: tokens.screenText }]}>{t('semester.selected')}</Text>
       {state === 'loading' ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.loading')}</Text></View>
         : state === 'error' ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('semester.loadError')}</Text><PrimaryButton onPress={() => { if (initializationError) { setInitialized(false); setInitializationError(false); setState('loading'); setInitializationAttempt((count) => count + 1); } else void loadSelected(); }}>{t('semester.retry')}</PrimaryButton></View>
           : <><View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('semester.knownCredits', { count: summary.knownTotal })}</Text>
             {summary.unknownCount > 0 && <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.unknownCredits', { count: summary.unknownCount })}</Text>}
-            {summary.knownTotal > 19 && <View style={styles.notice}><Ionicons name="alert-circle-outline" size={20} color={colors.warning} /><Text style={[styles.muted, styles.noticeText, { color: colors.warning }]}>{t('semester.overNineteen')}</Text></View>}</View>
+            {summary.knownTotal > 19 && <View style={styles.notice}><Ionicons name="alert-circle-outline" size={20} color={tokens.cardWarningText} /><Text style={[styles.muted, styles.noticeText, { color: tokens.cardWarningText }]}>{t('semester.overNineteen')}</Text></View>}</View>
             {!selected.length ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="book-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.empty')}</Text></View>
               : selected.map((course) => <View key={course.id} style={[styles.subjectCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('semester.openSubject', { name: course.course_name })} onPress={() => openForm(course)} style={styles.subjectMain}><Text style={[styles.subjectName, { color: tokens.cardText }]}>{course.course_name}</Text><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{course.course_code ?? t('semester.custom')} · {course.credit_hours === null ? t('semester.creditsUnknown') : t('semester.credits', { count: course.credit_hours })}</Text></Pressable>
@@ -224,7 +225,7 @@ export default function MySemesterScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 }, eyebrow: { ...typography.label, letterSpacing: 2 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 },
   title: { ...typography.screenTitle }, helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space2 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 },
   actions: { gap: spacing.space3 }, secondaryButton: { minHeight: 54, borderRadius: radius.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2 }, secondaryText: { ...typography.body, fontWeight: '700' },

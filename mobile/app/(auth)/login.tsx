@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, appFont } from '@/components/AppText';
 
 import { AuthScaffold } from '@/components/auth/AuthScaffold';
 import { FormField } from '@/components/auth/FormField';
@@ -50,7 +51,7 @@ export default function LoginScreen() {
       <PrimaryButton onPress={handleLogin} loading={loading}>{t('auth.signIn')}</PrimaryButton>
       <View style={styles.switchRow}>
         <Text style={[styles.secondary, { color: tokens.mutedText }]}>{t('auth.newHere')}</Text>
-        <Link href="/create-account" style={[styles.link, { color: tokens.pageAccent }]}>{t('auth.createAccount')}</Link>
+        <Link href="/create-account" style={[styles.link, appFont('700'), { color: tokens.pageAccent }]}>{t('auth.createAccount')}</Link>
       </View>
     </AuthScaffold>
   );

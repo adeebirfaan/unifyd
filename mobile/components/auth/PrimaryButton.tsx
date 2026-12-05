@@ -1,30 +1,14 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing, typography } from '@/constants/theme';
-import { useAppearance } from '@/providers/AppearanceProvider';
 
+import { AppButton } from '@/components/AppButton';
+
+/** The main action of a screen: the primary `AppButton` (filled brand blue, white text, pill). */
 export function PrimaryButton({ children, onPress, loading = false, disabled = false }: {
   children: ReactNode;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
 }) {
-  const { tokens } = useAppearance();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      onPress={onPress}
-      disabled={disabled || loading}
-      style={({ pressed }) => [styles.button, { borderColor: tokens.primaryButtonBorder, borderWidth: tokens.primaryButtonBorderWidth }, (pressed || disabled || loading) && styles.dimmed]}
-    >
-      {loading ? <ActivityIndicator color={colors.black} /> : <Text style={styles.label}>{children}</Text>}
-    </Pressable>
-  );
+  return <AppButton variant="primary" onPress={onPress} loading={loading} disabled={disabled}
+    label={typeof children === 'string' ? children : undefined}>{typeof children === 'string' ? undefined : children}</AppButton>;
 }
-
-const styles = StyleSheet.create({
-  button: { minHeight: 54, paddingHorizontal: spacing.space5, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  dimmed: { opacity: 0.7 },
-  label: { ...typography.body, fontWeight: '700', color: colors.background },
-});

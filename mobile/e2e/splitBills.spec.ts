@@ -106,14 +106,13 @@ async function signInToWallet(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Wallet' }).click();
+  await page.getByRole('tab', { name: 'Finance' }).click();
 }
 
 async function openSplitBills(page: Page) {
   await signInToWallet(page);
   await page.getByTestId('finance-quick-actions').filter({ visible: true }).getByRole('button', { name: 'Split bills', exact: true }).click();
-  await expect(page.getByText('SHARED COSTS', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Track what others owe you\. Payments are settled manually/)).toBeVisible();
+  await expect(page.getByText('Unifyd never contacts anyone or moves money.')).toBeVisible();
 }
 
 function seededBill(owner: string) {

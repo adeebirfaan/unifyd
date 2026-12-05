@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { radius, spacing } from '@/constants/theme';
 import type { MoodTrend } from '@/lib/moodTrends';

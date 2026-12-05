@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { AnimatedMoneyAmount } from '@/components/AnimatedMoneyAmount';
 import { Screen } from '@/components/Screen';
@@ -205,7 +206,6 @@ export default function SubscriptionsScreen() {
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('subscription.refreshing')} />}>
     {/* 1. Compact header with an Add action. */}
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('subscription.eyebrow')}</Text>
     <View style={styles.titleRow}>
       <Text style={[styles.title, { color: tokens.screenText }]}>{t('subscription.title')}</Text>
       {state === 'ready' && subscriptions.length > 0 && <Pressable testID="subscription-add" accessibilityRole="button" accessibilityLabel={t('subscription.add')} onPress={addSubscription}
@@ -213,7 +213,6 @@ export default function SubscriptionsScreen() {
         <Ionicons name="add" size={18} color={tokens.cardText} /><Text style={[styles.addText, { color: tokens.cardText }]}>{t('subscription.addShort')}</Text>
       </Pressable>}
     </View>
-    <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('subscription.subtitle')}</Text>
     {feedback && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} />
       <Text style={[styles.noticeText, { color: tokens.cardText }]}>{feedback.text}</Text>
@@ -290,12 +289,10 @@ export default function SubscriptionsScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3, marginBottom: spacing.space5 },
   title: { ...typography.screenTitle, flexShrink: 1 },
   add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull },
   addText: { ...typography.body, fontWeight: '700' },
-  helper: { ...typography.label, lineHeight: 19, marginTop: spacing.space1, marginBottom: spacing.space5 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2 },

@@ -21,15 +21,14 @@ test('Get help opens from Mind with counsellor booking and support lines', async
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Mind' }).click();
-  await expect(page.getByText('How are you feeling?')).toBeVisible();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
   const entry = page.getByTestId('mind-get-help');
   await expect(entry).toContainText('Get help');
   await entry.click();
 
   await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
-  await expect(page.getByText('Talking to someone can help.')).toBeVisible();
   await expect(page.getByTestId('help-counsellor')).toContainText('UMPSA counsellor');
   await expect(page.getByTestId('help-counsellor')).toContainText('MyGading Pelajar › Student Life › e-Sejahtera › Booking Appointment');
   await expect(page.getByTestId('help-centre')).toContainText('Pusat Sejahtera: 09-431 6999');
@@ -65,8 +64,8 @@ async function signInToMind(page: import('@playwright/test').Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Mind' }).click();
-  await expect(page.getByText('How are you feeling?')).toBeVisible();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 }
 
 // Wellbeing Phase 2 (SRS-FR-1102): one minute of 4 s in / 6 s out, stop any time, nothing sent.
@@ -177,11 +176,11 @@ test('Home invites a daily check-in once per day and never after a check-in', as
   // Not now hides it, and it does not come back today: not on returning to Home, not after a reload.
   await page.getByTestId('home-checkin-invite-dismiss').click();
   await expect(invite).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Mind' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
-  await expect(page.getByText('YOUR SPACE')).toBeVisible();
+  await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('YOUR SPACE')).toBeVisible();
+  await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(invite).toHaveCount(0);
 
@@ -189,13 +188,13 @@ test('Home invites a daily check-in once per day and never after a check-in', as
   await clearInvite();
   await page.reload();
   await page.getByTestId('home-checkin-invite-open').click();
-  await expect(page.getByText('How are you feeling?')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
   // With a check-in today there is no invite, even when none was shown yet.
   checkedInToday = true;
   await clearInvite();
   await page.goto('/');
-  await expect(page.getByText('YOUR SPACE')).toBeVisible();
+  await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(invite).toHaveCount(0);
 });
@@ -270,7 +269,7 @@ test('Home invites the reflection on repeated low mood, ahead of the daily check
   await expect(reflect).toHaveCount(0);
   await expect(page.getByTestId('home-checkin-invite')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('YOUR SPACE')).toBeVisible();
+  await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(reflect).toHaveCount(0);
 

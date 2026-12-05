@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import type { TranslationKey } from '@/constants/i18n';
@@ -48,7 +49,6 @@ export function LegalPage({ document }: { document: 'privacy' | 'terms' }) {
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}>
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
       </Pressable>
-      <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('common.account')}</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t(content.title)}</Text>
       <Text style={[styles.updated, { color: tokens.mutedText }]}>{t('legal.lastUpdated')}</Text>
       <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
@@ -65,7 +65,6 @@ export function LegalPage({ document }: { document: 'privacy' | 'terms' }) {
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  eyebrow: { ...typography.label, letterSpacing: 2, marginBottom: spacing.space2 },
   title: { ...typography.screenTitle },
   updated: { ...typography.label, marginTop: spacing.space2, marginBottom: spacing.space6 },
   card: { padding: spacing.space6, borderRadius: radius.radiusLg, borderWidth: 1, gap: spacing.space6 },

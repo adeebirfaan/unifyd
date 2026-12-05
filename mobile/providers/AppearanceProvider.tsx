@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { semanticThemes } from '@/constants/theme';
+import { APPEARANCE_CHOICE, semanticThemes } from '@/constants/theme';
 import type { ThemePreference } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -29,7 +29,8 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
     ? (isThemePreference(profile.theme_preference) ? profile.theme_preference : 'dark')
     : (lastPreference ?? 'system');
   const preference = pendingPreference ?? savedPreference;
-  const mode = preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
+  // Light only while the choice is off (2026-12 colour revamp); the preference is still read so it can return.
+  const mode = !APPEARANCE_CHOICE ? 'light' : preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
 
   useEffect(() => {
     if (isThemePreference(profile?.theme_preference)) setLastPreference(profile.theme_preference);

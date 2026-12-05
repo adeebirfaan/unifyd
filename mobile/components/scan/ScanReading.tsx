@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, appFont } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReceiptReadingRing } from '@/components/scan/ReceiptReadingRing';
@@ -36,7 +37,7 @@ export function ScanReading({ phase, slow, reduceMotion, onCancel, onRetry, onMa
     <Pressable testID="scan-cancel" onPress={onCancel} accessibilityRole="button" accessibilityLabel={t('scan.cancel')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
     <View style={styles.centre}>
       <ReceiptReadingRing reduceMotion={reduceMotion} />
-      <Animated.Text testID="scan-status" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.status, { color: tokens.screenText, opacity: fade }]}>{status}</Animated.Text>
+      <Animated.Text testID="scan-status" accessibilityLiveRegion="polite" aria-live="polite" style={[styles.status, appFont(typography.sectionTitle.fontWeight), { color: tokens.screenText, opacity: fade }]}>{status}</Animated.Text>
       {slow && <View testID="scan-slow" accessibilityLiveRegion="polite" style={[styles.slow, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <Text accessibilityRole="alert" style={[styles.slowTitle, { color: tokens.cardText }]}>{t('scan.slowTitle')}</Text>
         <Text style={[styles.slowBody, { color: tokens.cardMutedText }]}>{t('scan.slowBody')}</Text>

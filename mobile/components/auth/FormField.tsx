@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/AppText';
 import type { TextInputProps } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -23,21 +24,21 @@ export function FormField({ label, value, onChangeText, placeholder, secure = fa
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: tokens.screenText }]}>{label}</Text>
-      <View style={[styles.inputWrap, error ? styles.inputError : null]}>
+      <View style={[styles.inputWrap, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, error ? [styles.inputError, { borderColor: tokens.errorText }] : null]}>
         <TextInput
           {...inputProps}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={colors.textTertiary}
-          selectionColor={colors.brandCyan}
+          placeholderTextColor={tokens.subtleText}
+          selectionColor={tokens.pageAccent}
           secureTextEntry={secure && !visible}
-          style={styles.input}
+          style={[styles.input, { color: tokens.cardText }]}
           accessibilityLabel={label}
         />
         {secure && (
           <Pressable onPress={() => setVisible(!visible)} accessibilityRole="button" accessibilityLabel={visible ? t('common.hidePassword') : t('common.showPassword')} style={styles.eye}>
-            <Ionicons name={visible ? 'eye-off-outline' : 'eye-outline'} size={21} color={colors.textSecondary} />
+            <Ionicons name={visible ? 'eye-off-outline' : 'eye-outline'} size={21} color={tokens.cardMutedText} />
           </Pressable>
         )}
       </View>

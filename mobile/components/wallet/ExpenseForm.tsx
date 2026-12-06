@@ -12,16 +12,16 @@ import type { OverlayPhase } from '@/components/finance/SaveSuccessOverlay';
 import { SwipeToSave } from '@/components/finance/SwipeToSave';
 import type { SwipeOrigin } from '@/components/finance/SwipeToSave';
 import { CategorySuggestion } from '@/components/wallet/CategorySuggestion';
+import { CategoryTiles } from '@/components/wallet/CategoryTiles';
 import { ExpenseDatePicker } from '@/components/wallet/ExpenseDatePicker';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import type { TranslationKey } from '@/constants/i18n';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useExpenseDraft } from '@/hooks/useExpenseDraft';
 import type { ExpenseDraftInitial } from '@/hooks/useExpenseDraft';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { EXPENSE_CATEGORIES } from '@/lib/expenseForm';
 import type { ExpenseInput } from '@/lib/expenseForm';
 import { formatRinggit } from '@/lib/expenseHistory';
 import { useAppearance } from '@/providers/AppearanceProvider';
@@ -136,18 +136,7 @@ export function ExpenseForm({ heading, initial, onBack, onSave, onDone, submitKe
       <View style={card}>
         <Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('expense.category')}</Text>
         {draft.suggestion.visible && <CategorySuggestion state={draft.suggestion.state} onUse={draft.suggestion.use} onDismiss={draft.suggestion.dismiss} />}
-        <View role="radiogroup" accessibilityLabel={t('expense.category')} style={styles.tiles}>
-          {EXPENSE_CATEGORIES.map((id) => {
-            const selected = draft.category === id;
-            return <Pressable key={id} accessibilityRole="radio" accessibilityLabel={t(`expense.category.${id}`)} aria-checked={selected} onPress={() => draft.setCategory(id)}
-              style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-              <View style={[styles.tileIcon, { backgroundColor: selected ? tokens.brandBlue : tokens.cardElevated, borderColor: selected ? tokens.brandBlue : errors.category ? tokens.cardErrorText : tokens.border }]}>
-                <Ionicons name={selected ? 'checkmark' : categoryIcons[id]} size={22} color={selected ? colors.white : tokens.brandCyan} />
-              </View>
-              <Text style={[styles.tileText, { color: selected ? tokens.pageAccent : tokens.cardText }]} numberOfLines={1}>{t(`expense.categoryShort.${id}`)}</Text>
-            </Pressable>;
-          })}
-        </View>
+        <CategoryTiles value={draft.category} onSelect={draft.setCategory} error={!!errors.category} />
         {errors.category && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{errors.category}</Text>}
       </View>
     </ScrollView>
@@ -189,10 +178,6 @@ const styles = StyleSheet.create({
   chip: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
   chipText: { ...typography.label, fontWeight: '600' },
   label: { ...typography.label, fontWeight: '600' },
-  tiles: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.space1 },
-  tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.space1, paddingVertical: spacing.space1 },
-  tileIcon: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  tileText: { ...typography.label, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   pressed: { opacity: 0.6 },
   error: { ...typography.label },
   hidden: { display: 'none' },

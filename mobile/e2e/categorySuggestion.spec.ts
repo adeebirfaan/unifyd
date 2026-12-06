@@ -125,9 +125,9 @@ test('OCR review can show a suggestion from the draft title only, and saving sta
   expect(calls.map((call) => call.body)).toEqual([{ title: 'Kedai Buku UMPSA' }]);
   expect(JSON.stringify(calls)).not.toContain('PRIVATE');
   // OCR still starts with an empty category; nothing is saved until the student saves.
-  await expect(page.getByRole('button', { name: 'Category: Select a category' })).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await card.getByRole('button', { name: 'Use Academic Materials' }).click();
-  await expect(page.getByRole('button', { name: 'Category: Academic Materials' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Academic Materials' })).toBeChecked();
   expect(writes).toEqual([]);
   await page.getByTestId('scan-save-footer').getByRole('button', { name: 'Save expense' }).click();
   await expect.poll(() => writes).toEqual(['POST']);

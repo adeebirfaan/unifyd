@@ -121,7 +121,6 @@ test('receipt selection sends a bearer-authenticated image and shows an unsaved 
   expect(savedExpense.value).toBeNull();
   await page.getByRole('textbox', { name: 'Merchant' }).fill('  Books from OCR  ');
   await page.getByRole('textbox', { name: 'Total' }).fill('13.25');
-  await page.getByRole('button', { name: /^Category:/ }).click();
   await page.getByRole('radio', { name: 'Academic Materials' }).click();
   await page.getByRole('button', { name: 'Add a note' }).click();
   await page.getByRole('textbox', { name: 'Notes (optional)' }).fill('  Checked receipt  ');
@@ -132,6 +131,9 @@ test('receipt selection sends a bearer-authenticated image and shows an unsaved 
   expect(savedExpense.value).toBeNull();
   allowSave = true;
   await save.click();
+  // The shared save overlay confirms; continue returns to Finance.
+  await expect(page.getByTestId('scan-overlay-success')).toContainText('RM 13.25');
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
   await expect(page.getByText('Expense saved.').filter({ visible: true })).toBeVisible();
   expect(savedExpense.value).toMatchObject({
     title: 'Books from OCR', amount: 13.25, category: 'academic_materials',

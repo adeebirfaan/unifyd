@@ -192,9 +192,7 @@ export default function ScanReceiptScreen() {
         notes: input.notes,
         entry_source: 'ocr',
       }).select('id').single();
-      if (saveError || !data) return false;
-      router.replace({ pathname: '/(tabs)/wallet', params: { saved: '1', budgetPeriod: period } });
-      return true;
+      return !saveError && !!data;
     } catch {
       return false;
     }
@@ -207,7 +205,8 @@ export default function ScanReceiptScreen() {
       onBack={() => router.back()} onCamera={() => { void pick('camera'); }} onLibrary={() => { void pick('library'); }}
       onManual={() => router.push({ pathname: '/add-expense', params: { budgetPeriod: period } })} onRetry={retry} />}
     {step === 'reading' && <ScanReading phase={phase} slow={slow} reduceMotion={reduceMotion} onCancel={cancelReading} onRetry={retry} onManual={enterManually} />}
-    {step === 'review' && result && image && <ScanReview imageUri={image.uri} result={result} onSave={saveExpense} onBack={() => setDiscardOpen(true)} onRetake={discard} />}
+    {step === 'review' && result && image && <ScanReview imageUri={image.uri} result={result} onSave={saveExpense}
+      onDone={() => router.replace({ pathname: '/(tabs)/wallet', params: { saved: '1', budgetPeriod: period } })} onBack={() => setDiscardOpen(true)} onRetake={discard} />}
     <ConfirmDialog visible={discardOpen} title={t('scan.discardTitle')} body={t('scan.discardBody')} confirmLabel={t('scan.discard')} cancelLabel={t('scan.keepReviewing')}
       busy={false} destructive onConfirm={discard} onCancel={() => setDiscardOpen(false)} testID="scan-discard" />
   </View>;

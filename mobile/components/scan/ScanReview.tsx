@@ -1,26 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useNavigation } from 'expo-router';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/AppText';
 import { financeFontStyle } from '@/components/FinanceNumber';
 import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/auth/PrimaryButton';
-import { SelectionField } from '@/components/profile/SelectionField';
+import { SaveSuccessOverlay } from '@/components/finance/SaveSuccessOverlay';
+import type { OverlayPhase } from '@/components/finance/SaveSuccessOverlay';
+import { SwipeToSave } from '@/components/finance/SwipeToSave';
+import type { SwipeOrigin } from '@/components/finance/SwipeToSave';
 import { DetectedTextSheet } from '@/components/scan/DetectedTextSheet';
 import { ReceiptItemsCard } from '@/components/scan/ReceiptItemsCard';
 import { ReceiptPhotoRow } from '@/components/scan/ReceiptPhotoRow';
 import { ReviewFlag } from '@/components/scan/ReviewFlag';
 import { CategorySuggestion } from '@/components/wallet/CategorySuggestion';
+import { CategoryTiles } from '@/components/wallet/CategoryTiles';
+import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { ExpenseDatePicker } from '@/components/wallet/ExpenseDatePicker';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { radius, spacing, typography } from '@/constants/theme';
 import { useExpenseDraft } from '@/hooks/useExpenseDraft';
 import type { ExpenseDraftField } from '@/hooks/useExpenseDraft';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
-import { EXPENSE_CATEGORIES, parseExpenseAmount } from '@/lib/expenseForm';
-import type { ExpenseCategory, ExpenseInput } from '@/lib/expenseForm';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { parseExpenseAmount } from '@/lib/expenseForm';
+import type { ExpenseInput } from '@/lib/expenseForm';
+import { formatRinggit } from '@/lib/expenseHistory';
 import type { ReceiptOcrResult } from '@/lib/receiptOcr';
 import { draftAmount, draftItems, reviewFlags, suggestRetake } from '@/lib/scanFlow';
 import type { DraftItem, ReviewField } from '@/lib/scanFlow';
@@ -30,22 +37,45 @@ import { useI18n } from '@/providers/LanguageProvider';
 /**
  * Step 3: a compact review. Photo row → Details (merchant, date, total, category, optional note) with the server's
  * uncertain fields marked "Check" → Items (only when the server returned them) → "View detected text" (a sheet).
- * "Save expense" is fixed at the bottom outside the scroll area, hidden only while the keyboard is open.
- * Category always starts empty; the optional suggestion is applied only when tapped. Nothing is saved until Save.
+ * Saving is the app's slide to save (or "Or tap to save", named "Save expense"), fixed at the bottom outside the scroll
+ * area on the page background and hidden only while the keyboard is open (2026-12-06); the shared blue overlay then shows
+ * saving, and success only after `onSave` confirms; `onDone` leaves the screen. Category (one-tap tiles) always starts
+ * empty; the optional suggestion is applied only when tapped. Nothing is saved until the student saves.
  * When the photo was hard to read (no text, or two or more uncertain fields), the notice offers "Retake photo" until
  * the student edits a field, so retaking never discards their changes.
  */
-export function ScanReview({ imageUri, result, onSave, onBack, onRetake }: {
-  imageUri: string; result: ReceiptOcrResult; onSave: (input: ExpenseInput) => Promise<boolean>; onBack: () => void; onRetake: () => void;
+export function ScanReview({ imageUri, result, onSave, onDone, onBack, onRetake }: {
+  imageUri: string; result: ReceiptOcrResult; onSave: (input: ExpenseInput) => Promise<boolean>; onDone: () => void; onBack: () => void; onRetake: () => void;
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const reduceMotion = useReducedMotion();
+  const navigation = useNavigation();
+  const [overlay, setOverlay] = useState<{ phase: OverlayPhase; origin: SwipeOrigin | null } | null>(null);
+  const [saved, setSaved] = useState<ExpenseInput | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const origin = useRef<SwipeOrigin | null>(null);
+  // Set once a save is confirmed, so the receipt can never be saved twice.
+  const done = useRef(false);
+  const busy = overlay !== null;
+  // As on Add expense: the iOS 26 full-screen back swipe would take the slide-to-save drag. The edge swipe stays.
+  useLayoutEffect(() => { navigation.setOptions({ fullScreenGestureEnabled: false }); }, [navigation]);
+  // `useExpenseDraft` calls this only after its validation passes, so the overlay opens only for a valid review.
   const draft = useExpenseDraft({
     initial: { title: result.merchantName ?? '', amount: draftAmount(result.totalAmount), category: null, expenseDate: result.purchaseDate ?? '', notes: '' },
-    onSave, errorKey: 'scan.saveError', suggestCategory: true,
+    errorKey: 'scan.saveError', suggestCategory: true,
+    onSave: async (input) => {
+      Keyboard.dismiss();
+      setOverlay({ phase: 'saving', origin: origin.current });
+      const ok = await onSave(input).catch(() => false);
+      if (ok) { done.current = true; setSaved(input); setOverlay((current) => current && { ...current, phase: 'success' }); }
+      else setOverlay((current) => current && { ...current, phase: 'failed' });
+      return ok;
+    },
   });
+  const restoreForm = useCallback(() => { setOverlay(null); setResetKey((key) => key + 1); }, []);
   const [flags] = useState(() => reviewFlags(result.warnings));
   const [edited, setEdited] = useState<Record<ReviewField, boolean>>({ merchant: false, date: false, total: false });
   const [items, setItems] = useState<DraftItem[]>(() => draftItems(result.items));
@@ -60,12 +90,15 @@ export function ScanReview({ imageUri, result, onSave, onBack, onRetake }: {
   const retake = suggestRetake(flags) && !Object.values(edited).some(Boolean);
   const markEdited = (field: ReviewField) => setEdited((current) => current[field] ? current : { ...current, [field]: true });
   const a11y = (label: string, field: ReviewField) => flagged(field) ? `${label}, ${t('scan.needsReview')}` : label;
-  const categoryOptions = EXPENSE_CATEGORIES.map((id) => ({ id, label: t(`expense.category.${id}`) }));
   const divider = <View style={[styles.divider, { backgroundColor: tokens.border }]} />;
 
-  async function save() {
+  async function save(from: SwipeOrigin | null) {
+    if (done.current || draft.saving) return;
+    origin.current = from;
     const invalid = await draft.save();
     if (!invalid) return;
+    setResetKey((key) => key + 1);
+    AccessibilityInfo.announceForAccessibility(t('expense.fixErrors'));
     // Bring the first invalid field into view, and focus it when it is a text field.
     scroll.current?.scrollTo({ y: Math.max(0, layout.current.card + (layout.current.fields[invalid] ?? 0) - spacing.space4), animated: true });
     if (invalid === 'title') merchantInput.current?.focus();
@@ -134,8 +167,9 @@ export function ScanReview({ imageUri, result, onSave, onBack, onRetake }: {
         {divider}
         <View onLayout={(event) => { layout.current.fields.category = event.nativeEvent.layout.y; }} style={styles.field}>
           {draft.suggestion.visible && <CategorySuggestion state={draft.suggestion.state} onUse={draft.suggestion.use} onDismiss={draft.suggestion.dismiss} />}
-          <SelectionField variant="row" label={t('expense.category')} labelOnCard value={draft.category} placeholder={t('expense.categoryPlaceholder')} options={categoryOptions}
-            onSelect={(id) => draft.setCategory(id as ExpenseCategory)} error={errors.category} testID="scan-category" />
+          <Text style={[styles.fieldLabel, { color: tokens.cardText }]}>{t('expense.category')}</Text>
+          <CategoryTiles testID="scan-category" value={draft.category} onSelect={draft.setCategory} error={!!errors.category} />
+          {errors.category && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{errors.category}</Text>}
         </View>
         {divider}
         {noteOpen ? <ExpenseTextField label={t('expense.notes')} value={draft.notes} onChangeText={draft.setNotes} placeholder={t('expense.notesPlaceholder')} multiline maxLength={1000} />
@@ -153,11 +187,21 @@ export function ScanReview({ imageUri, result, onSave, onBack, onRetake }: {
     </ScrollView>
 
     {/* Fixed outside the scroll area so it stays visible; hidden while typing so it never rides over a field. */}
-    <View testID="scan-save-footer" style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.space3) + spacing.space2, backgroundColor: tokens.screenBackground }, keyboardVisible && !draft.saving && styles.hidden]}>
-      {draft.saveError && <Text style={[styles.saveError, { color: tokens.errorText }]} accessibilityRole="alert">{draft.saveError}</Text>}
-      {draft.saving && <Text style={[styles.saving, { color: tokens.mutedText }]} accessibilityLiveRegion="polite">{t('scan.saving')}</Text>}
-      <PrimaryButton onPress={() => { void save(); }} loading={draft.saving}>{t('scan.save')}</PrimaryButton>
+    <View testID="scan-save-footer" style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.space3) + spacing.space2, backgroundColor: tokens.screenBackground }, keyboardVisible && !busy && styles.hidden]}>
+      {draft.saveError && !busy && <Text style={[styles.saveError, { color: tokens.errorText }]} accessibilityRole="alert">{draft.saveError}</Text>}
+      <SwipeToSave testID="scan-swipe" label={t('expense.slideToSave')} disabled={busy} resetKey={resetKey} onComplete={(from) => { void save(from); }} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('scan.save')} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { void save(null); }} style={styles.tapSave}>
+        <Text style={[styles.tapSaveText, { color: tokens.pageAccent }]}>{t('expense.tapToSave')}</Text>
+      </Pressable>
     </View>
+    {overlay && <SaveSuccessOverlay testIDPrefix="scan" phase={overlay.phase === 'success' && !saved ? 'saving' : overlay.phase} origin={overlay.origin} reduceMotion={reduceMotion}
+      savingLabel={t('scan.saving')} title={t('expense.savedTitle')} amount={saved ? formatRinggit(saved.amount) : ''} continueLabel={t('expense.tapToContinue')}
+      announcement={saved ? t('expense.savedA11y', { title: t('expense.savedTitle'), amount: formatRinggit(saved.amount), name: saved.title, category: t(`expense.category.${saved.category}`) }) : t('expense.savedTitle')}
+      onHidden={restoreForm} onContinue={onDone}
+      details={(ink) => saved && <View style={styles.successRow}>
+        <Ionicons name={categoryIcons[saved.category]} size={18} color={ink} />
+        <Text style={[styles.successText, { color: ink }]} numberOfLines={1}>{saved.title} · {t(`expense.category.${saved.category}`)}</Text>
+      </View>} />}
     <DetectedTextSheet visible={textOpen} text={result.rawText} onClose={() => setTextOpen(false)} />
   </KeyboardAvoidingView>;
 }
@@ -189,8 +233,11 @@ const styles = StyleSheet.create({
   noteRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
   link: { ...typography.label, fontSize: 14 },
   textLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1 },
-  footer: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space2, width: '100%', maxWidth: 568, alignSelf: 'center' },
+  footer: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space1, width: '100%', maxWidth: 568, alignSelf: 'center' },
+  tapSave: { minHeight: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: spacing.space4 },
+  tapSaveText: { ...typography.label, fontSize: 14 },
+  successRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, maxWidth: '100%' },
+  successText: { ...typography.body, flexShrink: 1 },
   hidden: { display: 'none' },
   saveError: { ...typography.label, lineHeight: 19, textAlign: 'center' },
-  saving: { ...typography.label, textAlign: 'center' },
 });

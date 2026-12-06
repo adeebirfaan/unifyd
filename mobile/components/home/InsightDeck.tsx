@@ -63,8 +63,10 @@ export function InsightDeck({ cards, testID, dotLabel }: {
       name: card.name,
       tab: card.tab,
       // At least the deck's height, so every card fills the same space; a taller card grows the deck.
-      render: ({ front }) => surface(card, <View onLayout={measure(card.key)} style={[styles.page, { minHeight: height }]}>
-        <View>{card.render(front)}</View>
+      // The card's own content is measured, not the stretched page: measuring the page (which has minHeight: height)
+      // let one briefly tall card (for example a reload after saving) grow the deck for good (fixed 2026-12-06).
+      render: ({ front }) => surface(card, <View style={[styles.page, { minHeight: height }]}>
+        <View onLayout={measure(card.key)}>{card.render(front)}</View>
       </View>, true),
     }))}
   />;

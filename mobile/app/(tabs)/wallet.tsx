@@ -263,7 +263,8 @@ const styles = StyleSheet.create({
   periodButton: { minHeight: 38, minWidth: 44, paddingHorizontal: spacing.space3, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   periodText: { ...typography.label, fontWeight: '600' },
   range: { ...typography.label, flexShrink: 1 },
-  success: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1 },
+  // A pill, like every other short status in the app (owner report 2026-12-06).
+  success: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1 },
   successText: { ...typography.body, flex: 1 },
   recentHeader: { gap: spacing.space1, marginTop: spacing.space2 },
   recentTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 },

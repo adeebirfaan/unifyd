@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
   title: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
+  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2 },
   cardTitle: { ...typography.body, fontWeight: '700' }, muted: { ...typography.body, lineHeight: 22 }, fullWidth: { width: '100%', marginTop: spacing.space2 },

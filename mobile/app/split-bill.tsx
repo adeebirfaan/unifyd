@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
   textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.55 },
   heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
+  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },
   muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 }, fullWidth: { width: '100%' },

@@ -123,7 +123,7 @@ export default function SplitBillsScreen() {
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
   title: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
+  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { minHeight: 220, alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3 },
   iconWrap: { width: 56, height: 56, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.space2 },

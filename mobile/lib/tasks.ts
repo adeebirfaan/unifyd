@@ -29,10 +29,6 @@ export function sortTasks(tasks: TaskRecord[]): TaskRecord[] {
   });
 }
 
-export function isOverdue(task: TaskRecord, now = Date.now()): boolean {
-  return task.status !== 'completed' && Date.parse(task.deadline) < now;
-}
-
 export function formatTaskDeadline(value: string, language: 'en' | 'ms'): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';

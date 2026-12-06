@@ -1,11 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
-import { SubscriptionListItem } from '@/components/finance/SubscriptionListItem';
 import { spacing, typography } from '@/constants/theme';
 import { formatExpenseDate, formatExpenseDateLong } from '@/lib/expenseHistory';
-import { renewalDay, renewalStatus } from '@/lib/subscriptions';
-import type { SubscriptionDateGroup, SubscriptionRecord } from '@/lib/subscriptions';
+import { renewalDay } from '@/lib/subscriptions';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -26,19 +24,6 @@ export function SubscriptionDateHeader({ date, todayISO, onCard = false }: { dat
   </View>;
 }
 
-/** Date-grouped rows for the overview: one header per renewal date and one shared card per group. */
-export function SubscriptionGroups({ groups, todayISO, testID, testIDPrefix, onOpen }: {
-  groups: readonly SubscriptionDateGroup<SubscriptionRecord>[]; todayISO: string; testID?: string; testIDPrefix?: string; onOpen: (subscription: SubscriptionRecord) => void;
-}) {
-  return <View testID={testID}>
-    {groups.map((group) => <View key={group.date}>
-      <SubscriptionDateHeader date={group.date} todayISO={todayISO} />
-      {group.subscriptions.map((subscription, index) => <SubscriptionListItem key={subscription.id} subscription={subscription} testIDPrefix={testIDPrefix}
-        status={renewalStatus(subscription.next_billing_date, subscription.reminder_days_before, todayISO)} todayISO={todayISO}
-        first={index === 0} last={index === group.subscriptions.length - 1} onPress={() => onOpen(subscription)} />)}
-    </View>)}
-  </View>;
-}
 
 const styles = StyleSheet.create({
   // Same spacing and type as Wallet's day headers.

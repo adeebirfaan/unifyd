@@ -37,14 +37,14 @@ AI is used where it saves typing, never to make decisions:
 
 | Area | What a student can do |
 |---|---|
-| **Account and profile** | Sign up with email, complete onboarding (university, faculty, programme, study year), pick one of 12 avatars, and choose light or dark appearance and English or Malay. |
-| **Wallet** | Record expenses by category, set a weekly or monthly budget, and see spent, remaining, daily average, and category shares. Track subscriptions with renewal reminders, and split bills to see who still owes what. |
-| **Receipt scan** | Photograph or upload a receipt. Unifyd reads the shop, date, and total into an editable draft, flags anything uncertain, and suggests a retake when the photo is hard to read. Nothing is saved until the student taps **Save expense**. |
-| **Planner** | Manage tasks with subjects, deadlines, priorities, and reminder notifications. Choose semester subjects from the UMPSA Faculty of Computing catalogue or add your own, and build a weekly timetable by hand or by importing a timetable image or PDF. |
-| **Unifyd Focus** | Run Pomodoro-style focus rounds linked to a subject or task, review daily and weekly focus time, set a goal, and get gentle suggestions from Poof, the app's mascot. |
-| **Mind** | Log mood and stress (1–5) as often as needed, view 7- and 30-day trends, and get supportive, non-clinical ideas. A gentle notice appears after several low-mood days. |
-| **Home** | A swipeable card deck summarising money, studies, and wellbeing, plus customisable quick actions. |
-| **Poof assistant** | Ask questions about your own data ("How much did I spend on food this month?") and get an AI answer or a rule-based quick answer. Poof can open the right screen but never changes data. |
+| **Account and profile** | Sign up with email, complete onboarding (university, faculty, programme, study year), pick one of 12 avatars, and choose English or Malay. A short welcome tour introduces the app. |
+| **Finance** | Record expenses by category, set a weekly or monthly budget, see how much is left and whether spending is on pace, and look back at earlier weeks and months. Track subscriptions with renewal reminders, and split bills to see who still owes what. |
+| **Receipt scan** | Photograph or upload a receipt. Unifyd reads the shop, date, and total into an editable draft, flags anything uncertain, and suggests a retake when the photo is hard to read. Nothing is saved until the student confirms. |
+| **Studies** | Manage tasks with subjects, deadlines, priorities, and reminder notifications. Choose semester subjects from the UMPSA Faculty of Computing catalogue or add your own, and build a timetable by hand or by importing a timetable image or PDF. |
+| **Unifyd Focus** | Run Pomodoro-style focus rounds linked to a subject or task, review daily and weekly focus time, and set an optional goal. |
+| **Wellbeing** | Log mood and stress (1–5) as often as needed and see the week at a glance and 7- and 30-day trends. A guided breathing break, a short "How have you been?" reflection, and help-line contacts are always one tap away. Nothing is scored or diagnosed. |
+| **Home** | A swipeable card deck summarising money, studies, and wellbeing, a gentle activity streak, a notifications inbox, and customisable quick actions. |
+| **Poof assistant** | Ask questions about your own data ("How much did I spend on food this month?") and get an AI answer or a rule-based quick answer, or a summary of your week. Poof can open the right screen but never changes data. |
 
 ## Tech stack
 
@@ -172,7 +172,7 @@ End-to-end tests sign in with a real test account. Create `mobile/.env.test` wit
 
 ## Project status
 
-All planned core features are built and covered by automated tests. Device testing and user acceptance testing are in progress as part of the project's evaluation phase.
+All planned features are built and covered by automated tests. Device testing and user acceptance testing are part of the project's evaluation phase.
 
 ## License
 

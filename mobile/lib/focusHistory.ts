@@ -51,14 +51,3 @@ export async function writeFocusGoal(userId: string, goal: FocusGoal | null): Pr
   else await AsyncStorage.removeItem(goalKey(userId));
 }
 
-const poofHiddenKey = (userId: string) => `unifyd:focus-poof-hidden:${userId}`;
-
-/** Whether the student hid Poof on Focus (a device preference; shown by default). */
-export async function readPoofHidden(userId: string): Promise<boolean> {
-  try { return (await AsyncStorage.getItem(poofHiddenKey(userId))) === '1'; } catch { return false; }
-}
-
-export async function writePoofHidden(userId: string, hidden: boolean): Promise<void> {
-  if (hidden) await AsyncStorage.setItem(poofHiddenKey(userId), '1');
-  else await AsyncStorage.removeItem(poofHiddenKey(userId));
-}

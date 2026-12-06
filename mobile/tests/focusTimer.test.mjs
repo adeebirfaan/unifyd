@@ -202,21 +202,3 @@ test('block IDs are version 4 UUIDs', () => {
   let seed = 1;
   assert.match(newFocusId(() => (seed = (seed * 16807) % 2147483647) / 2147483647), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
-
-test('Poof stays still while focusing or paused, floats when ready or on a break, and celebrates a just-completed round', async () => {
-  const { companionState } = await import('../lib/focusTimer.ts');
-  const ready = initialFocusState();
-  const running = run(ready, [['start', T0]]).state;
-  const paused = run(running, [['pause', T0 + MIN]]).state;
-  const shortBreak = advanceFocus(running, T0 + 26 * MIN).state;
-  assert.deepEqual(companionState(ready, false), { pose: 'idle', message: 'ready' });
-  assert.deepEqual(companionState(running, true), { pose: 'still', message: 'focus' });
-  assert.deepEqual(companionState(paused, false), { pose: 'still', message: 'paused' });
-  assert.deepEqual(companionState(shortBreak, true), { pose: 'celebrate', message: 'celebrate' });
-  assert.deepEqual(companionState(shortBreak, false), { pose: 'idle', message: 'break' });
-  assert.deepEqual(companionState(run(shortBreak, [['pause', T0 + 27 * MIN]]).state, true), { pose: 'still', message: 'paused' });
-  assert.deepEqual(companionState(run(shortBreak, [['skipBreak', T0 + 27 * MIN]]).state, false), { pose: 'idle', message: 'readyNext' });
-  const longBreak = { ...shortBreak, phase: 'longBreak', completedRounds: 4 };
-  assert.deepEqual(companionState(longBreak, true), { pose: 'celebrate', message: 'longBreak' });
-  assert.deepEqual(companionState(longBreak, false), { pose: 'idle', message: 'longBreak' });
-});

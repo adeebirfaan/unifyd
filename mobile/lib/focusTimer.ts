@@ -268,17 +268,3 @@ export function newFocusId(random: () => number = Math.random): string {
   const text = hex.map((digit) => digit.toString(16)).join('');
   return `${text.slice(0, 8)}-${text.slice(8, 12)}-${text.slice(12, 16)}-${text.slice(16, 20)}-${text.slice(20)}`;
 }
-
-export type CompanionPose = 'still' | 'idle' | 'celebrate';
-export type CompanionMessage = 'ready' | 'readyNext' | 'focus' | 'paused' | 'break' | 'longBreak' | 'celebrate';
-
-/**
- * Poof's pose and message on Focus (Phase 5, owner decision 2026-10-16): Poof holds still during focus rounds and
- * pauses, floats gently when ready and on breaks, and celebrates once when a round completes while Focus is open.
- */
-export function companionState(state: FocusState, celebrating: boolean): { pose: CompanionPose; message: CompanionMessage } {
-  if (state.status === 'paused') return { pose: 'still', message: 'paused' };
-  if (state.status === 'idle') return { pose: 'idle', message: state.completedRounds > 0 ? 'readyNext' : 'ready' };
-  if (state.phase === 'focus') return { pose: 'still', message: 'focus' };
-  return { pose: celebrating ? 'celebrate' : 'idle', message: state.phase === 'longBreak' ? 'longBreak' : celebrating ? 'celebrate' : 'break' };
-}

@@ -50,7 +50,7 @@ async function mock(page: Page, options: { tasks?: Record<string, unknown>[]; st
     localStorage.setItem(`unifyd:semester-choice:${userId}`, JSON.stringify({ academicSession: '2026/2027', semester: 1 }));
     if (sessionStorage.getItem('companion-e2e-seeded')) return;
     sessionStorage.setItem('companion-e2e-seeded', '1');
-    for (const key of ['focus-blocks', 'focus-reflections', 'focus-poof-hidden', 'focus-goal']) localStorage.removeItem(`unifyd:${key}:${userId}`);
+    for (const key of ['focus-blocks', 'focus-reflections', 'focus-goal']) localStorage.removeItem(`unifyd:${key}:${userId}`);
     if (state) localStorage.setItem(`unifyd:focus-session:${userId}`, state); else localStorage.removeItem(`unifyd:focus-session:${userId}`);
   }, { userId, state });
   return { userId, db };

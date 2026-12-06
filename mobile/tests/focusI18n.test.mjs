@@ -7,7 +7,8 @@ import { translate } from '../constants/i18n.ts';
 test('Focus strings are translated in English and Malay with matching placeholders', async () => {
   const source = await import('node:fs').then((fs) => fs.readFileSync(new URL('../constants/i18n.ts', import.meta.url), 'utf8'));
   const keys = [...new Set([...source.matchAll(/'(focus\.\w+)':/g)].map((match) => match[1]))];
-  assert.ok(keys.length > 150, `found ${keys.length} keys`);
+  // A floor that catches a broken key pattern (148 keys since Poof's Focus messages were removed, 2026-12-07).
+  assert.ok(keys.length > 140, `found ${keys.length} keys`);
   const same = new Set(['focus.actionA11y', 'focus.title', 'focus.durationM', 'focus.minutes', 'focus.dayA11y', 'focus.subjectA11y']);
   for (const key of keys) {
     const en = translate('en', key);

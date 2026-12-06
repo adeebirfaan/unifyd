@@ -91,6 +91,11 @@ export default function HomeScreen() {
   const touched = useRef(false);
   const [stripHeight, setStripHeight] = useState(0);
   const [stripOpen, setStripOpen] = useState(false);
+  // The folded line is a hard stop (owner request 2026-12-06): while the strip is open or moving, the page is capped at
+  // exactly the fold, so a swipe that covers the strip (and its momentum) stops there and never slides the cards under
+  // the sheet's edge. Only once the page rests folded is the cap released, so a new swipe can reach content below.
+  const [released, setReleased] = useState(false);
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // How far the sheet travels between covering the strip and showing it.
   const fold = streak && stripHeight > 0 ? Math.max(0, stripHeight - STREAK_CHIP_HEIGHT) : 0;
   useEffect(() => {
@@ -100,24 +105,37 @@ export default function HomeScreen() {
   useEffect(() => {
     if (fold <= 0 || touched.current) return;
     // Start folded once the strip is measured (after the layout that added it).
-    const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: fold, animated: false }));
+    const frame = requestAnimationFrame(() => { scrollRef.current?.scrollTo({ y: fold, animated: false }); setReleased(true); });
     return () => cancelAnimationFrame(frame);
   }, [fold]);
+  const clearRelease = () => { if (releaseTimer.current) clearTimeout(releaseTimer.current); releaseTimer.current = null; };
+  useEffect(() => clearRelease, []);
   const showStrip = (open: boolean) => {
     touched.current = true;
     setStripOpen(open);
+    clearRelease();
+    if (open) setReleased(false);
     scrollRef.current?.scrollTo({ y: open ? 0 : fold, animated: true });
+    if (!open) releaseTimer.current = setTimeout(() => setReleased(true), 400);
   };
-  const settle = () => { if (fold > 0) setStripOpen(offset.current < fold / 2); };
+  // At rest: folded releases the cap; anywhere above the fold keeps it.
+  const settle = () => {
+    if (fold <= 0) return;
+    setStripOpen(offset.current < fold / 2);
+    setReleased(offset.current >= fold - 1);
+  };
+  // A drag that ends without momentum settles after a moment; momentum (which may follow) cancels that and settles at its end.
+  const endDrag = () => { clearRelease(); releaseTimer.current = setTimeout(settle, 150); };
   const range = Math.max(fold, 1);
   const stripOpacity = scrollY.interpolate({ inputRange: [0, range * 0.7], outputRange: [1, 0], extrapolate: "clamp" });
   const stripScale = scrollY.interpolate({ inputRange: [0, range], outputRange: [1, 0.96], extrapolate: "clamp" });
   const chipOpacity = scrollY.interpolate({ inputRange: [range * 0.4, range], outputRange: [0, 1], extrapolate: "clamp" });
-  // The sheet's top never rises above the folded line (owner fix 2026-12-06): past it, the sheet moves down exactly as far
-  // as the page scrolls, and its content moves up by the same amount inside the sheet's clipped edge, so the header
-  // (greeting, avatar, bell, Poof) is never covered.
-  const sheetHold = scrollY.interpolate({ inputRange: [fold, fold + 1], outputRange: [0, 1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
-  const sheetContentShift = scrollY.interpolate({ inputRange: [fold, fold + 1], outputRange: [0, -1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
+  // The band is pinned only while the sheet slides between open and folded (and during the top bounce). Past the fold,
+  // the band and the sheet scroll up together like a normal page (owner request 2026-12-06), so the sheet never slides
+  // its cards under its own top edge and never covers the header.
+  const bandShift = scrollY.interpolate(fold > 0
+    ? { inputRange: [0, fold], outputRange: [0, fold], extrapolateLeft: "extend", extrapolateRight: "clamp" }
+    : { inputRange: [-1, 0], outputRange: [-1, 0], extrapolateLeft: "extend", extrapolateRight: "clamp" });
   // Just tall enough that the sheet can reach the folded line; more height only when its content needs it.
   const [viewportHeight, setViewportHeight] = useState(0);
   const [bandHeight, setBandHeight] = useState(0);
@@ -212,8 +230,9 @@ export default function HomeScreen() {
         snapToEnd={false}
         decelerationRate={fold > 0 ? "fast" : "normal"}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
-        onScrollBeginDrag={() => { touched.current = true; }}
-        onScrollEndDrag={settle}
+        onScrollBeginDrag={() => { touched.current = true; clearRelease(); if (offset.current < fold - 1) setReleased(false); }}
+        onScrollEndDrag={endDrag}
+        onMomentumScrollBegin={clearRelease}
         onMomentumScrollEnd={settle}
         refreshControl={
           <RefreshControl
@@ -227,7 +246,7 @@ export default function HomeScreen() {
         }
       >
         {/* The band stays pinned (it moves down exactly as far as the page scrolls), under the sheet that follows it. */}
-        <Animated.View onLayout={(event) => setBandHeight(event.nativeEvent.layout.height)} style={[styles.bandLayer, { transform: [{ translateY: scrollY }] }]}>
+        <Animated.View onLayout={(event) => setBandHeight(event.nativeEvent.layout.height)} style={[styles.bandLayer, { transform: [{ translateY: bandShift }] }]}>
         {/* Brand band (2026-12 colour revamp): white logo, the Poof pill at the centre (2026-12-06), then the greeting and avatar. */}
         <BrandBand backdrop>
           <View style={styles.brandRow}>
@@ -304,13 +323,13 @@ export default function HomeScreen() {
         </BrandBand>
         </Animated.View>
 
-        <Animated.View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, minHeight: sheetMinHeight, transform: [{ translateY: sheetHold }] }]}>
+        <Animated.View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, ...(fold > 0 && !released ? { height: sheetMinHeight } : { minHeight: sheetMinHeight }) }]}>
           {/* The grey handle says the sheet moves; tapping it does the same as dragging, for screen readers too. */}
           <Pressable testID="home-sheet-handle" accessibilityRole="button" disabled={fold <= 0}
             accessibilityLabel={t(stripOpen ? "home.sheetHideStreak" : "home.sheetShowStreak")} onPress={() => showStrip(!stripOpen)} style={[styles.handleArea, { backgroundColor: tokens.screenBackground }]}>
             <View style={[styles.handle, { backgroundColor: tokens.sheetHandle }]} />
           </Pressable>
-          <Animated.View style={[styles.sheetInner, { transform: [{ translateY: sheetContentShift }] }]}>
+          <Animated.View style={styles.sheetInner}>
 
         {factsState.status === "loading" && (
           <View

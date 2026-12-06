@@ -109,19 +109,32 @@ test('reaching 7 days shows Poof celebrating once; Close hides it for good', asy
   await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
 });
 
-test('scrolling as far as it goes never lifts the sheet above the flame chip, so the header stays uncovered', async ({ page }) => {
+test('scrolling past the folded line moves the whole page: the header and the sheet go up together and no card is cut', async ({ page }) => {
   await mockActivity(page, { expenses: [0], moods: [1] });
   await signIn(page);
   await expect(chip(page)).toBeVisible();
-  const chipBox = (await chip(page).boundingBox())!;
+  const gap = async () => (await top(page, 'home-sheet')).y - (await chip(page).boundingBox())!.y;
+  const before = await gap();
   await page.getByTestId('home-scroll').filter({ visible: true }).first().evaluate((el) => { el.scrollTop = 5000; });
   await page.waitForTimeout(400);
-  // The sheet's top (and its handle) stays at or below the chip; the greeting, avatar and bell remain where they were.
-  expect((await top(page, 'home-sheet')).y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height - 1);
-  expect((await top(page, 'home-sheet-handle')).y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height - 1);
-  await expect(page.getByText(/^Good (morning|afternoon|evening),/)).toBeInViewport();
-  await page.getByRole('button', { name: 'Open profile' }).click();
-  await expect(page).toHaveURL(/\/profile/);
+  // The sheet keeps its place under the chip (they move as one), and its cards stay below the handle.
+  expect(Math.abs((await gap()) - before)).toBeLessThan(2);
+  const handle = await top(page, 'home-sheet-handle');
+  expect((await top(page, 'deck-card-overview')).y).toBeGreaterThanOrEqual(handle.y + handle.height - 1);
+});
+
+test('a swipe that starts with the strip open stops where the strip is covered; the cards never slide under the sheet edge', async ({ page }) => {
+  await mockActivity(page, { expenses: [0], moods: [1] });
+  await signIn(page);
+  await expect(chip(page)).toBeVisible();
+  const folded = (await top(page, 'home-sheet')).y;
+  await openStrip(page);
+  // As far as it goes from open (a hard fling): the page is capped at the folded line.
+  await page.getByTestId('home-scroll').filter({ visible: true }).first().evaluate((el) => { el.scrollTop = 5000; });
+  await page.waitForTimeout(400);
+  expect(Math.abs((await top(page, 'home-sheet')).y - folded)).toBeLessThan(4);
+  const handle = await top(page, 'home-sheet-handle');
+  expect((await top(page, 'deck-card-overview')).y).toBeGreaterThanOrEqual(handle.y + handle.height - 1);
 });
 
 test('the streak screen shows the count, longest run, next milestone and a month calendar with bounded arrows', async ({ page }) => {

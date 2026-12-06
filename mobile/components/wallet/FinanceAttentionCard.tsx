@@ -37,12 +37,12 @@ export function FinanceAttentionCard({ items, period, onBudget, onSubscriptions,
   };
   const separate = items.some((item) => item.kind === 'renewals' || item.kind === 'owed');
   return <View testID="finance-attention" style={embedded ? styles.embedded : [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-    <Text style={[styles.title, { color: tokens.cardMutedText }]}>{t('wallet.attentionTitle')}</Text>
+    <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('wallet.attentionTitle')}</Text>
     {items.map((item, index) => {
       const { icon, tone, text, onPress } = row(item);
       return <Pressable key={item.kind} testID={`attention-${item.kind}`} accessibilityRole="button" accessibilityLabel={text} onPress={onPress}
         style={({ pressed }) => [styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: tokens.border }, pressed && styles.pressed]}>
-        <Ionicons name={icon} size={20} color={tone} />
+        <View style={[styles.icon, { backgroundColor: tokens.cardElevated }]}><Ionicons name={icon} size={18} color={tone} /></View>
         <Text testID={`attention-${item.kind}-text`} style={[styles.text, { color: tokens.cardText }]}>{text}</Text>
         <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
       </Pressable>;
@@ -54,9 +54,10 @@ export function FinanceAttentionCard({ items, period, onBudget, onSubscriptions,
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space4, paddingTop: spacing.space3, paddingBottom: spacing.space2 },
   embedded: { paddingHorizontal: spacing.space4, paddingTop: spacing.space3, paddingBottom: spacing.space2 },
-  title: { ...typography.label, letterSpacing: 1, marginBottom: spacing.space1 },
+  title: { ...typography.body, fontWeight: '600', marginBottom: spacing.space1 },
+  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space2 },
   pressed: { opacity: 0.75 },
-  text: { ...typography.body, flex: 1, lineHeight: 21 },
+  text: { ...typography.body, fontSize: 15, flex: 1, lineHeight: 20 },
   note: { ...typography.label, lineHeight: 18, paddingBottom: spacing.space1 },
 });

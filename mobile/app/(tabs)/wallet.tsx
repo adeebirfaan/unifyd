@@ -47,7 +47,7 @@ export default function WalletScreen() {
   const { session } = useAuth();
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
-  const { saved, updated, deleted, budgetSaved, budgetPeriod } = useLocalSearchParams<{ saved?: string; updated?: string; deleted?: string; budgetSaved?: string; budgetPeriod?: string }>();
+  const { saved, updated, deleted, budgetSaved, budgetRemoved, budgetPeriod } = useLocalSearchParams<{ saved?: string; updated?: string; deleted?: string; budgetSaved?: string; budgetRemoved?: string; budgetPeriod?: string }>();
   const userId = session?.user.id;
   const selectedPeriod: BudgetPeriodType = budgetPeriod === 'weekly' ? 'weekly' : 'monthly';
   // How many weeks or months back Finance shows (0 = the current one). Kept with its period type, so switching
@@ -154,10 +154,10 @@ export default function WalletScreen() {
   // Manage budget returns here with budgetSaved=1 only after the save was confirmed. The shared toast (the same one
   // as "Subscription saved.") shows once, then the parameter is cleared so it never shows again.
   useFocusEffect(useCallback(() => {
-    if (budgetSaved !== '1') return;
-    setToast({ id: Date.now(), text: t('budget.saved') });
-    router.setParams({ budgetSaved: undefined });
-  }, [budgetSaved, t]));
+    if (budgetSaved !== '1' && budgetRemoved !== '1') return;
+    setToast({ id: Date.now(), text: t(budgetRemoved === '1' ? 'budget.removed' : 'budget.saved') });
+    router.setParams({ budgetSaved: undefined, budgetRemoved: undefined });
+  }, [budgetSaved, budgetRemoved, t]));
   // Expense saved, updated or deleted: the same toast (it leaves by itself), shown once, then the parameter is cleared.
   useFocusEffect(useCallback(() => {
     const text = deleted === '1' ? t('wallet.deleted') : updated === '1' ? t('wallet.updated') : saved === '1' ? t('wallet.saved') : null;

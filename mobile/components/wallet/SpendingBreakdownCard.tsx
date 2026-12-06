@@ -58,10 +58,10 @@ export function SpendingBreakdownCard({ period, spentCents, categories, hasBudge
     return <View testID="spending-breakdown" style={card}>
       <Text style={[styles.title, { color: tokens.cardText }]}>{title}</Text>
       <View style={styles.empty}>
-        <Ionicons name="pie-chart-outline" size={22} color={tokens.cardMutedText} />
+        <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="pie-chart-outline" size={24} color={tokens.brandCyan} /></View>
         <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{past ? t('wallet.breakdownEmptyPast') : hasBudget ? t('budget.budgetNoExpenses') : t(period === 'monthly' ? 'wallet.breakdownEmptyMonthly' : 'wallet.breakdownEmptyWeekly')}</Text>
       </View>
-      {hasOlderExpenses && !past && <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
+      {hasOlderExpenses && !past && <Text style={[styles.hint, styles.centred, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
       {!past && <Pressable accessibilityRole="button" onPress={onAddExpense} style={[styles.action, buttonStyle('secondary', tokens), styles.actionFit]}>
         <Ionicons name="add" size={18} color={buttonColors('secondary', tokens).text} /><Text style={[styles.actionText, { color: buttonColors('secondary', tokens).text }]}>{t('wallet.addFirstPeriod')}</Text>
       </Pressable>}
@@ -97,14 +97,15 @@ export function SpendingBreakdownCard({ period, spentCents, categories, hasBudge
       </View>
       <View style={styles.legend}>
         {top.map((entry) => <View key={entry.category} testID={`budget-category-${entry.category}`} style={styles.legendRow}>
-          <View style={[styles.dot, { backgroundColor: categoryPalette[entry.category] }]} />
-          <Ionicons name={categoryIcons[entry.category]} size={16} color={tokens.cardMutedText} />
-          <View style={styles.legendCopy}>
-            <Text style={[styles.legendName, { color: tokens.cardText }]} numberOfLines={1}>{t(`expense.category.${entry.category}`)}</Text>
-            <Text style={[styles.legendValue, { color: tokens.cardMutedText }]}>
-              <FinanceNumber style={[styles.legendNumber, { color: tokens.cardText }]}>{formatRinggit(entry.cents / 100)}</FinanceNumber>{' · '}{formatPercentage(entry.percentage)}
-            </Text>
+          <View style={[styles.legendIcon, { backgroundColor: tokens.cardElevated }]}>
+            <Ionicons name={categoryIcons[entry.category]} size={15} color={categoryPalette[entry.category]} />
+            <View style={[styles.dot, { backgroundColor: categoryPalette[entry.category], borderColor: tokens.cardBackground }]} />
           </View>
+          <View style={styles.legendCopy}>
+            <Text style={[styles.legendName, { color: tokens.cardText }]} numberOfLines={1}>{t(`expense.categoryShort.${entry.category}`)}</Text>
+            <Text style={[styles.legendValue, { color: tokens.cardMutedText }]}>{formatPercentage(entry.percentage)}</Text>
+          </View>
+          <FinanceNumber style={[styles.legendNumber, { color: tokens.cardText }]}>{formatRinggit(entry.cents / 100)}</FinanceNumber>
         </View>)}
         {restCount > 0 && <Text testID="breakdown-more" style={[styles.more, { color: tokens.cardMutedText }]}>{t(restCount === 1 ? 'wallet.breakdownMoreOne' : 'wallet.breakdownMoreMany', { count: restCount, amount: formatRinggit(restCents / 100) })}</Text>}
       </View>
@@ -115,18 +116,20 @@ export function SpendingBreakdownCard({ period, spentCents, categories, hasBudge
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space4, gap: spacing.space3 },
   embedded: { padding: spacing.space4, gap: spacing.space3 },
-  title: { ...typography.body, fontWeight: '700' },
+  title: { ...typography.body, fontWeight: '600' },
   body: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4 },
   donut: { width: SIZE, height: SIZE }, center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: STROKE + 4 },
   centerLabel: { fontSize: 11 }, centerValue: { fontSize: 13 },
-  legend: { flex: 1, minWidth: 0, gap: spacing.space3 },
+  legend: { flex: 1, minWidth: 0, gap: spacing.space2 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  legendIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   legendCopy: { flex: 1, minWidth: 0 }, legendName: { ...typography.label, fontWeight: '600' },
-  legendValue: { fontSize: 12 }, legendNumber: { fontSize: 12 },
+  legendValue: { fontSize: 12, lineHeight: 16 }, legendNumber: { fontSize: 13 },
   more: { fontSize: 12 }, hint: { ...typography.label, lineHeight: 18 },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, muted: { ...typography.body, lineHeight: 22, flex: 1 },
+  empty: { alignItems: 'center', gap: spacing.space2, paddingTop: spacing.space2 }, muted: { ...typography.body, lineHeight: 22, textAlign: 'center' },
+  emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, centred: { textAlign: 'center' },
   actionFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
-  action: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1 },
+  action: { minHeight: 44, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1 },
   actionText: { ...typography.body, fontWeight: '600' },
 });

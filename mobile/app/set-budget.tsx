@@ -7,6 +7,7 @@ import type { TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FinanceNumber, financeFontStyle } from '@/components/FinanceNumber';
+import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { SaveSuccessOverlay } from '@/components/finance/SaveSuccessOverlay';
 import type { OverlayPhase } from '@/components/finance/SaveSuccessOverlay';
 import { SwipeToSave } from '@/components/finance/SwipeToSave';
@@ -51,6 +52,10 @@ export default function SetBudgetScreen() {
   // What is already spent in the shown period (Wallet's own figure), as a guide; null while loading or if it failed.
   const [spentCents, setSpentCents] = useState<number | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  // Remove budget (2026-12-06): a quiet action under the amount, confirmed in a dialog; expenses are never touched.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const requestVersion = useRef(0);
   // Set from a valid submit until it fails; never cleared after a confirmed save. Blocks duplicate saves.
   const submitting = useRef(false);
@@ -170,6 +175,26 @@ export default function SetBudgetScreen() {
     });
   }
 
+  async function removeBudget() {
+    if (!record || !userId || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      const { data, error } = await supabase.from('budgets').delete()
+        .eq('id', record.id)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle();
+      if (error || !data) throw error ?? new Error('not removed');
+      setRemoveOpen(false);
+      router.replace({ pathname: '/(tabs)/wallet', params: { budgetPeriod: period, budgetRemoved: '1' } });
+    } catch {
+      setRemoveError(t('budget.removeError'));
+    } finally {
+      setRemoving(false);
+    }
+  }
+
   // After a failed save the overlay has shrunk away: the form is back, unchanged, with the slider reset.
   const restoreForm = useCallback(() => {
     setOverlay(null);
@@ -236,6 +261,11 @@ export default function SetBudgetScreen() {
               </View>}
             </>}
       </View>
+      {loading === 'ready' && record && <Pressable testID="budget-remove" accessibilityRole="button" disabled={busy} onPress={() => { setRemoveError(null); setRemoveOpen(true); }}
+        style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+        <Ionicons name="trash-outline" size={16} color={tokens.errorText} />
+        <Text style={[styles.removeText, { color: tokens.errorText }]}>{t('budget.remove')}</Text>
+      </Pressable>}
     </ScrollView>
 
     {/* The same save footer as Add subscription; hidden while the keyboard is open, back after scrolling dismisses it. */}
@@ -246,6 +276,10 @@ export default function SetBudgetScreen() {
         <Text style={[styles.tapSaveText, { color: tokens.pageAccent }]}>{t('budget.tapToSave')}</Text>
       </Pressable>
     </View>
+
+    <ConfirmDialog testID="budget-remove-dialog" visible={removeOpen} destructive busy={removing} error={removeError}
+      title={t('budget.removeTitle')} body={t('budget.removeBody', { amount: record ? formatRinggit(Number(record.amount)) : '', range: periodRange })}
+      confirmLabel={t('budget.removeConfirm')} cancelLabel={t('budget.removeCancel')} onConfirm={() => { void removeBudget(); }} onCancel={() => setRemoveOpen(false)} />
 
     {overlay && <SaveSuccessOverlay testIDPrefix="budget" phase={overlay.phase === 'success' && !saved ? 'saving' : overlay.phase} origin={overlay.origin} reduceMotion={reduceMotion}
       savingLabel={t('budget.saving')} title={successTitle} amount={saved ? formatRinggit(saved.amount) : ''} continueLabel={t('budget.tapToContinue')}
@@ -285,6 +319,9 @@ const styles = StyleSheet.create({
   saveError: { ...typography.label, lineHeight: 19, textAlign: 'center', marginBottom: spacing.space1 },
   tapSave: { minHeight: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: spacing.space4 },
   tapSaveText: { ...typography.label, fontSize: 14 },
+  remove: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space2 },
+  removeText: { ...typography.label, fontSize: 14, fontWeight: '600' },
+  pressed: { opacity: 0.6 },
   successPeriod: { ...typography.body, fontWeight: '600' },
   successRange: { ...typography.label, fontWeight: '500' },
 });

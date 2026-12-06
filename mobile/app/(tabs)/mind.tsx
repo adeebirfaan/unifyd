@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { Text, TextInput } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
@@ -20,6 +21,7 @@ import { moodPeriodBounds, summarizeMoodTrend } from '@/lib/moodTrends';
 import type { TrendEntry } from '@/lib/moodTrends';
 import { supabase } from '@/lib/supabase';
 import type { CheckInLevels } from '@/lib/wellbeing';
+import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -52,6 +54,8 @@ export default function MindScreen() {
   const [latest, setLatest] = useState<TrendEntry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollTopOnLeave(scrollRef);
 
   // One query feeds the whole deck: this week plus the week before (for the comparison), newest first.
   const loadWeek = useCallback(async (pull = false) => {
@@ -123,7 +127,7 @@ export default function MindScreen() {
   const retry = () => { void loadWeek(); };
 
   return (
-    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+    <ScrollView ref={scrollRef} style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWeek(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
       <BrandBand poof><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text></BrandBand>

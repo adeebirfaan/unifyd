@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import type { SectionListInstance } from 'react-native';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
@@ -18,6 +19,7 @@ import { FinanceQuickActions } from '@/components/wallet/FinanceQuickActions';
 import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFinancePlans } from '@/hooks/useFinancePlans';
+import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
 import { currentBudgetPeriod } from '@/lib/budgetPeriod';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { calculateBudgetSummary } from '@/lib/budgetSummary';
@@ -56,6 +58,8 @@ export default function WalletScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const requestVersion = useRef(0);
   const periodRequestVersion = useRef(0);
+  const listRef = useRef<SectionListInstance>(null);
+  useScrollTopOnLeave(listRef);
   const plans = useFinancePlans(userId);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -165,6 +169,7 @@ export default function WalletScreen() {
   const notice = (text: string) => <View style={[styles.success, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.successText, { color: tokens.cardText }]}>{text}</Text></View>;
 
   return <><SectionList
+    ref={listRef}
     style={{ backgroundColor: tokens.screenBackground }}
     contentContainerStyle={styles.content}
     sections={previewSections}

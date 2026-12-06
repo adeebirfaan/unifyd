@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
@@ -23,6 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { syncTaskReminders } from '@/lib/taskReminders';
 import type { TimetableEntry } from '@/lib/timetable';
 import { loadTimetableEntries } from '@/lib/timetableEntries';
+import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -50,6 +52,8 @@ export default function PlannerScreen() {
   const [statusError, setStatusError] = useState(false);
   const [localReminderIssue, setLocalReminderIssue] = useState<string | null>(null);
   const version = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollTopOnLeave(scrollRef);
   // Read on focus and refresh, so overdue, due-today, and "starts in" follow the device clock without ticking.
   const [now, setNow] = useState(() => new Date());
   // null value: no semester chosen yet (or classes unavailable), shown as a calm empty card rather than an error.
@@ -135,7 +139,7 @@ export default function PlannerScreen() {
   const focus: Loadable<ReturnType<typeof academicFocus>> = state === 'ready' ? { state, value: academicFocus(tasks, now) } : { state };
 
   return <>
-    <ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content}
+    <ScrollView ref={scrollRef} style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setNow(new Date()); void loadTasks(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
       <BrandBand poof streak><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.planner')}</Text></BrandBand>

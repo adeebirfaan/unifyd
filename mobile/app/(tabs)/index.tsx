@@ -35,6 +35,7 @@ import { PoofPill } from "@/components/poof/PoofPill";
 import { useCheckInInvite } from "@/hooks/useCheckInInvite";
 import { useNotificationBadge } from "@/hooks/useNotificationBadge";
 import { useStreak } from "@/hooks/useStreak";
+import { useScrollTopOnLeave } from "@/hooks/useScrollTopOnLeave";
 import { useReflectionInvite } from "@/hooks/useReflectionInvite";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
@@ -108,6 +109,11 @@ export default function HomeScreen() {
     const frame = requestAnimationFrame(() => { scrollRef.current?.scrollTo({ y: fold, animated: false }); setReleased(true); });
     return () => cancelAnimationFrame(frame);
   }, [fold]);
+  // Switching to another tab puts Home back to its default (strip covered) so a return starts fresh (owner request 2026-12-06).
+  // The fold is read from a ref so a fold change while Home is open never triggers this.
+  const foldRef = useRef(0);
+  useEffect(() => { foldRef.current = fold; }, [fold]);
+  useScrollTopOnLeave(scrollRef, foldRef, useCallback(() => { setStripOpen(false); setReleased(true); }, []));
   const clearRelease = () => { if (releaseTimer.current) clearTimeout(releaseTimer.current); releaseTimer.current = null; };
   useEffect(() => clearRelease, []);
   const showStrip = (open: boolean) => {

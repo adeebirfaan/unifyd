@@ -298,6 +298,13 @@ test('more than five expenses: the home shows five and "View all (8)" opens the 
   await expect(sheet).toContainText('All expenses');
   await expect(sheet).toContainText('8 expenses recorded');
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(8);
+  // Category chips: only the categories in use; one narrows the list and shows its total.
+  await expect(sheet.getByRole('radio')).toHaveCount(3);
+  await sheet.getByRole('radio', { name: 'Transport' }).click();
+  await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(4);
+  await expect(sheet.getByTestId('all-expenses-count')).toHaveText('4 expenses recorded · RM 56.00');
+  await sheet.getByRole('radio', { name: 'All' }).click();
+  await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(8);
   expect(page.url()).toBe(url);
   await expect(sheet.getByRole('button', { name: 'Close expense history' })).toBeVisible();
 

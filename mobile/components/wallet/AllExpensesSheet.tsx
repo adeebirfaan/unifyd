@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo } from 'react';
-import { Animated, Modal, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Animated, Modal, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExpenseDateHeader } from '@/components/wallet/ExpenseDateHeader';
-import { ExpenseHistoryRow } from '@/components/wallet/ExpenseHistoryRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { ExpenseHistoryRow, categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useSheetDrag } from '@/hooks/useSheetDrag';
+import { EXPENSE_CATEGORIES } from '@/lib/expenseForm';
+import type { ExpenseCategory } from '@/lib/expenseForm';
 import { groupExpensesByDate } from '@/lib/expenseGroups';
+import { expenseTotalCents, formatRinggit } from '@/lib/expenseHistory';
 import type { ExpenseRecord } from '@/lib/expenseHistory';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -20,6 +23,9 @@ import { useI18n } from '@/providers/LanguageProvider';
  *
  * Drag to close (`useSheetDrag`): from the handle/title area, or from the list when it is scrolled to the top.
  * The close button, the backdrop, and Android back also close it.
+ *
+ * Category chips (2026-12-06) narrow the list to one category; only categories that have expenses are offered, and the
+ * subtitle then shows that category's count and total. The filter starts at All each time the sheet opens.
  */
 
 export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: {
@@ -30,11 +36,22 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { opening, offset, reduceMotion, headerHandlers, listHandlers, onListScroll } = useSheetDrag(visible, onClose);
-  const count = expenses.length;
-  // Every loaded expense, grouped by day; rows from later pages merge into the same day's group.
-  const sections = useMemo(() => groupExpensesByDate(expenses).map((group) => ({ ...group, key: group.date, data: group.expenses })), [expenses]);
+  const [filter, setFilter] = useState<ExpenseCategory | null>(null);
+  const used = EXPENSE_CATEGORIES.filter((id) => expenses.some((expense) => expense.category === id));
+  const shown = useMemo(() => filter ? expenses.filter((expense) => expense.category === filter) : expenses, [expenses, filter]);
+  const count = shown.length;
+  // Every loaded expense (or the chosen category's), grouped by day; rows from later pages merge into the same day's group.
+  const sections = useMemo(() => groupExpensesByDate(shown).map((group) => ({ ...group, key: group.date, data: group.expenses })), [shown]);
+  const chip = (id: ExpenseCategory | null) => {
+    const selected = filter === id;
+    return <Pressable key={id ?? 'all'} testID={`all-expenses-filter-${id ?? 'all'}`} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={id ? t(`expense.category.${id}`) : t('wallet.filterAll')} onPress={() => setFilter(id)}
+      style={({ pressed }) => [styles.chip, { backgroundColor: selected ? tokens.brandBlue : tokens.cardElevated, borderColor: selected ? tokens.brandBlue : tokens.border }, pressed && styles.pressed]}>
+      {id && <Ionicons name={categoryIcons[id]} size={15} color={selected ? colors.white : tokens.brandCyan} />}
+      <Text style={[styles.chipText, { color: selected ? colors.white : tokens.cardText }]}>{id ? t(`expense.categoryShort.${id}`) : t('wallet.filterAll')}</Text>
+    </Pressable>;
+  };
 
-  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
+  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} onShow={() => setFilter(null)}>
     <View style={styles.root}>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('wallet.closeHistory')} onPress={onClose} />
       <Animated.View key={opening} testID="all-expenses-sheet" accessibilityViewIsModal aria-modal
@@ -44,13 +61,16 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
           <View style={styles.headerRow}>
             <View style={styles.headerCopy}>
               <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('wallet.allExpenses')}</Text>
-              <Text style={[styles.subtitle, { color: tokens.cardMutedText }]}>{count === 1 ? t('wallet.oneRecorded') : t('wallet.manyRecorded', { count })}</Text>
+              <Text testID="all-expenses-count" style={[styles.subtitle, { color: tokens.cardMutedText }]}>{count === 1 ? t('wallet.oneRecorded') : t('wallet.manyRecorded', { count })}{filter ? ` · ${formatRinggit(expenseTotalCents(shown) / 100)}` : ''}</Text>
             </View>
             <Pressable testID="all-expenses-close" accessibilityRole="button" accessibilityLabel={t('wallet.closeHistory')} onPress={onClose}
               style={({ pressed }) => [styles.close, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
               <Ionicons name="close" size={22} color={tokens.cardText} />
             </Pressable>
           </View>
+          {used.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} role="radiogroup" accessibilityLabel={t('wallet.filterLabel')} contentContainerStyle={styles.chips}>
+            {chip(null)}{used.map(chip)}
+          </ScrollView>}
         </View>
         <View {...listHandlers} style={styles.listWrap}>
         <SectionList
@@ -84,5 +104,8 @@ const styles = StyleSheet.create({
   title: { ...typography.sectionTitle }, subtitle: { ...typography.label },
   close: { width: 44, height: 44, borderRadius: radius.radiusFull, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
+  chips: { gap: spacing.space2, paddingRight: spacing.space2 },
+  chip: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
+  chipText: { ...typography.label, fontWeight: '600' },
   listWrap: { flexShrink: 1 }, list: { flexGrow: 0 },
 });

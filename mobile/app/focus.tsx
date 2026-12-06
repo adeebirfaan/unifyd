@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
-import { FocusCompanion, FocusReflectionCard } from '@/components/focus/FocusCompanion';
+import { FocusReflectionCard } from '@/components/focus/FocusCompanion';
 import { FocusDial } from '@/components/focus/FocusDial';
+import { useDurationText } from '@/components/focus/FocusInsightCards';
 import { FocusPickerSheet } from '@/components/focus/FocusPickerSheet';
 import type { FocusPickerOption } from '@/components/focus/FocusPickerSheet';
 import { FocusSetup } from '@/components/focus/FocusSetup';
@@ -16,12 +18,12 @@ import { TaskPageHeader } from '@/components/planner/TaskPage';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFocusSession } from '@/hooks/useFocusSession';
-import { loadFocusRecords, readFocusGoal, readPoofHidden, writePoofHidden } from '@/lib/focusHistory';
-import { focusSuggestions, insightsFetchSince, mergeFocusRecords, recordFromBlock } from '@/lib/focusInsights';
-import type { FocusGoal, FocusRecord } from '@/lib/focusInsights';
+import { loadFocusRecords } from '@/lib/focusHistory';
+import { insightsFetchSince, mergeFocusRecords, recordFromBlock, summarizeFocus } from '@/lib/focusInsights';
+import type { FocusRecord } from '@/lib/focusInsights';
 import { loadFocusBlocks } from '@/lib/focusStorage';
 import type { FocusReflection } from '@/lib/focusStorage';
-import { GENERAL_STUDY, MIN_PARTIAL_FOCUS_MS, companionState, elapsedMs, hasActiveBlock, nextBreak, phaseLengthMs } from '@/lib/focusTimer';
+import { GENERAL_STUDY, MIN_PARTIAL_FOCUS_MS, elapsedMs, hasActiveBlock, nextBreak, phaseLengthMs } from '@/lib/focusTimer';
 import type { FocusNotice } from '@/lib/focusTimer';
 import { getFocusSyncStatus, onFocusSyncChange, saveFocusReflection, subscribeFocusSync, syncFocusRounds } from '@/lib/focusSync';
 import type { FocusSyncStatus } from '@/lib/focusSync';
@@ -30,12 +32,14 @@ import type { StudentSemesterCourse } from '@/lib/semesterCourses';
 import { supabase } from '@/lib/supabase';
 import { formatTaskDeadline } from '@/lib/tasks';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppearance } from '@/providers/AppearanceProvider';
+import { OnShadeAppearance, useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
 type Loadable<T> = { state: 'loading' } | { state: 'error' } | { state: 'ready'; value: T };
 type OpenTask = { id: string; title: string; subject: string; deadline: string; status: string };
 const GENERAL = 'general';
+/** How long a Focus notice stays (the Finance toast's longer time). */
+const NOTICE_MS = 4000;
 const NO_TASK = 'none';
 const NOTICE_TEXT: Record<Exclude<FocusNotice, null>, TranslationKey> = {
   focusDone: 'focus.noticeFocusDone', breakDone: 'focus.noticeBreakDone', partialKept: 'focus.noticePartial', discarded: 'focus.noticeDiscarded',
@@ -71,25 +75,13 @@ export default function FocusScreen() {
   const [courses, setCourses] = useState<Loadable<StudentSemesterCourse[]>>({ state: 'loading' });
   const [tasks, setTasks] = useState<Loadable<OpenTask[]>>({ state: 'loading' });
   const [allTasks, setAllTasks] = useState(false);
-  // Phase 5: recorded rounds and the goal for Poof's ready-state suggestion (null when they could not load, so nothing
-  // is guessed), whether Poof is hidden, and which completed round's reflection was answered or skipped.
-  const [records, setRecords] = useState<FocusRecord[] | null>(null);
-  const [goal, setGoal] = useState<FocusGoal | null>(null);
-  const [poofHidden, setPoofHidden] = useState(false);
+  // Which completed round's reflection was answered or skipped. (Poof and its suggestion were removed from Focus on
+  // 2026-12-06, owner decision; suggestions stay on Focus insights.)
   const [reflected, setReflected] = useState<{ id: string; answered: boolean } | null>(null);
+  // Recorded rounds (synced and on this device) for the progress card under the timer.
+  const [records, setRecords] = useState<Loadable<FocusRecord[]>>({ state: 'loading' });
   const request = useRef(0);
-
-  const loadFacts = useCallback(async () => {
-    if (!userId) return;
-    const version = request.current;
-    const [rows, blocks, savedGoal, hidden] = await Promise.allSettled([
-      loadFocusRecords(userId, insightsFetchSince(new Date())), loadFocusBlocks(userId), readFocusGoal(userId), readPoofHidden(userId),
-    ]);
-    if (version !== request.current) return;
-    setRecords(rows.status === 'fulfilled' ? mergeFocusRecords(rows.value, blocks.status === 'fulfilled' ? blocks.value.map(recordFromBlock) : []) : null);
-    if (savedGoal.status === 'fulfilled') setGoal(savedGoal.value);
-    if (hidden.status === 'fulfilled') setPoofHidden(hidden.value);
-  }, [userId]);
+  const duration = useDurationText();
 
   const loadLinks = useCallback(async () => {
     const version = ++request.current;
@@ -106,14 +98,31 @@ export default function FocusScreen() {
     setTasks(taskResult.status === 'fulfilled' ? { state: 'ready', value: taskResult.value } : { state: 'error' });
   }, [userId]);
 
+  const loadRecords = useCallback(async () => {
+    if (!userId) return;
+    const version = request.current;
+    const [rows, blocks] = await Promise.allSettled([loadFocusRecords(userId, insightsFetchSince(new Date())), loadFocusBlocks(userId)]);
+    if (version !== request.current) return;
+    setRecords(rows.status === 'fulfilled'
+      ? { state: 'ready', value: mergeFocusRecords(rows.value, blocks.status === 'fulfilled' ? blocks.value.map(recordFromBlock) : []) } : { state: 'error' });
+  }, [userId]);
+
   useFocusEffect(useCallback(() => {
-    void loadLinks().then(loadFacts);
+    void loadLinks().then(loadRecords);
     if (!userId) return () => { ++request.current; };
     void syncFocusRounds(userId);
-    // When a sync saves something (for example right after a round is kept) the facts behind suggestions refresh quietly.
-    const unsubscribe = onFocusSyncChange(userId, () => { void loadFacts(); });
+    // When a sync saves a round (for example right after one is kept), the progress card refreshes quietly.
+    const unsubscribe = onFocusSyncChange(userId, () => { void loadRecords(); });
     return () => { ++request.current; unsubscribe(); };
-  }, [loadLinks, loadFacts, userId]));
+  }, [loadLinks, loadRecords, userId]));
+
+  // The pill notice leaves by itself after a few seconds (2026-12-06, owner request); ✕ still closes it at once.
+  const notice = snapshot?.state.notice ?? null;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => dispatch({ type: 'dismissNotice' }), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice, dispatch]);
 
   if (!snapshot) {
     return <Screen compact><TaskPageHeader titleKey="focus.title" />
@@ -171,18 +180,7 @@ export default function FocusScreen() {
     ...(active || onBreak || state.completedRounds > 0 ? [{ key: 'end', label: t('focus.end'), icon: 'stop' as const, onPress: endSession }] : []),
   ];
   const syncNote = syncLine(sync);
-  // Poof: still while focusing or paused, floating when ready or on a break, celebrating a round just completed here.
-  const celebrating = !!lastCompleted && state.notice === 'focusDone' && state.phase !== 'focus';
-  const companion = companionState(state, celebrating);
-  const suggestion = state.status === 'idle'
-    ? focusSuggestions({ now: new Date(at), records, tasks: tasks.state === 'ready' ? tasks.value : null, subjects: courses.state === 'ready' ? courses.value.map(taskSubject) : null, goal, limit: 1 })[0] ?? null
-    : null;
   const showReflection = !!lastCompleted && (reflected?.id !== lastCompleted || reflected.answered);
-  function togglePoof() {
-    const next = !poofHidden;
-    setPoofHidden(next);
-    if (userId) void writePoofHidden(userId, next).catch(() => undefined);
-  }
   function answerReflection(value: FocusReflection) {
     if (!userId || !lastCompleted) return;
     setReflected({ id: lastCompleted, answered: true });
@@ -194,6 +192,22 @@ export default function FocusScreen() {
   const subjectOptions: FocusPickerOption[] = [{ key: GENERAL, label: t('focus.generalStudy') }, ...courseList.map((course) => ({ key: course.id, label: taskSubject(course) }))];
   const taskOptions: FocusPickerOption[] = [{ key: NO_TASK, label: t('focus.noTask') },
     ...subjectTasks.map((task) => ({ key: task.id, label: task.title, detail: allTasks || !state.link.subjectLabel ? task.subject : formatTaskDeadline(task.deadline, language) }))];
+
+  // Subject and task as chips at the top of the timer card; locked while a round or break runs.
+  const linkChip = (testID: string, icon: 'book-outline' | 'checkbox-outline', label: string, value: string, onPress: () => void) =>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ disabled: locked }} disabled={locked} onPress={onPress}
+      style={({ pressed }) => [styles.chip, (pressed || locked) && styles.dimmed]}>
+      <Ionicons name={icon} size={16} color={colors.white} />
+      <Text numberOfLines={1} style={styles.chipText}>{value}</Text>
+      {!locked && <Ionicons name="chevron-down" size={14} color={colors.white} />}
+    </Pressable>;
+  const summary = records.state === 'ready' ? summarizeFocus(records.value, new Date(at)) : null;
+  const progressTiles = [
+    { key: 'today', label: t('focus.today'), value: summary ? duration(summary.todaySeconds) : '—' },
+    { key: 'week', label: t('focus.thisWeek'), value: summary ? duration(summary.weekSeconds) : '—' },
+    { key: 'rounds', label: t('focus.roundsThisWeek'), value: summary ? String(summary.weekCompleted + summary.weekPartial) : '—' },
+  ];
+  const progressLabel = [t('focus.progressTitle'), ...(summary ? progressTiles.map((tile) => `${tile.label} ${tile.value}`) : []), t('focus.insightsLink')].join(', ');
 
   return <>
     <Screen compact>
@@ -207,57 +221,71 @@ export default function FocusScreen() {
           </Pressable>
         </View>}
 
-        <View style={[styles.card, styles.timerCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-          <FocusDial state={state} at={at} size={dialSize} onExpire={catchUp} />
+        {/* The timer card wears the brand gradient, as every module's lead card (2026-12-06, owner request: Midnight felt
+            off-brand). What is being studied sits at its top, chosen before Start; white ring, white Start pill. */}
+        <LinearGradient testID="focus-timer-card" colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, styles.timerCard]}>
+          <OnShadeAppearance shade={colors.brandBlue}>
+          <View style={styles.links}>
+            {linkChip('focus-subject', 'book-outline', t('focus.subject'), state.link.subjectLabel ?? t('focus.generalStudy'), () => setPicker('subject'))}
+            {linkChip('focus-task', 'checkbox-outline', t('focus.task'), state.link.taskTitle ?? t('focus.noTask'), () => setPicker('task'))}
+          </View>
+          <FocusDial state={state} at={at} size={dialSize} onExpire={catchUp} accent={colors.white} breakAccent={colors.white} />
           <Pressable testID="focus-primary" accessibilityRole="button" accessibilityLabel={primary.label} onPress={primary.action}
-            style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
-            <Ionicons name={primary.icon} size={20} color={colors.white} />
-            <Text style={styles.primaryText}>{primary.label}</Text>
+            style={({ pressed }) => [styles.primary, buttonStyle('onColor', tokens), pressed && styles.pressed]}>
+            <Ionicons name={primary.icon} size={20} color={colors.brandBlue} />
+            <Text style={[styles.primaryText, { color: colors.brandBlue }]}>{primary.label}</Text>
           </Pressable>
           {secondary.length > 0 && <View style={styles.secondaryRow}>
             {secondary.map((item) => <Pressable key={item.key} testID={`focus-${item.key}`} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.onPress}
-              style={({ pressed }) => [styles.secondary, buttonStyle('secondary', tokens), styles.secondaryFit, pressed && styles.pressed]}>
-              <Ionicons name={item.icon} size={18} color={buttonColors('secondary', tokens).text} />
-              <Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens).text }]} numberOfLines={2}>{item.label}</Text>
+              style={({ pressed }) => [styles.secondary, styles.secondaryFit, { borderColor: ON_DARK.line, backgroundColor: 'transparent' }, pressed && styles.pressed]}>
+              <Ionicons name={item.icon} size={18} color={colors.white} />
+              <Text style={[styles.secondaryText, { color: colors.white }]} numberOfLines={2}>{item.label}</Text>
             </Pressable>)}
           </View>}
-          {saveFailed && <Text style={[styles.note, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t('focus.saveFailed')}</Text>}
-          {alertNote && <Text testID="focus-alert-note" style={[styles.note, { color: tokens.cardMutedText }]}>{alertNote}</Text>}
-        </View>
+          {/* Rounds done and the next break, as one quiet line under the controls (2026-12-06; was two separate cards). */}
+          <View style={[styles.stats, { borderTopColor: ON_DARK.divider }]}>
+            <View testID="focus-completed" accessible style={styles.stat}>
+              <Text style={[styles.statLabel, { color: ON_DARK.muted }]}>{t('focus.completedRounds')}</Text>
+              <Text style={[styles.statValue, { color: colors.white }]}>{state.completedRounds}</Text>
+            </View>
+            <View style={[styles.statDivider, { backgroundColor: ON_DARK.divider }]} />
+            <View testID="focus-next-break" accessible style={styles.stat}>
+              <Text style={[styles.statLabel, { color: ON_DARK.muted }]}>{t('focus.nextBreak')}</Text>
+              <Text style={[styles.statSmall, { color: colors.white }]}>{onBreak ? '—' : t(breakKind === 'longBreak' ? 'focus.nextBreakLong' : 'focus.nextBreakShort', { count: breakMinutes })}</Text>
+            </View>
+          </View>
+          {saveFailed && <Text style={[styles.note, { color: ON_DARK.error }]} accessibilityRole="alert">{t('focus.saveFailed')}</Text>}
+          {alertNote && <Text testID="focus-alert-note" style={[styles.note, { color: ON_DARK.muted }]}>{alertNote}</Text>}
+          </OnShadeAppearance>
+        </LinearGradient>
 
-        <FocusCompanion pose={companion.pose} message={companion.message} suggestion={suggestion} hidden={poofHidden} onToggle={togglePoof}
-          onAction={suggestion?.kind === 'dueSoon' ? () => chooseTask(suggestion.taskId) : undefined} />
         {showReflection && <FocusReflectionCard answered={reflected?.id === lastCompleted && reflected.answered} onAnswer={answerReflection}
           onSkip={() => { if (lastCompleted) setReflected({ id: lastCompleted, answered: false }); }} />}
 
-        <View style={styles.stats}>
-          <View testID="focus-completed" accessible style={[styles.stat, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-            <Text style={[styles.statLabel, { color: tokens.cardMutedText }]}>{t('focus.completedRounds')}</Text>
-            <Text style={[styles.statValue, { color: tokens.cardText }]}>{state.completedRounds}</Text>
+        {/* Progress before settings (2026-12-06): how much was focused today and this week, a way into Focus insights. */}
+        <Pressable testID="focus-insights-link" accessibilityRole="button" accessibilityLabel={progressLabel} accessibilityHint={t('focus.insightsLinkHint')}
+          onPress={() => router.push('/focus-insights')} style={({ pressed }) => [styles.card, styles.progress, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
+          <View style={styles.progressHead}>
+            <Text style={[styles.progressTitle, { color: tokens.cardText }]}>{t('focus.progressTitle')}</Text>
+            <Text style={[styles.progressMore, { color: tokens.pageAccent }]}>{t('focus.progressMore')}</Text>
+            <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
           </View>
-          <View testID="focus-next-break" accessible style={[styles.stat, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-            <Text style={[styles.statLabel, { color: tokens.cardMutedText }]}>{t('focus.nextBreak')}</Text>
-            <Text style={[styles.statSmall, { color: tokens.cardText }]}>{onBreak ? '—' : t(breakKind === 'longBreak' ? 'focus.nextBreakLong' : 'focus.nextBreakShort', { count: breakMinutes })}</Text>
-          </View>
-        </View>
-
-        <Pressable testID="focus-insights-link" accessibilityRole="button" accessibilityLabel={t('focus.insightsLink')} accessibilityHint={t('focus.insightsLinkHint')}
-          onPress={() => router.push('/focus-insights')} style={({ pressed }) => [styles.insights, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
-          <Ionicons name="stats-chart-outline" size={20} color={tokens.brandCyan} />
-          <View style={styles.insightsCopy}>
-            <Text style={[styles.insightsTitle, { color: tokens.cardText }]}>{t('focus.insightsLink')}</Text>
-            <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('focus.insightsLinkHint')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
+          {records.state === 'error' ? <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('focus.insightsError')}</Text>
+            : <View style={styles.tiles}>
+              {progressTiles.map((tile) => <View key={tile.key} testID={`focus-progress-${tile.key}`} style={[styles.tile, { backgroundColor: tokens.cardElevated }]}>
+                <Text numberOfLines={1} style={[styles.tileValue, { color: tokens.cardText }]}>{tile.value}</Text>
+                <Text numberOfLines={2} style={[styles.tileLabel, { color: tokens.cardMutedText }]}>{tile.label}</Text>
+              </View>)}
+            </View>}
         </Pressable>
+
+        <FocusSetup settings={state.settings} locked={locked} onSettings={(settings) => dispatch({ type: 'settings', settings })} />
 
         {syncNote && <View testID="focus-sync" style={styles.sync}>
           <Ionicons name={syncNote.icon} size={16} color={tokens.mutedText} />
           <Text style={[styles.syncText, { color: tokens.mutedText }]}>{t(syncNote.key, syncNote.count === undefined ? undefined : { count: syncNote.count })}</Text>
         </View>}
 
-        <FocusSetup settings={state.settings} link={state.link} locked={locked}
-          onSettings={(settings) => dispatch({ type: 'settings', settings })} onOpenSubject={() => setPicker('subject')} onOpenTask={() => setPicker('task')} />
       </View>
     </Screen>
 
@@ -282,13 +310,17 @@ export default function FocusScreen() {
   </>;
 }
 
+// Text and lines on the gradient timer card (the Home deck's on-shade values).
+const ON_DARK = { muted: 'rgba(255,255,255,0.78)', line: 'rgba(255,255,255,0.45)', divider: 'rgba(255,255,255,0.18)', error: '#FFD5D0' } as const;
+
 const styles = StyleSheet.create({
   stack: { gap: spacing.space3 },
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space4 },
+  card: { borderWidth: 1, borderColor: 'transparent', borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space4, overflow: 'hidden' },
   center: { alignItems: 'center' }, muted: { ...typography.body },
   timerCard: { alignItems: 'stretch' },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, paddingLeft: spacing.space4, paddingVertical: spacing.space1 },
-  noticeText: { ...typography.body, flex: 1, lineHeight: 22, paddingVertical: spacing.space2 },
+  // A pill notice, as Finance's notices (2026-12-06).
+  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, borderWidth: 1, borderRadius: radius.radiusFull, paddingLeft: spacing.space4, minHeight: 48 },
+  noticeText: { ...typography.label, fontWeight: '600', flex: 1, lineHeight: 18, paddingVertical: spacing.space2 },
   dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   primary: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space5 },
   primaryText: { ...typography.body, fontWeight: '700', color: colors.white },
@@ -299,11 +331,20 @@ const styles = StyleSheet.create({
   // Three pills share one row, so they keep a smaller side padding than a full-width button.
   secondaryFit: { paddingHorizontal: spacing.space3, gap: spacing.space1 },
   note: { ...typography.label, fontWeight: '400', lineHeight: 18 },
-  stats: { flexDirection: 'row', gap: spacing.space3 },
-  stat: { flex: 1, borderWidth: 1, borderRadius: radius.radiusMd, padding: spacing.space4, gap: spacing.space1 },
-  statLabel: { ...typography.label }, statValue: { ...typography.sectionTitle, fontVariant: ['tabular-nums'] }, statSmall: { ...typography.body, fontWeight: '600' },
-  insights: { minHeight: 56, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
-  insightsCopy: { flex: 1, gap: 2 }, insightsTitle: { ...typography.body, fontWeight: '600' },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderTopWidth: 1, paddingTop: spacing.space3 },
+  stat: { flex: 1, gap: 2, alignItems: 'center' }, statDivider: { width: 1, alignSelf: 'stretch' },
+  statLabel: { ...typography.label }, statValue: { ...typography.body, fontWeight: '600', fontVariant: ['tabular-nums'] }, statSmall: { ...typography.body, fontWeight: '600' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2, justifyContent: 'center' },
+  chip: { minHeight: 44, maxWidth: '100%', flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.space3, borderRadius: radius.radiusFull,
+    backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  chipText: { ...typography.label, fontWeight: '600', color: colors.white, flexShrink: 1 },
+  dimmed: { opacity: 0.6 },
+  progress: { padding: spacing.space4, gap: spacing.space3 },
+  progressHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
+  progressTitle: { ...typography.sectionTitle, flex: 1 }, progressMore: { ...typography.label, fontWeight: '600' },
+  tiles: { flexDirection: 'row', gap: spacing.space2 },
+  tile: { flex: 1, borderRadius: radius.radiusMd, paddingVertical: spacing.space3, paddingHorizontal: spacing.space2, gap: 2, alignItems: 'center' },
+  tileValue: { ...typography.body, fontWeight: '700', fontVariant: ['tabular-nums'] }, tileLabel: { ...typography.label, fontWeight: '400', textAlign: 'center' },
   sync: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space1 },
   syncText: { ...typography.label, fontWeight: '400', lineHeight: 18, flex: 1 },
   scope: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }, scopeText: { ...typography.body, fontWeight: '600' },

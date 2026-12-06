@@ -12,7 +12,7 @@ import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AllExpensesSheet } from '@/components/wallet/AllExpensesSheet';
 import { ExpenseDateHeader } from '@/components/wallet/ExpenseDateHeader';
 import { ExpenseHistoryRow } from '@/components/wallet/ExpenseHistoryRow';
-import { DeckSwipeHint } from '@/components/wallet/DeckSwipeHint';
+import { DeckSwipeHint } from '@/components/home/DeckSwipeHint';
 import { FinanceAttentionCard } from '@/components/wallet/FinanceAttentionCard';
 import { FinanceDeck } from '@/components/wallet/FinanceDeck';
 import { FinanceOverviewCard } from '@/components/wallet/FinanceOverviewCard';
@@ -235,7 +235,7 @@ export default function WalletScreen() {
       <FinanceDeck cards={[
         { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front, goTo) => <FinanceOverviewCard embedded play={front} past={past} period={selectedPeriod} summary={summary} pace={pace} state={periodState}
           memoryKey={`wallet-overview:${userId}:${selectedPeriod}:${periodOffset}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget}
-          hint={behind.length ? <DeckSwipeHint play={front} label={t('wallet.deckHint', { names: behind.join(' · ') })} onPress={() => goTo(1)} /> : null} /> },
+          hint={behind.length ? <DeckSwipeHint testID="finance-deck-hint" play={front} label={t('wallet.deckHint', { names: behind.join(' · ') })} onPress={() => goTo(1)} /> : null} /> },
         // While the period reloads (for example on returning to Wallet), the category card stays in the deck with
         // a loading state, so the deck keeps its place instead of collapsing and rebuilding.
         ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), tab: t('wallet.tabCategories'), surface: 'shade' as const, shade: CARD_SHADES.navy, render: () => periodState === 'ready'

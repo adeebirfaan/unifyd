@@ -8,15 +8,20 @@ import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
 import { IconQuickActions } from '@/components/IconQuickActions';
+import { DeckSwipeHint } from '@/components/home/DeckSwipeHint';
 import { InsightDeck } from '@/components/home/InsightDeck';
 import { AllTasksSheet } from '@/components/planner/AllTasksSheet';
-import { FocusDeckCard, NextClassDeckCard, SemesterDeckCard } from '@/components/planner/StudiesCards';
+import { StudyTimeDeckCard, TasksDeckCard, TodayDeckCard } from '@/components/planner/StudiesCards';
 import type { Loadable } from '@/components/planner/StudiesCards';
 import { TaskRow } from '@/components/planner/TaskRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
-import { loadStudentCourses, readSemesterChoice } from '@/lib/semesterCourses';
-import type { SemesterChoice, StudentSemesterCourse } from '@/lib/semesterCourses';
-import { PRIORITY_PREVIEW_LIMIT, academicFocus, priorityTasks } from '@/lib/studiesOverview';
+import { CARD_SHADES } from '@/lib/cardShades';
+import { loadFocusRecords, readFocusGoal } from '@/lib/focusHistory';
+import { mergeFocusRecords, recordFromBlock, summarizeFocus, weekStart } from '@/lib/focusInsights';
+import type { FocusGoal, FocusRecord } from '@/lib/focusInsights';
+import { loadFocusBlocks } from '@/lib/focusStorage';
+import { readSemesterChoice } from '@/lib/semesterCourses';
+import { PRIORITY_PREVIEW_LIMIT, priorityTasks, weekFocusSubjects, weekTasks } from '@/lib/studiesOverview';
 import { sortTasks } from '@/lib/tasks';
 import type { TaskRecord } from '@/lib/tasks';
 import { supabase } from '@/lib/supabase';
@@ -32,7 +37,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 const PAGE_SIZE = 500;
 
 /**
- * Studies main page (2026-10-13 revamp, matching Wallet): a compact header, the Studies deck (Academic focus, Today's next class, Semester) with
+ * Studies main page (2026-10-13 revamp, matching Wallet; deck revamped 2026-12-06): a compact header, the Studies deck (Tasks, Today, Study time) with
  * the four icon shortcuts (Add task, My semester, My timetable, Focus mode) below it, and
  * stable direct selection (Academic focus first, on the brand gradient), then Priority tasks: at most five incomplete tasks in `priorityTasks` order, with
  * "View all (N)" opening every task in a sheet. Task loading, completing/reopening, and every route are unchanged.
@@ -57,7 +62,8 @@ export default function PlannerScreen() {
   const [now, setNow] = useState(() => new Date());
   // null value: no semester chosen yet (or classes unavailable), shown as a calm empty card rather than an error.
   const [classes, setClasses] = useState<Loadable<TimetableEntry[] | null>>({ state: 'loading' });
-  const [semester, setSemester] = useState<Loadable<{ choice: SemesterChoice; courses: StudentSemesterCourse[] } | null>>({ state: 'loading' });
+  // This week's Unifyd Focus rounds (synced and still on this device, merged by ID) and the optional goal, for Study time.
+  const [focusRounds, setFocusRounds] = useState<Loadable<{ records: FocusRecord[]; goal: FocusGoal | null }>>({ state: 'loading' });
   const [allOpen, setAllOpen] = useState(false);
 
   const loadTasks = useCallback(async (refresh = false) => {
@@ -91,18 +97,32 @@ export default function PlannerScreen() {
     return () => { ++version.current; };
   }, [loadTasks]));
 
-  // The next class and the subjects come from the semester last chosen in My semester or My timetable.
-  // A failed timetable read shows the calm "no upcoming classes" card, as before; subjects show a calm note.
+  // Today's classes come from the semester last chosen in My semester or My timetable.
+  // A failed timetable read shows the calm "no upcoming classes" card, as before.
   useFocusEffect(useCallback(() => {
     let active = true;
-    if (!userId) { setClasses({ state: 'ready', value: null }); setSemester({ state: 'error' }); return; }
+    if (!userId) { setClasses({ state: 'ready', value: null }); return; }
     void readSemesterChoice(userId).then(async (choice) => {
       if (!active) return;
-      if (!choice) { setClasses({ state: 'ready', value: null }); setSemester({ state: 'ready', value: null }); return; }
-      const [rows, courses] = await Promise.allSettled([loadTimetableEntries(userId, choice), loadStudentCourses(userId, choice)]);
+      if (!choice) { setClasses({ state: 'ready', value: null }); return; }
+      const [rows] = await Promise.allSettled([loadTimetableEntries(userId, choice)]);
       if (!active) return;
       setClasses({ state: 'ready', value: rows.status === 'fulfilled' ? rows.value : null });
-      setSemester(courses.status === 'fulfilled' ? { state: 'ready', value: { choice, courses: courses.value } } : { state: 'error' });
+    });
+    return () => { active = false; };
+  }, [userId]));
+
+  // Study time: this week's synced rounds (from a day before Monday, for long rounds) plus rounds waiting on this
+  // device, as Focus insights reads them. Synced rows failing shows the card's calm error; device rounds alone never do.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (!userId) { setFocusRounds({ state: 'error' }); return; }
+    const since = new Date(weekStart(new Date()).getTime() - 86_400_000);
+    void Promise.allSettled([loadFocusRecords(userId, since), loadFocusBlocks(userId), readFocusGoal(userId)]).then(([rows, blocks, goal]) => {
+      if (!active) return;
+      if (rows.status !== 'fulfilled') { setFocusRounds({ state: 'error' }); return; }
+      const device = blocks.status === 'fulfilled' ? blocks.value.map(recordFromBlock) : [];
+      setFocusRounds({ state: 'ready', value: { records: mergeFocusRecords(rows.value, device), goal: goal.status === 'fulfilled' ? goal.value : null } });
     });
     return () => { active = false; };
   }, [userId]));
@@ -135,7 +155,11 @@ export default function PlannerScreen() {
   const openTask = (task: TaskRecord) => router.push({ pathname: '/task-detail', params: { id: task.id } });
   const addTask = () => router.push('/add-task');
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
-  const focus: Loadable<ReturnType<typeof academicFocus>> = state === 'ready' ? { state, value: academicFocus(tasks, now) } : { state };
+  const taskLoad: Parameters<typeof TasksDeckCard>[0]['load'] = state === 'ready'
+    ? { state, value: { next: priorityTasks(tasks, now)[0] ?? null, week: weekTasks(tasks, now), total: tasks.length } } : { state };
+  const studyLoad: Parameters<typeof StudyTimeDeckCard>[0]['load'] = focusRounds.state === 'ready'
+    ? { state: 'ready', value: { summary: summarizeFocus(focusRounds.value.records, now), subjects: weekFocusSubjects(focusRounds.value.records, now), goal: focusRounds.value.goal } }
+    : focusRounds;
 
   return <>
     <ScrollView ref={scrollRef} style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content}
@@ -147,14 +171,16 @@ export default function PlannerScreen() {
       {statusError && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{t('task.statusError')}</Text>}
       {reminderMessage && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{reminderMessage}</Text>}
 
-      {/* 2. Studies deck, as Wallet's Finance deck: Academic focus is the main card on the brand gradient; Today and
-          Semester wait behind it on the dark card surface, named in the tab row under the deck. */}
-      <InsightDeck testID="studies-deck"
+      {/* 2. Studies deck, as Wallet's Finance deck (2026-12-06 revamp): Tasks on the brand gradient, then Today and Study
+          time on blue shades; sliding dots under the deck, and a hint on the first card naming the cards behind it. */}
+      <InsightDeck testID="studies-deck" indicator="dots"
         dotLabel={(item, position, total) => t('studies.deckDot', { name: item.name, position: position + 1, total })}
         cards={[
-          { key: 'tasks', name: t('studies.cardTasks'), tab: t('studies.tabTasks'), surface: 'hero', render: () => <FocusDeckCard focus={focus} /> },
-          { key: 'today', name: t('studies.cardToday'), surface: 'plain', render: () => <NextClassDeckCard classes={classes} now={now} onOpenTimetable={() => router.push('/timetable')} /> },
-          { key: 'semester', name: t('studies.cardSemester'), surface: 'plain', render: () => <SemesterDeckCard semester={semester} onOpenSemester={() => router.push('/my-semester')} /> },
+          { key: 'tasks', name: t('studies.cardTasks'), tab: t('studies.tabTasks'), surface: 'hero', render: (front, goTo) => <TasksDeckCard load={taskLoad} now={now} onOpenTask={openTask}
+            hint={<DeckSwipeHint testID="studies-deck-hint" play={front} label={t('studies.deckHint', { names: `${t('studies.cardToday')} · ${t('studies.cardStudy')}` })} onPress={() => goTo(1)} />} /> },
+          { key: 'today', name: t('studies.cardToday'), surface: 'shade', shade: CARD_SHADES.navy, render: () => <TodayDeckCard classes={classes} now={now} onOpenTimetable={() => router.push('/timetable')} /> },
+          { key: 'study', name: t('studies.cardStudy'), surface: 'shade', shade: CARD_SHADES.indigo, render: () => <StudyTimeDeckCard load={studyLoad}
+            onOpenFocus={() => router.push('/focus')} onOpenInsights={() => router.push('/focus-insights')} /> },
         ]} />
 
       {/* 3. Four round shortcuts below the deck, as on every module. Reminder history lives in the Home notifications inbox (2026-12-06). */}

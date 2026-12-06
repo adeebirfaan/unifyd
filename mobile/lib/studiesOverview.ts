@@ -1,4 +1,6 @@
+import type { FocusRecord } from '@/lib/focusInsights';
 import type { TaskPriority, TaskRecord } from '@/lib/tasks';
+import type { TimetableEntry } from '@/lib/timetable';
 
 /**
  * Pure rules for the Studies (Planner) main page: the Priority tasks order, the Academic focus counts, and the
@@ -80,4 +82,148 @@ export function minutesUntilClass(startMinutes: number, daysAhead: number, now: 
   if (daysAhead !== 0) return null;
   const left = startMinutes - (now.getHours() * 60 + now.getMinutes());
   return left > 0 ? left : null;
+}
+
+// ---- Studies deck revamp (2026-12-06) ----
+
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+/** Whole local calendar days from `from` to `to` (negative when `to` is earlier). */
+const calendarDays = (from: Date, to: Date) => Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / 86_400_000);
+const mondayOf = (now: Date) => addDays(now, -((now.getDay() + 6) % 7));
+
+export type WeekTasks = {
+  overdue: number; dueToday: number;
+  /** Open and due after today, within the next 7 calendar days. */
+  nextSevenDays: number;
+  /** Tasks with a deadline in this Monday–Sunday week (any status), and how many of them are completed. */
+  weekDue: number; weekDone: number;
+};
+
+/** The Tasks card's figures: what is urgent, what is coming in the next 7 days, and this week's tasks done. */
+export function weekTasks(tasks: readonly TaskRecord[], now: Date): WeekTasks {
+  const result: WeekTasks = { overdue: 0, dueToday: 0, nextSevenDays: 0, weekDue: 0, weekDone: 0 };
+  const monday = startOfDay(mondayOf(now)).getTime();
+  const nextMonday = addDays(mondayOf(now), 7).getTime();
+  const horizon = addDays(now, 8).getTime(); // the start of the 8th day from today
+  for (const task of tasks) {
+    const time = deadlineTime(task);
+    if (time !== null && time >= monday && time < nextMonday) {
+      result.weekDue += 1;
+      if (!isOpen(task)) result.weekDone += 1;
+    }
+    if (!isOpen(task) || time === null) continue;
+    const group = priorityGroup(task, now);
+    if (group === 'overdue') result.overdue += 1;
+    else if (group === 'today') result.dueToday += 1;
+    else if (time < horizon) result.nextSevenDays += 1;
+  }
+  return result;
+}
+
+export type DueDescriptor =
+  | { kind: 'none' }
+  | { kind: 'overdue'; days: number } // calendar days late; 0 = earlier today
+  | { kind: 'today' } | { kind: 'tomorrow' }
+  | { kind: 'later'; days: number };
+
+/** How a deadline relates to now, in local calendar days, for short wording ("Overdue by 2 days", "Due tomorrow"). */
+export function dueDescriptor(task: Pick<TaskRecord, 'deadline'>, now: Date): DueDescriptor {
+  const time = deadlineTime(task);
+  if (time === null) return { kind: 'none' };
+  const deadline = new Date(time);
+  const days = calendarDays(now, deadline);
+  if (time < now.getTime()) return { kind: 'overdue', days: Math.max(0, -days) };
+  if (days === 0) return { kind: 'today' };
+  if (days === 1) return { kind: 'tomorrow' };
+  return { kind: 'later', days };
+}
+
+export type ScheduledClass = { entry: TimetableEntry; state: 'done' | 'now' | 'next' | 'later' };
+
+/**
+ * Today's classes by start time, each marked done (ended), now (in progress), next (the first one still to start),
+ * or later. Classes with an unreadable time are left out.
+ */
+export function todaySchedule(entries: readonly TimetableEntry[], now: Date): ScheduledClass[] {
+  const weekday = ((now.getDay() + 6) % 7) + 1;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const toMin = (time: string | null) => { const match = /^(\d{1,2}):(\d{2})/.exec(time ?? ''); return match ? Number(match[1]) * 60 + Number(match[2]) : null; };
+  const today = entries
+    .map((entry) => ({ entry, start: toMin(entry.start_time), end: toMin(entry.end_time) }))
+    .filter((item): item is { entry: TimetableEntry; start: number; end: number | null } => item.entry.day_of_week === weekday && item.start !== null)
+    .sort((a, b) => a.start - b.start || a.entry.id.localeCompare(b.entry.id));
+  let nextGiven = false;
+  return today.map(({ entry, start, end }) => {
+    const finish = end ?? start;
+    if (finish <= minutes && start < minutes) return { entry, state: 'done' as const };
+    if (start <= minutes) return { entry, state: 'now' as const };
+    if (!nextGiven) { nextGiven = true; return { entry, state: 'next' as const }; }
+    return { entry, state: 'later' as const };
+  });
+}
+
+/** Focus time this Monday–Sunday week by subject (null = General study), most time first. Counts the day a round ended. */
+export function weekFocusSubjects(records: readonly FocusRecord[], now: Date): { label: string | null; seconds: number }[] {
+  const monday = startOfDay(mondayOf(now)).getTime();
+  const nextMonday = addDays(mondayOf(now), 7).getTime();
+  const groups = new Map<string, { label: string | null; seconds: number }>();
+  for (const record of records) {
+    const ended = Date.parse(record.endedAt);
+    if (Number.isNaN(ended) || ended < monday || ended >= nextMonday) continue;
+    const key = record.subjectLabel ?? '';
+    const group = groups.get(key) ?? { label: record.subjectLabel, seconds: 0 };
+    group.seconds += Math.max(0, record.focusSeconds);
+    groups.set(key, group);
+  }
+  return [...groups.values()].filter((group) => group.seconds > 0)
+    .sort((a, b) => b.seconds - a.seconds || Number(a.label === null) - Number(b.label === null) || (a.label ?? '').localeCompare(b.label ?? ''));
+}
+
+// ---- All tasks sheet filters (2026-12-06) ----
+
+export type TaskFilter = { kind: 'all' } | { kind: 'overdue' } | { kind: 'today' } | { kind: 'week' } | { kind: 'subject'; subject: string };
+
+/** Whether an open task is due from now through the next 7 days (today included, overdue not). */
+const dueWithinWeek = (task: TaskRecord, now: Date) => {
+  const time = deadlineTime(task);
+  return time !== null && time >= now.getTime() && time < addDays(now, 8).getTime();
+};
+
+/**
+ * The All tasks sheet's chips and search. Time chips (overdue, today, next 7 days) show open tasks only; a subject chip
+ * shows that subject's tasks of any status. Search needs every word somewhere in the title, subject or description
+ * (case- and accent-insensitive), together with the chip.
+ */
+export function filterTasks<T extends TaskRecord>(tasks: readonly T[], filter: TaskFilter, query: string, now: Date): T[] {
+  const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return tasks.filter((task) => {
+    switch (filter.kind) {
+      case 'overdue': if (!isOpen(task) || priorityGroup(task, now) !== 'overdue') return false; break;
+      case 'today': if (!isOpen(task) || priorityGroup(task, now) !== 'today') return false; break;
+      case 'week': if (!isOpen(task) || !dueWithinWeek(task, now)) return false; break;
+      case 'subject': if (task.subject.trim() !== filter.subject) return false; break;
+      case 'all': break;
+    }
+    if (!words.length) return true;
+    const text = fold(`${task.title} ${task.subject} ${task.description ?? ''}`);
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** How many tasks each time chip would show, so empty chips can be left out. */
+export function taskFilterCounts(tasks: readonly TaskRecord[], now: Date): { overdue: number; today: number; week: number } {
+  return {
+    overdue: filterTasks(tasks, { kind: 'overdue' }, '', now).length,
+    today: filterTasks(tasks, { kind: 'today' }, '', now).length,
+    week: filterTasks(tasks, { kind: 'week' }, '', now).length,
+  };
+}
+
+/** The subjects the student's tasks use (trimmed, non-empty), most tasks first, then by name. */
+export function taskSubjects(tasks: readonly TaskRecord[]): string[] {
+  const counts = new Map<string, number>();
+  for (const task of tasks) { const subject = task.subject.trim(); if (subject) counts.set(subject, (counts.get(subject) ?? 0) + 1); }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([subject]) => subject);
 }

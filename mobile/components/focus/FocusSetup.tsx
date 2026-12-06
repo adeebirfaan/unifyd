@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { radius, spacing, typography } from '@/constants/theme';
 import type { TranslationKey } from '@/constants/i18n';
 import { FOCUS_LIMITS, FOCUS_PRESETS, normalizeFocusSettings, settingsForPreset } from '@/lib/focusTimer';
-import type { FocusLink, FocusPresetId, FocusSettings } from '@/lib/focusTimer';
+import type { FocusPresetId, FocusSettings } from '@/lib/focusTimer';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -20,34 +19,17 @@ const DURATIONS: { key: Duration; label: TranslationKey }[] = [
 ];
 
 /**
- * Unifyd Focus session setup: what the student is studying (optional; General study by default) and the timer
- * preset. Custom shows steppers inside fixed limits. Everything is locked while a round or break is running, and
- * the note says when it can change.
+ * Unifyd Focus timer lengths: the preset, and steppers inside fixed limits for Custom. (Subject and task moved into the
+ * timer card on 2026-12-06.) Everything is locked while a round or break is running, and the note says when it can change.
  */
-export function FocusSetup({ settings, link, locked, onSettings, onOpenSubject, onOpenTask }: {
-  settings: FocusSettings; link: FocusLink; locked: boolean; onSettings: (settings: FocusSettings) => void; onOpenSubject: () => void; onOpenTask: () => void;
-}) {
+export function FocusSetup({ settings, locked, onSettings }: { settings: FocusSettings; locked: boolean; onSettings: (settings: FocusSettings) => void }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const step = (key: Duration, direction: 1 | -1) => onSettings(normalizeFocusSettings({ ...settings, [key]: settings[key] + direction * FOCUS_LIMITS[key].step }));
 
-  const row = (testID: string, icon: ComponentProps<typeof Ionicons>['name'], label: string, value: string, onPress: () => void) =>
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ disabled: locked }} disabled={locked} onPress={onPress}
-      style={({ pressed }) => [styles.linkRow, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, (pressed || locked) && styles.dimmed]}>
-      <Ionicons name={icon} size={20} color={tokens.brandCyan} />
-      <View style={styles.linkCopy}>
-        <Text style={[styles.linkLabel, { color: tokens.cardMutedText }]}>{label}</Text>
-        <Text style={[styles.linkValue, { color: tokens.cardText }]} numberOfLines={2}>{value}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
-    </Pressable>;
-
   return <View testID="focus-setup" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-    <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('focus.setupTitle')}</Text>
+    <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('focus.timerTitle')}</Text>
     {locked && <Text testID="focus-locked-note" style={[styles.note, { color: tokens.cardMutedText }]}>{t('focus.lockedNote')}</Text>}
-    {row('focus-subject', 'book-outline', t('focus.subject'), link.subjectLabel ?? t('focus.generalStudy'), onOpenSubject)}
-    {row('focus-task', 'checkbox-outline', t('focus.task'), link.taskTitle ?? t('focus.noTask'), onOpenTask)}
-
     <View style={styles.presets} accessibilityRole="radiogroup">
       {PRESETS.map((preset) => {
         const selected = settings.preset === preset.id;
@@ -95,9 +77,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3 },
   title: { ...typography.sectionTitle }, note: { ...typography.label, fontWeight: '400', lineHeight: 18 },
   dimmed: { opacity: 0.6 },
-  linkRow: { minHeight: 56, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
-  linkCopy: { flex: 1, gap: 2 }, linkLabel: { ...typography.label }, linkValue: { ...typography.body, fontWeight: '600' },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2, marginTop: spacing.space1 },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
   preset: { flexGrow: 1, flexBasis: '45%', minHeight: 64, borderWidth: 1, borderRadius: radius.radiusMd, padding: spacing.space3, gap: spacing.space1 },
   presetTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.space1 },
   presetLabel: { ...typography.label, fontSize: 15, flex: 1 }, presetDetail: { ...typography.label, fontWeight: '400' },

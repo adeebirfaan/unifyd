@@ -7,11 +7,11 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 /**
- * A quiet row at the foot of the Finance deck's first card naming the cards behind it, with a chevron that nudges
+ * A quiet row at the foot of a module deck's first card (Finance, Studies) naming the cards behind it, with a chevron that nudges
  * right a few times when it appears (still under Reduce Motion). Always shown while other cards exist (owner decision
  * 2026-12-06). Tapping it brings the next card forward.
  */
-export function DeckSwipeHint({ label, play, onPress }: { label: string; play: boolean; onPress: () => void }) {
+export function DeckSwipeHint({ label, play, onPress, testID }: { label: string; play: boolean; onPress: () => void; testID: string }) {
   const reduceMotion = useReducedMotion();
   const [nudge] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -25,7 +25,7 @@ export function DeckSwipeHint({ label, play, onPress }: { label: string; play: b
     animation.start();
     return () => { animation.stop(); nudge.setValue(0); };
   }, [play, reduceMotion, nudge]);
-  return <Pressable testID="finance-deck-hint" accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <Text numberOfLines={1} style={styles.text}>{label}</Text>
     <Animated.View style={{ transform: [{ translateX: nudge.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }}>

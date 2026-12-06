@@ -1,22 +1,31 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import type React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
-import { TaskLoadCard, TaskPageHeader } from '@/components/planner/TaskPage';
-import { radius, spacing, typography } from '@/constants/theme';
+import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
+import { dueText } from '@/components/planner/dueText';
+import { TaskLoadCard } from '@/components/planner/TaskPage';
+import { priorityPalette, radius, spacing, typography } from '@/constants/theme';
 import { useTaskRecord } from '@/hooks/useTaskRecord';
 import { isReminderOffset, reminderLabelKey } from '@/lib/reminderMath';
-import { formatTaskDeadline, isOverdue } from '@/lib/tasks';
+import { formatTaskDeadline } from '@/lib/tasks';
 import { supabase } from '@/lib/supabase';
 import { syncTaskReminders } from '@/lib/taskReminders';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
+/**
+ * One task (refined 2026-12-06, matching Expense details): Edit at the top right, a centred summary (status icon, title,
+ * subject, then due / priority / reminder chips with the full date under them), the note in its own card, one main
+ * action (Mark completed or Reopen), and a quiet Delete at the end that still asks first (the shared `ConfirmDialog`).
+ * Queries, reminder syncing and the routes back to Studies are unchanged.
+ */
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { state, task, reload } = useTaskRecord(typeof id === 'string' ? id : undefined);
@@ -60,55 +69,76 @@ export default function TaskDetailScreen() {
     finally { setBusy(false); }
   }
 
-  const overdue = task ? isOverdue(task) : false;
+  const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
+  const chip = (icon: React.ComponentProps<typeof Ionicons>['name'], text: string, colour: string, testID?: string, tintText = false) => <View testID={testID} style={[styles.chip, { backgroundColor: tokens.cardElevated }]}>
+    <Ionicons name={icon} size={15} color={colour} /><Text style={[styles.chipText, { color: tintText ? colour : tokens.cardText }]} numberOfLines={1}>{text}</Text>
+  </View>;
+  const completed = task?.status === 'completed';
+  const due = task ? dueText(task, new Date(), language, t) : null;
+  const dueColour = !completed && due?.urgency === 'overdue' ? tokens.cardErrorText : !completed && due?.urgency === 'today' ? tokens.cardWarningText : tokens.brandCyan;
+  const priorityColour = task ? priorityPalette[task.priority] : tokens.brandCyan;
+
   return <Screen>
-    <TaskPageHeader titleKey="task.detail" />
-    {state === 'ready' && task ? <>
-      <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+    <View style={styles.topRow}>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+      {state === 'ready' && task && <Pressable testID="task-edit" accessibilityRole="button" accessibilityLabel={t('task.edit')} disabled={busy}
+        onPress={() => router.push({ pathname: '/edit-task', params: { id: task.id } })} style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
+        <Ionicons name="create-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('expense.editShort')}</Text>
+      </Pressable>}
+    </View>
+    <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('task.detail')}</Text>
+    {state === 'ready' && task && due ? <>
+      <View testID="task-summary" style={[card, styles.hero]}>
+        <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}>
+          <Ionicons name={completed ? 'checkmark-circle' : 'document-text-outline'} size={28} color={tokens.brandCyan} />
+        </View>
+        <Text style={[styles.title, { color: tokens.cardText }, completed && styles.done]}>{task.title}</Text>
+        {!!task.subject && <Text style={[styles.subject, { color: tokens.cardMutedText }]}>{task.subject}</Text>}
         <View style={styles.chips}>
-          <Text style={[styles.chip, { color: tokens.brandCyan, backgroundColor: tokens.cardElevated }]}>{t(`task.${task.priority}`)}</Text>
-          <Text style={[styles.chip, { color: tokens.cardText, backgroundColor: tokens.cardElevated }]}>{t(`task.${task.status}`)}</Text>
-          {overdue && <Text style={[styles.chip, { color: tokens.cardErrorText, backgroundColor: tokens.cardElevated }]}>{t('task.overdue')}</Text>}
+          {completed ? chip('checkmark-done-outline', t('task.completed'), tokens.brandCyan, 'task-status')
+            : chip(due.urgency === 'overdue' ? 'alert-circle-outline' : 'calendar-outline', due.text, dueColour, 'task-due', dueColour !== tokens.brandCyan)}
+          {chip('flag', t('studies.priorityA11y', { priority: t(`task.${task.priority}`) }), priorityColour, 'task-priority')}
+          {chip('notifications-outline', t(reminderLabelKey(isReminderOffset(task.reminder_offset_minutes) ? task.reminder_offset_minutes : null)), tokens.brandCyan, 'task-reminder')}
         </View>
-        <Text style={[styles.title, { color: tokens.cardText }]}>{task.title}</Text>
-        <Text style={[styles.subject, { color: tokens.cardMutedText }]}>{task.subject}</Text>
-        <View style={[styles.divider, { backgroundColor: tokens.border }]} />
-        <View style={styles.dateRow}><Ionicons name="calendar-outline" size={20} color={overdue ? tokens.cardErrorText : tokens.brandCyan} /><Text style={[styles.body, { color: overdue ? tokens.cardErrorText : tokens.cardText }]}>{formatTaskDeadline(task.deadline, language)}</Text></View>
-        <View style={styles.dateRow}><Ionicons name="notifications-outline" size={20} color={tokens.brandCyan} /><Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('task.reminder')}: {t(reminderLabelKey(isReminderOffset(task.reminder_offset_minutes) ? task.reminder_offset_minutes : null))}</Text></View>
-        {task.description?.trim() ? <Text style={[styles.body, { color: tokens.cardMutedText }]}>{task.description.trim()}</Text> : null}
+        {task.deadline ? <Text style={[styles.fullDate, { color: tokens.cardMutedText }]}>{formatTaskDeadline(task.deadline, language)}</Text> : null}
       </View>
+      {task.description?.trim() ? <View style={card}>
+        <Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('task.notes')}</Text>
+        <Text style={[styles.noteText, { color: tokens.cardText }]}>{task.description.trim()}</Text>
+      </View> : null}
       {actionError === 'status' && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{t('task.statusError')}</Text>}
-      <View style={styles.actions}>
-        <PrimaryButton onPress={() => router.push({ pathname: '/edit-task', params: { id: task.id } })} disabled={busy}>{t('task.edit')}</PrimaryButton>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => { void toggleComplete(); }} style={[styles.secondaryButton, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-          {busy && !confirm ? <ActivityIndicator color={tokens.brandCyan} /> : <Text style={[styles.buttonText, { color: tokens.cardText }]}>{task.status === 'completed' ? t('task.reopen') : t('task.markComplete')}</Text>}
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { setActionError(null); setConfirm(true); }} style={[styles.secondaryButton, { backgroundColor: tokens.destructiveBackground }]}>
-          <Ionicons name="trash-outline" size={20} color={tokens.destructiveForeground} /><Text style={[styles.buttonText, { color: tokens.destructiveForeground }]}>{t('task.delete')}</Text>
-        </Pressable>
+      <View style={styles.main}>
+        <PrimaryButton onPress={() => { void toggleComplete(); }} disabled={busy}>{completed ? t('task.reopen') : t('task.markComplete')}</PrimaryButton>
       </View>
-      <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => { if (!busy) setConfirm(false); }}>
-        <View style={styles.modalRoot}>
-          <Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={busy} onPress={() => setConfirm(false)} accessibilityLabel={t('task.cancel')} />
-          <View style={[styles.dialog, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityViewIsModal>
-            <Text style={[styles.dialogTitle, { color: tokens.cardText }]}>{t('task.deleteConfirm')}</Text>
-            <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('task.deleteBody', { title: task.title })}</Text>
-            {actionError === 'delete' && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t('task.deleteError')}</Text>}
-            <View style={styles.dialogActions}>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => setConfirm(false)} style={[styles.dialogButton, { borderColor: tokens.border, borderWidth: 1, backgroundColor: tokens.cardElevated }]}><Text style={[styles.buttonText, { color: tokens.cardText }]}>{t('task.cancel')}</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => { void deleteTask(); }} style={[styles.dialogButton, { backgroundColor: tokens.destructiveBackground }]}>{busy ? <ActivityIndicator color={tokens.destructiveForeground} /> : <Text style={[styles.buttonText, { color: tokens.destructiveForeground }]}>{t('task.delete')}</Text>}</Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('task.delete')} disabled={busy} onPress={() => { setActionError(null); setConfirm(true); }}
+        style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
+        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('task.delete')}</Text>
+      </Pressable>
+      <ConfirmDialog testID="task-delete-dialog" visible={confirm} busy={busy} destructive error={actionError === 'delete' ? t('task.deleteError') : null}
+        title={t('task.deleteConfirm')} body={t('task.deleteBody', { title: task.title })} confirmLabel={t('task.delete')} cancelLabel={t('task.cancel')}
+        onConfirm={() => { void deleteTask(); }} onCancel={() => { if (!busy) setConfirm(false); }} />
     </> : <TaskLoadCard state={state === 'ready' ? 'error' : state} onRetry={() => { void reload(); }} />}
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 },
-  chips: { flexDirection: 'row', gap: spacing.space2, flexWrap: 'wrap' }, chip: { ...typography.label, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, paddingVertical: spacing.space2, overflow: 'hidden' },
-  title: { ...typography.screenTitle }, subject: { ...typography.body }, divider: { height: 1 }, dateRow: { flexDirection: 'row', gap: spacing.space3, alignItems: 'center' }, body: { ...typography.body, lineHeight: 23 },
-  actions: { gap: spacing.space3, marginTop: spacing.space6 }, secondaryButton: { minHeight: 54, borderRadius: radius.radiusMd, borderWidth: 1, flexDirection: 'row', gap: spacing.space2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space4 }, buttonText: { ...typography.body, fontWeight: '700' }, error: { ...typography.label, marginTop: spacing.space3 },
-  modalRoot: { flex: 1, justifyContent: 'center', padding: spacing.space5 }, scrim: { ...StyleSheet.absoluteFill }, dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space4 }, dialogTitle: { ...typography.sectionTitle }, dialogActions: { flexDirection: 'row', gap: spacing.space3 }, dialogButton: { flex: 1, minHeight: 50, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.space3 },
+  back: { width: 44, height: 44, justifyContent: 'center' },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
+  textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.6 },
+  heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
+  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2, marginBottom: spacing.space3 },
+  hero: { alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space6 },
+  iconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.space1 },
+  title: { ...typography.sectionTitle, fontSize: 22, lineHeight: 29, textAlign: 'center' }, done: { textDecorationLine: 'line-through' },
+  subject: { ...typography.body, textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.space2, marginTop: spacing.space2 },
+  chip: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, maxWidth: '100%' },
+  chipText: { ...typography.label, fontWeight: '600', flexShrink: 1 },
+  fullDate: { ...typography.label, textAlign: 'center' },
+  label: { ...typography.label }, noteText: { ...typography.body, lineHeight: 23 },
+  error: { ...typography.label, marginBottom: spacing.space2 },
+  main: { marginTop: spacing.space3 },
+  delete: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space3 },
+  deleteText: { ...typography.body, fontWeight: '600' },
 });

@@ -7,7 +7,7 @@ import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { FocusSuggestionsCard } from '@/components/focus/FocusCompanion';
-import { FocusGoalCard, FocusHistoryRow, FocusSubjects, FocusWeekChart, useDurationText } from '@/components/focus/FocusInsightCards';
+import { FocusGoalCard, FocusHistoryRow, FocusSubjects, FocusWeekHero } from '@/components/focus/FocusInsightCards';
 import { TaskPageHeader } from '@/components/planner/TaskPage';
 import { radius, spacing, typography } from '@/constants/theme';
 import { loadFocusHistoryPage, loadFocusRecords, readFocusGoal, writeFocusGoal } from '@/lib/focusHistory';
@@ -21,6 +21,8 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
+/** History rows shown before "Show more". */
+const HISTORY_PREVIEW = 5;
 type Remote = { state: 'loading' } | { state: 'error' } | { state: 'ready'; records: FocusRecord[] };
 type History = { state: 'loading' | 'ready' | 'error' | 'loadingMore' | 'moreError'; records: FocusRecord[]; more: boolean };
 
@@ -35,7 +37,6 @@ export default function FocusInsightsScreen() {
   const userId = session?.user.id;
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
-  const duration = useDurationText();
   const [now, setNow] = useState(() => new Date());
   const [remote, setRemote] = useState<Remote>({ state: 'loading' });
   const [device, setDevice] = useState<FocusRecord[]>([]);
@@ -43,6 +44,8 @@ export default function FocusInsightsScreen() {
   const [goal, setGoal] = useState<FocusGoal | null>(null);
   const [goalSaveFailed, setGoalSaveFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // History shows the newest few rounds until "Show more" (compact, 2026-12-06); then the loaded pages.
+  const [allHistory, setAllHistory] = useState(false);
   // Open tasks and semester subjects for Poof's suggestions (null when unavailable; those rules are then skipped).
   const [tasks, setTasks] = useState<SuggestionTask[] | null>(null);
   const [subjects, setSubjects] = useState<string[] | null>(null);
@@ -101,15 +104,9 @@ export default function FocusInsightsScreen() {
   const records = mergeFocusRecords(remote.state === 'ready' ? remote.records : [], device);
   const summary = summarizeFocus(records, now);
   const historyRecords = mergeFocusRecords(history.records, device);
-  const suggestions = focusSuggestions({ now, records: remote.state === 'ready' ? records : null, tasks, subjects, goal, limit: 3 });
+  const shownHistory = allHistory ? historyRecords : historyRecords.slice(0, HISTORY_PREVIEW);
+  const suggestions = focusSuggestions({ now, records: remote.state === 'ready' ? records : null, tasks, subjects, goal, limit: 2 });
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
-  const tile = (testID: string, label: string, value: string, detail?: string) => <View testID={testID} accessible accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
-    style={[styles.tile, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-    <Text style={[styles.tileLabel, { color: tokens.cardMutedText }]}>{label}</Text>
-    <Text style={[styles.tileValue, { color: tokens.cardText }]}>{value}</Text>
-    {detail && <Text style={[styles.tileDetail, { color: tokens.cardMutedText }]}>{detail}</Text>}
-  </View>;
-
   return <Screen compact refreshControl={<RefreshControl refreshing={refreshing} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]}
     onRefresh={() => { setRefreshing(true); if (userId) void syncFocusRounds(userId); void load(true).finally(() => setRefreshing(false)); }} />}>
     <TaskPageHeader titleKey="focus.insightsTitle" />
@@ -123,14 +120,10 @@ export default function FocusInsightsScreen() {
           <Ionicons name="cloud-offline-outline" size={16} color={tokens.mutedText} />
           <Text style={[styles.deviceText, { color: tokens.mutedText }]}>{summary.deviceCount === 1 ? t('focus.deviceNoteOne') : t('focus.deviceNoteMany', { count: summary.deviceCount })}</Text>
         </View>}
-        <View style={styles.tiles}>
-          {tile('focus-today', t('focus.today'), duration(summary.todaySeconds))}
-          {tile('focus-this-week', t('focus.thisWeek'), duration(summary.weekSeconds))}
-        </View>
-        {tile('focus-rounds', t('focus.roundsThisWeek'), String(summary.weekCompleted + summary.weekPartial), t('focus.roundsDetail', { completed: summary.weekCompleted, partial: summary.weekPartial }))}
-        <FocusSuggestionsCard suggestions={suggestions} />
+        {/* Compact order (2026-12-06): the week at a glance, the goal, up to 2 ideas, top subjects, then history. */}
+        <FocusWeekHero summary={summary} language={language} />
         <FocusGoalCard goal={goal} summary={summary} saveFailed={goalSaveFailed} onChange={changeGoal} />
-        <FocusWeekChart summary={summary} language={language} />
+        <FocusSuggestionsCard suggestions={suggestions} />
         <FocusSubjects summary={summary} />
       </>}
 
@@ -141,8 +134,12 @@ export default function FocusInsightsScreen() {
           <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t(history.state === 'error' ? 'focus.historyError' : 'focus.historyEmpty')}</Text>
           {history.state === 'error' && <Pressable accessibilityRole="button" onPress={() => { void load(); }} style={styles.retry}><Text style={[styles.retryText, { color: tokens.brandCyan }]}>{t('focus.retry')}</Text></Pressable>}
         </View>
-          : <View testID="focus-history">{historyRecords.map((record, index) => <FocusHistoryRow key={record.id} record={record} language={language} first={index === 0} last={index === historyRecords.length - 1} />)}</View>}
-      {(history.more || history.state === 'loadingMore' || history.state === 'moreError') && <View style={styles.more}>
+          : <View testID="focus-history">{shownHistory.map((record, index) => <FocusHistoryRow key={record.id} record={record} language={language} first={index === 0} last={index === shownHistory.length - 1} />)}</View>}
+      {!allHistory && historyRecords.length > HISTORY_PREVIEW && <Pressable testID="focus-history-show-more" accessibilityRole="button" onPress={() => setAllHistory(true)}
+        style={({ pressed }) => [styles.moreButton, buttonStyle('secondary', tokens, true), pressed && styles.pressed]}>
+        <Text style={[styles.retryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('focus.showMore')}</Text>
+      </Pressable>}
+      {allHistory && (history.more || history.state === 'loadingMore' || history.state === 'moreError') && <View style={styles.more}>
         {history.state === 'moreError' && <Text accessibilityRole="alert" style={[styles.muted, { color: tokens.errorText }]}>{t('focus.historyMoreError')}</Text>}
         <Pressable testID="focus-history-more" accessibilityRole="button" disabled={history.state === 'loadingMore'} accessibilityState={{ busy: history.state === 'loadingMore' }}
           onPress={() => { if (history.state === 'moreError') setHistory({ ...history, state: 'ready' }); void loadMore(); }}
@@ -161,10 +158,7 @@ const styles = StyleSheet.create({
   retry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }, retryText: { ...typography.body, fontWeight: '600' },
   deviceNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space1 },
   deviceText: { ...typography.label, fontWeight: '400', lineHeight: 18, flex: 1 },
-  tiles: { flexDirection: 'row', gap: spacing.space3 },
-  tile: { flex: 1, borderWidth: 1, borderRadius: radius.radiusMd, padding: spacing.space4, gap: spacing.space1 },
-  tileLabel: { ...typography.label }, tileValue: { ...typography.sectionTitle, fontVariant: ['tabular-nums'] }, tileDetail: { ...typography.label, fontWeight: '400' },
-  section: { ...typography.sectionTitle, marginTop: spacing.space3 },
+  section: { ...typography.sectionTitle, marginTop: spacing.space2 },
   more: { gap: spacing.space2 },
   moreButton: { minHeight: 48, borderWidth: 1, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },

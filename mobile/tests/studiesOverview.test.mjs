@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { academicFocus, completedTasks, minutesUntilClass, priorityGroup, priorityTasks, taskUrgency } from '../lib/studiesOverview.ts';
+import { academicFocus, completedTasks, dueDescriptor, filterTasks, taskFilterCounts, taskSubjects, minutesUntilClass, priorityGroup, priorityTasks, taskUrgency, todaySchedule, weekFocusSubjects, weekTasks } from '../lib/studiesOverview.ts';
 
 // Tests run with TZ=Asia/Kuala_Lumpur; "now" is Tue 13 Oct 2026, 10:00 local.
 const now = new Date(2026, 9, 13, 10, 0);
@@ -67,4 +67,61 @@ test('minutes until class only for a later class today', () => {
   assert.equal(minutesUntilClass(10 * 60 + 45, 0, now), 45);
   assert.equal(minutesUntilClass(10 * 60, 0, now), null);
   assert.equal(minutesUntilClass(8 * 60, 1, now), null);
+});
+
+test('week tasks: urgent counts, the next 7 days, and this week\'s tasks done', () => {
+  // now = Tue 13 Oct 2026 10:00; the week runs Mon 12 – Sun 18 Oct.
+  const tasks = [
+    task('late', { deadline: at(12, 8) }),
+    task('today', { deadline: at(13, 17) }),
+    task('soon', { deadline: at(16) }),
+    task('day7', { deadline: at(20, 23) }),
+    task('day8', { deadline: at(21, 9) }),
+    task('done-week', { status: 'completed', completed_at: at(13), deadline: at(14) }),
+    task('undated', { deadline: '' }),
+  ];
+  assert.deepEqual(weekTasks(tasks, now), { overdue: 1, dueToday: 1, nextSevenDays: 2, weekDue: 4, weekDone: 1 });
+});
+
+test('due descriptor in local calendar days', () => {
+  assert.deepEqual(dueDescriptor({ deadline: at(11, 9) }, now), { kind: 'overdue', days: 2 });
+  assert.deepEqual(dueDescriptor({ deadline: at(13, 8) }, now), { kind: 'overdue', days: 0 });
+  assert.deepEqual(dueDescriptor({ deadline: at(13, 18) }, now), { kind: 'today' });
+  assert.deepEqual(dueDescriptor({ deadline: at(14, 8) }, now), { kind: 'tomorrow' });
+  assert.deepEqual(dueDescriptor({ deadline: at(17, 8) }, now), { kind: 'later', days: 4 });
+  assert.deepEqual(dueDescriptor({ deadline: '' }, now), { kind: 'none' });
+});
+
+test('today\'s schedule marks done, now, next and later', () => {
+  const entry = (id, day, start, end) => ({ id, day_of_week: day, start_time: start, end_time: end, course_name: id });
+  // Tuesday = 2; now is 10:00.
+  const schedule = todaySchedule([entry('c', 2, '14:00:00', '16:00:00'), entry('a', 2, '08:00:00', '09:00:00'), entry('b', 2, '09:30:00', '11:00:00'),
+    entry('d', 2, '16:00:00', '17:00:00'), entry('mon', 1, '10:00:00', '12:00:00')], now);
+  assert.deepEqual(schedule.map((item) => [item.entry.id, item.state]), [['a', 'done'], ['b', 'now'], ['c', 'next'], ['d', 'later']]);
+});
+
+test('focus by subject this week only, most time first', () => {
+  const record = (subjectLabel, focusSeconds, day) => ({ id: `${subjectLabel}${day}`, subjectLabel, taskTitle: null, focusSeconds, plannedSeconds: 1500, status: 'completed', startedAt: at(day, 9), endedAt: at(day, 9, 30), source: 'synced' });
+  const rows = [record('Maths', 600, 12), record(null, 1200, 13), record('Maths', 900, 13), record('Old', 9000, 11)];
+  assert.deepEqual(weekFocusSubjects(rows, now), [{ label: 'Maths', seconds: 1500 }, { label: null, seconds: 1200 }]);
+});
+
+test('all tasks filters: time chips show open tasks only, subjects any status, search on every word', () => {
+  const tasks = [
+    task('late', { deadline: at(12, 8), subject: 'Maths' }),
+    task('today', { deadline: at(13, 17), subject: 'Physics', description: 'Lab réport' }),
+    task('soon', { deadline: at(16), subject: 'Maths' }),
+    task('far', { deadline: at(25), subject: ' Maths ' }),
+    task('done', { status: 'completed', completed_at: at(12), deadline: at(13, 18), subject: 'Physics' }),
+  ];
+  const ids = (filter, query = '') => filterTasks(tasks, filter, query, now).map((item) => item.id);
+  assert.deepEqual(ids({ kind: 'overdue' }), ['late']);
+  assert.deepEqual(ids({ kind: 'today' }), ['today']);
+  assert.deepEqual(ids({ kind: 'week' }), ['today', 'soon']);
+  assert.deepEqual(ids({ kind: 'subject', subject: 'Maths' }), ['late', 'soon', 'far']);
+  assert.deepEqual(ids({ kind: 'subject', subject: 'Physics' }), ['today', 'done']);
+  assert.deepEqual(ids({ kind: 'all' }, 'LAB report'), ['today']);
+  assert.deepEqual(ids({ kind: 'all' }, 'maths soon'), ['soon']);
+  assert.deepEqual(taskFilterCounts(tasks, now), { overdue: 1, today: 1, week: 2 });
+  assert.deepEqual(taskSubjects(tasks), ['Maths', 'Physics']);
 });

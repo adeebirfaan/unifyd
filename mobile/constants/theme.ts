@@ -28,6 +28,14 @@ export const categoryPalette = {
   other: '#92400E',
 } as const;
 
+// Task priority marks (2026-12-06, owner choice): red High, yellow Medium, green Low. Used only for flags and the row
+// strip (graphics, about 3:1 or more on white); the priority word is always written or read aloud too.
+export const priorityPalette = {
+  high: '#D92D20',
+  medium: '#CA8A04',
+  low: '#16A34A',
+} as const;
+
 // The same hues, lightened for blue module shades (the Finance deck's Categories card, 2026-12-06): each keeps about
 // 6:1 or more on Navy, where the darker brown and blue above would vanish. "Other" turns a neutral light slate.
 export const categoryPaletteOnShade = {

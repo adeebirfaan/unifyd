@@ -25,7 +25,11 @@ export function focusPhaseKey(state: FocusState): TranslationKey {
  * the screen re-renders with it. When the phase runs out it calls `onExpire` so the screen applies the change.
  * No animation: the ring steps once a second, so Reduce Motion needs nothing different.
  */
-export function FocusDial({ state, at, size, onExpire }: { state: FocusState; at: number; size: number; onExpire: () => void }) {
+export function FocusDial({ state, at, size, onExpire, accent, breakAccent }: {
+  state: FocusState; at: number; size: number; onExpire: () => void;
+  /** Ring and phase word colour while focusing, and the ring on breaks (defaults: the theme accent and brand blue). */
+  accent?: string; breakAccent?: string;
+}) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   // The latest tick, tied to the state it measured; a newer state starts from the time it was taken.
@@ -57,12 +61,12 @@ export function FocusDial({ state, at, size, onExpire }: { state: FocusState; at
     style={[styles.dial, { width: size, height: size }]}>
     <Svg width={size} height={size} style={styles.ring}>
       <Circle cx={size / 2} cy={size / 2} r={radius} stroke={tokens.cardElevated} strokeWidth={STROKE} fill="none" />
-      {progress > 0 && <Circle cx={size / 2} cy={size / 2} r={radius} stroke={breakPhase ? tokens.brandBlue : tokens.brandCyan} strokeWidth={STROKE} fill="none"
+      {progress > 0 && <Circle cx={size / 2} cy={size / 2} r={radius} stroke={breakPhase ? (breakAccent ?? tokens.brandBlue) : (accent ?? tokens.brandCyan)} strokeWidth={STROKE} fill="none"
         strokeLinecap="round" strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - progress)} />}
     </Svg>
     <View style={styles.center} importantForAccessibility="no-hide-descendants">
       {/* Large system text is honoured up to 1.2×, so the digits always fit inside the ring. */}
-      <Text testID="focus-phase" maxFontSizeMultiplier={1.2} style={[styles.phase, { color: breakPhase ? tokens.cardText : tokens.brandCyan }]}>{phase}</Text>
+      <Text testID="focus-phase" maxFontSizeMultiplier={1.2} style={[styles.phase, { color: breakPhase ? tokens.cardText : (accent ?? tokens.brandCyan) }]}>{phase}</Text>
       <Text testID="focus-time" maxFontSizeMultiplier={1.2} style={[styles.time, { color: tokens.cardText, fontSize: size >= 240 ? 52 : 44 }]}>{formatFocusClock(left)}</Text>
       <Text testID="focus-round" maxFontSizeMultiplier={1.2} style={[styles.round, { color: tokens.cardMutedText }]}>{t('focus.round', { round })}</Text>
     </View>

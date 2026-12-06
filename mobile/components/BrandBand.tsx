@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STREAK_CHIP_HEIGHT, StreakChip } from '@/components/home/StreakStrip';
@@ -12,6 +12,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useStreakCount } from '@/hooks/useStreak';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useAuth } from '@/providers/AuthProvider';
+import { useI18n } from '@/providers/LanguageProvider';
 
 /** How far the page's rounded top edge overlaps the band. */
 const LIP = spacing.space6;
@@ -22,6 +23,9 @@ const LIP = spacing.space6;
  */
 const POOF_TOP = spacing.space3;
 const POOF_ROW = 116;
+/** The logo's height (the mark is 377×360) and the space it takes above the title block. */
+const LOGO = 24;
+const LOGO_SPACE = LOGO + spacing.space3;
 
 /**
  * The solid Unifyd blue band at the top of the four tab pages (2026-12 colour revamp, Phase D; the AEON/ASNB method:
@@ -46,11 +50,24 @@ export function BrandBand({ children, testID = 'brand-band', backdrop = false, p
     <View style={backdrop ? undefined : styles.bleed}>
       {focused && <StatusBar style="light" />}
       <View testID={testID} style={[styles.band, { paddingTop: insets.top + (poof ? POOF_TOP : spacing.space2) }, backdrop && styles.backdropBand, poof && styles.poofBand]}>
-        {poof ? <><View style={styles.poofRow}>{children}{streak && <BandStreak />}</View><PoofBandMascot art={poof} /></> : children}
+        {poof ? <><View style={styles.poofRow}><BandLogo />{children}{streak && <BandStreak />}</View><PoofBandMascot art={poof} /></> : children}
       </View>
       {!backdrop && <View style={[styles.lip, { backgroundColor: tokens.screenBackground }]} />}
     </View>
   );
+}
+
+/**
+ * The white Unifyd mark at the band's top left on Finance, Studies and Wellbeing (2026-12-06, owner request: the top felt
+ * empty), level with the top of Poof, the same mark and tap as Home's logo (replays the welcome tour). It sits in the row's
+ * top padding, so the title block below it keeps its place and stays centred on Poof.
+ */
+function BandLogo() {
+  const { t } = useI18n();
+  return <Pressable testID="band-logo" accessibilityRole="button" accessibilityLabel={t('welcome.openFromLogo')} onPress={() => router.push('/welcome')} hitSlop={10}
+    style={({ pressed }) => [styles.logoButton, pressed && styles.logoPressed]}>
+    <Image source={require('../assets/brand/unifyd-logo-mark.png')} resizeMode="contain" style={[styles.logo, { tintColor: colors.white }]} />
+  </Pressable>;
 }
 
 /** The chip's place is held while the streak loads (and if it fails), so the band never changes height. */
@@ -67,7 +84,11 @@ const styles = StyleSheet.create({
   // Clips Poof where it hangs past the right edge; the row runs down to the lip, so no extra bottom space.
   poofBand: { overflow: 'hidden', paddingBottom: LIP },
   // One fixed height for every Poof band; the title (and the streak chip's place) centred in it, stopping short of Poof.
-  poofRow: { minHeight: POOF_ROW, gap: spacing.space3, paddingRight: 120, alignItems: 'flex-start', justifyContent: 'center' },
+  // The logo takes the top LOGO_SPACE; the title block is centred in the rest, which is level with Poof's face.
+  poofRow: { minHeight: POOF_ROW, paddingTop: LOGO_SPACE, gap: spacing.space3, paddingRight: 120, alignItems: 'flex-start', justifyContent: 'center' },
+  logoButton: { position: 'absolute', top: 0, left: 0 },
+  logo: { width: Math.round(LOGO * 377 / 360), height: LOGO },
+  logoPressed: { opacity: 0.6 },
   streakSlot: { height: STREAK_CHIP_HEIGHT },
   lip: { height: LIP, marginTop: -LIP, borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg },
 });

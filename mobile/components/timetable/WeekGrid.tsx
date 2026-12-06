@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/AppText';
 
@@ -9,7 +8,8 @@ import type { TimetableEntry } from '@/lib/timetable';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-const HOUR_HEIGHT = 68;
+// 52 pt (was 68; owner request 2026-12-06): the shortest at which a 50-minute class (about 39 pt tall) still shows its code and room.
+const HOUR_HEIGHT = 52;
 const TIME_COLUMN = 44;
 const MIN_DAY_WIDTH = 62;
 
@@ -32,6 +32,9 @@ function colourIndex(key: string) {
   for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return hash % PALETTE.light.length;
 }
+
+/** A course's colour (the same in the Day and Week views). */
+export const courseColour = (entry: Pick<TimetableEntry, 'course_code' | 'course_name'>, mode: keyof typeof PALETTE) => PALETTE[mode][colourIndex(entry.course_code ?? entry.course_name)]!;
 
 type Placed = { entry: TimetableEntry; start: number; end: number; lane: number; lanes: number };
 
@@ -58,8 +61,8 @@ function placeDay(entries: readonly TimetableEntry[]): Placed[] {
 
 /**
  * A weekly grid: days across, hours down, each class as a block sized by its times.
- * Free hours show a + button to add a class there. Weekends appear only when used,
- * and empty days are simply blank.
+ * Free hours are plain (no + buttons, 2026-12-06 owner request: the grid read like a keypad) but tapping one still adds
+ * a class there. Hours span only the first to the last class (08–17 when empty). Weekends appear only when used.
  */
 export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
   entries: readonly TimetableEntry[];
@@ -73,14 +76,15 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
   const days = [1, 2, 3, 4, 5, ...[6, 7].filter((day) => entries.some((entry) => entry.day_of_week === day))];
   const starts = entries.map((entry) => toMinutes(entry.start_time) ?? 0);
   const ends = entries.map((entry) => toMinutes(entry.end_time) ?? 0);
-  const firstHour = Math.min(7, ...starts.map((minutes) => Math.floor(minutes / 60)));
-  const lastHour = Math.max(18, ...ends.map((minutes) => Math.ceil(minutes / 60)));
+  const firstHour = starts.length ? Math.min(...starts.map((minutes) => Math.floor(minutes / 60))) : 8;
+  const lastHour = ends.length ? Math.max(firstHour + 1, ...ends.map((minutes) => Math.ceil(minutes / 60))) : 17;
   const hours = Array.from({ length: lastHour - firstHour }, (_, index) => firstHour + index);
-  const available = Math.min(width, 568) - spacing.space4 * 2 - TIME_COLUMN - 2;
+  // The grid sits in the page width (max 568) less 8 pt each side (the screen's 24 pt padding, widened by 16), so it fills that exactly.
+  const available = Math.min(width, 568) - spacing.space2 * 2 - TIME_COLUMN - 2;
   const dayWidth = Math.max(MIN_DAY_WIDTH, Math.floor(available / days.length));
   const palette = PALETTE[mode];
 
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false} testID="week-grid">
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false} testID="week-grid" contentContainerStyle={styles.centre}>
     <View style={[styles.grid, { borderColor: tokens.border, backgroundColor: tokens.cardBackground }]}>
       <View style={[styles.header, { borderBottomColor: tokens.border }]}>
         <View style={{ width: TIME_COLUMN }} />
@@ -103,9 +107,7 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
               const covered = placed.some((item) => item.start < (hour + 1) * 60 && item.end > hour * 60);
               return <View key={hour} style={[styles.cell, { top: (hour - firstHour) * HOUR_HEIGHT, height: HOUR_HEIGHT, borderTopColor: tokens.border }]}>
                 {!covered && <Pressable accessibilityRole="button" accessibilityLabel={t('timetable.addAt', { day: t(dayKey(day)), time: `${String(hour).padStart(2, '0')}:00` })} onPress={() => onAdd(day, hour)}
-                  style={({ pressed }) => [styles.add, { backgroundColor: tokens.cardElevated, opacity: pressed ? 0.6 : 1 }]}>
-                  <Ionicons name="add" size={18} color={tokens.brandCyan} />
-                </Pressable>}
+                  style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: tokens.cardElevated }]} />}
               </View>;
             })}
             {placed.map(({ entry, start, end, lane, lanes }) => {
@@ -119,7 +121,7 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
                   borderLeftColor: clashing.has(entry.id) ? tokens.cardErrorText : colour.edge, borderWidth: clashing.has(entry.id) ? 1.5 : 0, borderColor: tokens.cardErrorText,
                 }]}>
                 <Text style={[styles.code, { color: colour.text }]} numberOfLines={entry.course_code ? 1 : 2} adjustsFontSizeToFit={!!entry.course_code} minimumFontScale={0.8}>{entry.course_code ?? entry.course_name}</Text>
-                {entry.location && <Text style={[styles.room, { color: mode === 'dark' ? colour.text : '#212529' }]} numberOfLines={2}>{entry.location}</Text>}
+                {entry.location && <Text style={[styles.room, { color: mode === 'dark' ? colour.text : '#212529' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{entry.location}</Text>}
               </Pressable>;
             })}
           </View>;
@@ -130,6 +132,8 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
 }
 
 const styles = StyleSheet.create({
+  // Any rounding left over is shared on both sides, so the grid stays centred.
+  centre: { flexGrow: 1, justifyContent: 'center' },
   grid: { borderWidth: 1, borderRadius: radius.radiusMd, overflow: 'hidden' },
   header: { flexDirection: 'row', borderBottomWidth: 1, paddingVertical: spacing.space2 },
   dayHeader: { alignItems: 'center', gap: spacing.space1, borderLeftWidth: StyleSheet.hairlineWidth },
@@ -140,7 +144,6 @@ const styles = StyleSheet.create({
   hour: { fontSize: 11, fontWeight: '600', textAlign: 'center', paddingTop: 4 },
   column: { borderLeftWidth: StyleSheet.hairlineWidth, position: 'relative' },
   cell: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  add: { width: 40, height: 40, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
   block: { position: 'absolute', borderRadius: 8, borderLeftWidth: 3, paddingHorizontal: 3, paddingVertical: 3, overflow: 'hidden' },
   code: { fontSize: 10.5, fontWeight: '800', lineHeight: 14, letterSpacing: -0.2 },
   room: { fontSize: 10, fontWeight: '600', lineHeight: 13, marginTop: 1 },

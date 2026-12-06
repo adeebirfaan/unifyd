@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SplitBillForm } from '@/components/finance/SplitBillForm';
 import type { SplitBillInput, SplitPersonInput, SplitSaveResult } from '@/components/finance/SplitBillForm';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { SPLIT_BILL_COLUMNS, recentParticipantNames } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
 import { supabase } from '@/lib/supabase';
@@ -137,7 +137,12 @@ export default function SplitBillEntryScreen() {
   const header = <>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
     <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{id ? t('split.edit') : t('split.create')}</Text>
-    {partial && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.partialSaveError')}</Text></View>}
+    {/* The one error notice left in Finance (2026-12-06): the success toast's look (white pill, round badge), but red and it
+        stays on the page until the student saves again. */}
+    {partial && <View testID="split-partial" style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert">
+      <View style={[styles.noticeBadge, { backgroundColor: tokens.cardErrorText }]}><Ionicons name="alert" size={15} color={colors.white} /></View>
+      <Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.partialSaveError')}</Text>
+    </View>}
   </>;
 
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -159,7 +164,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { flexGrow: 1, paddingHorizontal: spacing.space6 }, inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
   title: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
-  noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
+  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: 8, paddingLeft: 8, paddingRight: spacing.space4, borderRadius: 22, borderWidth: 1, marginBottom: spacing.space4 },
+  noticeBadge: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  noticeText: { ...typography.body, fontSize: 15, lineHeight: 20, fontWeight: '600', flex: 1 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 }, message: { ...typography.body, lineHeight: 23 },
 });

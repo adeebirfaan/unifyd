@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { buttonColors, buttonStyle } from '@/components/AppButton';
+import type React from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { radius, spacing, typography } from '@/constants/theme';
 import { useExpenseRecord } from '@/hooks/useExpenseRecord';
@@ -17,6 +18,11 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
+/**
+ * One expense (refined 2026-12-06, matching the split bill detail): Edit at the top right, a centred summary (category
+ * icon, big amount, title, then date / category / source chips), the note in its own card, and a quiet Delete at the end
+ * that still asks first (the shared `ConfirmDialog`). Queries and the delete are unchanged.
+ */
 export default function ExpenseDetailScreen() {
   const { id, budgetPeriod } = useLocalSearchParams<{ id?: string; budgetPeriod?: string }>();
   const { state, expense, reload } = useExpenseRecord(typeof id === 'string' ? id : undefined);
@@ -57,63 +63,67 @@ export default function ExpenseDetailScreen() {
 
   const amount = expense ? formatRinggit(Number(expense.amount)) : '';
   const date = expense ? formatExpenseDate(expense.expense_date, language) : '';
+  const period = budgetPeriod === 'weekly' ? 'weekly' : 'monthly';
+  const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
+  const chip = (icon: React.ComponentProps<typeof Ionicons>['name'], text: string, testID?: string) => <View testID={testID} style={[styles.chip, { backgroundColor: tokens.cardElevated }]}>
+    <Ionicons name={icon} size={15} color={tokens.brandCyan} /><Text style={[styles.chipText, { color: tokens.cardText }]} numberOfLines={1}>{text}</Text>
+  </View>;
 
   return <Screen>
-    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.heading, { color: tokens.screenText }]}>{t('expense.detailTitle')}</Text>
-    {state !== 'ready' || !expense ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+    <View style={styles.topRow}>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+      {state === 'ready' && expense && <Pressable testID="expense-edit" accessibilityRole="button" accessibilityLabel={t('expense.edit')} onPress={() => router.push({ pathname: '/edit-expense', params: { id: expense.id, budgetPeriod: period } })}
+        style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
+        <Ionicons name="create-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('expense.editShort')}</Text>
+      </Pressable>}
+    </View>
+    <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('expense.detailTitle')}</Text>
+    {state !== 'ready' || !expense ? <View style={[card, styles.stateCard]}>
       {state === 'loading' ? <><ActivityIndicator size="large" color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('expense.detailLoading')}</Text></> : <>
         <Ionicons name="alert-circle-outline" size={28} color={tokens.brandCyan} />
-        <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{state === 'notFound' ? t('expense.notFound') : t('expense.detailError')}</Text>
+        <Text style={[styles.title, { color: tokens.cardText }]}>{state === 'notFound' ? t('expense.notFound') : t('expense.detailError')}</Text>
         <View style={styles.fullWidth}><PrimaryButton onPress={() => { void reload(); }}>{t('wallet.retry')}</PrimaryButton></View>
       </>}
     </View> : <>
-      <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <View style={styles.categoryRow}>
-          <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={categoryIcons[expense.category]} size={25} color={tokens.brandCyan} /></View>
-          <Text style={[styles.category, { color: tokens.brandCyan }]}>{t(`expense.category.${expense.category}`)}</Text>
-        </View>
-        <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{expense.title}</Text>
+      <View testID="expense-summary" style={[card, styles.hero]}>
+        <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={categoryIcons[expense.category]} size={26} color={tokens.brandCyan} /></View>
         <FinanceNumber fit style={[styles.amount, { color: tokens.cardText }]}>{amount}</FinanceNumber>
-        <View style={[styles.divider, { backgroundColor: tokens.border }]} />
-        <View style={styles.infoRow}><Ionicons name="calendar-outline" size={20} color={tokens.brandCyan} /><Text style={[styles.infoText, { color: tokens.cardMutedText }]}>{date}</Text></View>
-        {expense.notes?.trim() ? <View style={styles.notes}><Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('expense.detailNotes')}</Text><Text style={[styles.noteText, { color: tokens.cardText }]}>{expense.notes.trim()}</Text></View> : null}
-        <Text style={[styles.source, { color: tokens.cardMutedText }]}>{expense.entry_source === 'ocr' ? t('expense.sourceOcr') : t('expense.sourceManual')}</Text>
-      </View>
-      <View style={styles.actions}>
-        <PrimaryButton onPress={() => router.push({ pathname: '/edit-expense', params: { id: expense.id, budgetPeriod: budgetPeriod === 'weekly' ? 'weekly' : 'monthly' } })}>{t('expense.edit')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}><Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('expense.delete')}</Text></Pressable>
-      </View>
-      <Modal visible={confirmVisible} transparent animationType="fade" onRequestClose={() => { if (!deleting) setConfirmVisible(false); }}>
-        <View style={styles.modalRoot}>
-          <Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={deleting} onPress={() => setConfirmVisible(false)} accessibilityLabel={t('expense.cancel')} />
-          <View style={[styles.dialog, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityViewIsModal>
-            <Text style={[styles.dialogTitle, { color: tokens.cardText }]}>{t('expense.deleteConfirmTitle')}</Text>
-            <Text style={[styles.dialogBody, { color: tokens.cardMutedText }]}>{t('expense.deleteConfirmBody', { title: expense.title, amount })}</Text>
-            {deleteError && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t('expense.deleteError')}</Text>}
-            <View style={styles.dialogActions}>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting }} disabled={deleting} onPress={() => setConfirmVisible(false)} style={[styles.dialogButton, { borderColor: tokens.border, borderWidth: 1, backgroundColor: tokens.cardElevated }]}><Text style={[styles.dialogButtonText, { color: tokens.cardText }]}>{t('expense.cancel')}</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting, busy: deleting }} disabled={deleting} onPress={() => { void confirmDelete(); }} style={[styles.dialogButton, { backgroundColor: tokens.destructiveBackground }]}>{deleting ? <ActivityIndicator color={tokens.destructiveForeground} /> : <Text style={[styles.dialogButtonText, { color: tokens.destructiveForeground }]}>{t('expense.delete')}</Text>}</Pressable>
-            </View>
-          </View>
+        <Text style={[styles.title, { color: tokens.cardText }]}>{expense.title}</Text>
+        <View style={styles.chips}>
+          {chip('calendar-outline', date)}
+          {chip(categoryIcons[expense.category], t(`expense.category.${expense.category}`))}
+          {chip(expense.entry_source === 'ocr' ? 'receipt-outline' : 'create-outline', expense.entry_source === 'ocr' ? t('expense.sourceOcr') : t('expense.sourceManual'), 'expense-source')}
         </View>
-      </Modal>
+      </View>
+      {expense.notes?.trim() ? <View style={card}><Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('expense.detailNotes')}</Text><Text style={[styles.noteText, { color: tokens.cardText }]}>{expense.notes.trim()}</Text></View> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('expense.delete')} onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
+        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('expense.delete')}</Text>
+      </Pressable>
+      <ConfirmDialog testID="expense-delete-dialog" visible={confirmVisible} busy={deleting} destructive error={deleteError ? t('expense.deleteError') : null}
+        title={t('expense.deleteConfirmTitle')} body={t('expense.deleteConfirmBody', { title: expense.title, amount })}
+        confirmLabel={t('expense.delete')} cancelLabel={t('expense.cancel')}
+        onConfirm={() => { void confirmDelete(); }} onCancel={() => { if (!deleting) setConfirmVisible(false); }} />
     </>}
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4, alignItems: 'flex-start' },
-  muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 }, iconWrap: { width: 52, height: 52, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' }, category: { ...typography.label },
-  amount: { ...typography.numeric, fontSize: 34 }, divider: { width: '100%', height: 1 }, infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 }, infoText: { ...typography.body },
-  notes: { gap: spacing.space2 }, label: { ...typography.label }, noteText: { ...typography.body, lineHeight: 23 }, source: { ...typography.label, marginTop: spacing.space2 },
-  actions: { gap: spacing.space3, marginTop: spacing.space6 }, fullWidth: { width: '100%' },
-  deleteButton: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4 }, deleteText: { ...typography.body, fontWeight: '700' },
-  modalRoot: { flex: 1, justifyContent: 'center', padding: spacing.space5 }, scrim: { ...StyleSheet.absoluteFill },
-  dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space4 },
-  dialogTitle: { ...typography.sectionTitle }, dialogBody: { ...typography.body, lineHeight: 23 }, error: { ...typography.label, lineHeight: 20 },
-  dialogActions: { flexDirection: 'row', gap: spacing.space3 }, dialogButton: { flex: 1, minHeight: 50, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space2 }, dialogButtonText: { ...typography.body, fontWeight: '700' },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.space3 },
+  back: { width: 44, height: 44, justifyContent: 'center' },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
+  textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.6 },
+  heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
+  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2, marginBottom: spacing.space3 },
+  stateCard: { alignItems: 'flex-start', gap: spacing.space4 },
+  hero: { alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space6 },
+  iconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.space1 },
+  amount: { ...typography.numeric, fontSize: 38, alignSelf: 'stretch', textAlign: 'center' },
+  title: { ...typography.sectionTitle, lineHeight: 27, textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.space2, marginTop: spacing.space2 },
+  chip: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, maxWidth: '100%' },
+  chipText: { ...typography.label, fontWeight: '600', flexShrink: 1 },
+  muted: { ...typography.body }, label: { ...typography.label }, noteText: { ...typography.body, lineHeight: 23 },
+  delete: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space4 },
+  deleteText: { ...typography.body, fontWeight: '600' },
+  fullWidth: { width: '100%' },
 });

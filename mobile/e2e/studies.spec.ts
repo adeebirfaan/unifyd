@@ -43,6 +43,8 @@ async function mockStudies(page: Page, data: Data) {
     id: id(200), academic_session: '2026/2027', semester: 1, student_semester_course_id: null, course_code: 'BCS3153', course_name: 'SOFTWARE EVOLUTION & MAINTENANCE',
     day_of_week: tomorrowWeekday(), start_time: '08:00:00', end_time: '09:50:00', location: 'BZ-01-112', section_label: null, entry_source: 'manual',
   }] : []));
+  // Study time reads synced Focus rounds; none here, so the card shows its calm empty state.
+  await page.route('**/rest/v1/focus_sessions*', (route) => route.request().method() === 'GET' ? json(route, []) : route.fallback());
   // The semester last chosen in My semester lives in AsyncStorage (localStorage on the web).
   await page.addInitScript(({ key, value }) => { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); },
     { key: `unifyd:semester-choice:${userId}`, value: data.choice ? JSON.stringify({ academicSession: '2026/2027', semester: 1 }) : '' });
@@ -74,7 +76,7 @@ const sample: Task[] = [
   { title: 'Overdue oldest', priority: 'low', deadline: at(-48 * HOUR) },
 ];
 
-test('five icon shortcuts in a balanced 3 + 2 grid open their screens', async ({ page }) => {
+test('four round shortcuts in one row open their screens', async ({ page }) => {
   await mockStudies(page, { tasks: sample, choice: true, courses: [{ code: 'BCS3153', name: 'Software Evolution', credits: 3 }], classes: true });
   await openStudies(page);
   await expect(page.getByText('Keep assignments and deadlines in view.')).toHaveCount(0);
@@ -104,25 +106,34 @@ test('priority tasks follow the rules, show at most five incomplete tasks, and V
   const names = await titles.evaluateAll((nodes) => nodes.map((node) => (node.getAttribute('aria-label') ?? '').replace(/^Open task (.*?)\. .*$/, '$1')));
   expect(names).toEqual(['Overdue oldest', 'Overdue recent', 'Due later today', 'High in 3 days', 'High in 5 days']);
   await expect(list).not.toContainText('Done essay');
-  // Statuses are written out, never colour alone; every row shows its priority.
-  await expect(list.getByText('Overdue', { exact: true })).toHaveCount(2);
-  await expect(list.getByText('Due today', { exact: true })).toHaveCount(1);
-  await expect(list.getByText('High', { exact: true })).toHaveCount(3);
+  // Rows are two lines (title; subject · due) with a priority strip; due words are written out and the priority is read aloud.
+  await expect(list.getByRole('button', { name: /^Open task .*Overdue/ })).toHaveCount(2);
+  await expect(list.getByRole('button', { name: /^Open task .*Due today, / })).toHaveCount(1);
+  await expect(list.getByRole('button', { name: /^Open task .*High priority/ })).toHaveCount(3);
+  await expect(list.getByText(/^Overdue/).first()).toBeVisible();
 
   await expect(visible(page, 'view-all-tasks')).toHaveText(/View all \(8\)/);
   await visible(page, 'view-all-tasks').click();
   const sheet = page.getByTestId('all-tasks-sheet');
   await expect(sheet.getByRole('heading', { name: 'All tasks' })).toBeVisible();
-  await expect(sheet).toContainText('8 tasks');
+  await expect(sheet.getByTestId('all-tasks-count')).toHaveText('8 tasks');
   await expect(sheet.getByText('To do (7)')).toBeVisible();
   await expect(sheet.getByText('Completed (1)')).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(8);
   await expect(sheet.getByRole('button', { name: 'Reopen task Done essay' })).toBeVisible();
+  // Search and the time chips narrow the list (2026-12-06); both reset when the sheet opens again.
+  await sheet.getByTestId('all-tasks-search').fill('high in');
+  await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(2);
+  await sheet.getByTestId('all-tasks-search-clear').click();
+  await sheet.getByTestId('all-tasks-filter-overdue').click();
+  await expect(sheet.getByTestId('all-tasks-filter-overdue')).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(2);
+  await sheet.getByTestId('all-tasks-filter-all').click();
   await sheet.getByTestId('all-tasks-close').click();
   await expect(page.getByTestId('all-tasks-sheet')).toHaveCount(0);
 });
 
-test('Academic focus leads the Studies deck on the brand gradient; cards change in one stable place, above the shortcuts', async ({ page }) => {
+test('the Studies deck: Tasks on the gradient with a hint, then Today and Study time in one stable place, above the shortcuts', async ({ page }) => {
   test.skip(left < 3, 'too close to midnight for a due-today task');
   await mockStudies(page, { tasks: sample, choice: true, classes: true, courses: [{ code: 'BCS3153', name: 'Software Evolution', credits: 3 }, { code: null, name: 'Malay for Communication', credits: null }] });
   await openStudies(page);
@@ -138,52 +149,48 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   expect(quickBox.y).toBeGreaterThan(dotBox.y + dotBox.height - 1);
   expect(priorityBox.y).toBeGreaterThan(quickBox.y + quickBox.height - 1);
 
-  // Card 1 (default): Academic focus from the real tasks, on the gradient, with the guide.
+  // Card 1 (default): Next up, the urgent counts, this week's progress, and a hint naming the cards behind.
   await frontCard(page, 'Academic focus');
   const focus = visible(page, 'studies-focus');
+  await expect(focus.getByTestId('studies-next-task')).toHaveAttribute('aria-label', /^Next up: Overdue oldest\./);
   await expect(focus.getByTestId('studies-focus-overdue')).toHaveAttribute('aria-label', 'Overdue: 2');
   await expect(focus.getByTestId('studies-focus-today')).toHaveAttribute('aria-label', 'Due today: 1');
-  await expect(focus.getByTestId('studies-focus-upcoming')).toHaveAttribute('aria-label', 'Upcoming: 4');
-  await expect(focus.getByTestId('studies-progress')).toHaveText('1 of 8 tasks completed');
+  await expect(focus.getByTestId('studies-focus-upcoming')).toHaveAttribute('aria-label', 'Next 7 days: 4');
+  await expect(focus.getByTestId('studies-progress')).toHaveText(/due this week done|Nothing due this week/);
   expect(await card('tasks').evaluate((node) => [...node.querySelectorAll('div')].some((el) => getComputedStyle(el).backgroundImage.includes('linear-gradient')))).toBe(true);
-  // The tab row names every card, so there is no swipe guide (2026-12-06).
-  await expect(page.getByTestId('studies-deck-hint')).toHaveCount(0);
-  await expect(dot(page, 'Academic focus')).toHaveText('Tasks');
-  await page.waitForTimeout(700); // let the deck finish sizing to its tallest card
+  await expect(visible(page, 'studies-deck-hint')).toHaveAttribute('aria-label', 'Swipe for Today · Study time');
+  await page.waitForTimeout(700); // let the deck finish sizing
   const first = (await card('tasks').boundingBox())!;
   const layout = await below();
 
   // No cards are stacked above the front card (owner decision 2026-12-06): the Today card waits exactly behind it.
   const waiting = (await card('today').boundingBox())!;
   expect(Math.abs(waiting.y - first.y)).toBeLessThan(1);
-  // The Today tab brings Today forward in exactly the same place; nothing below moves.
-  await dot(page, 'Today').click();
+  // The hint brings Today forward in exactly the same place; nothing below moves. No class today: the next one.
+  await visible(page, 'studies-deck-hint').click();
   await frontCard(page, 'Today');
   await page.waitForTimeout(700);
-  await expect(visible(page, 'planner-next-class')).toContainText('BCS3153 · SOFTWARE EVOLUTION & MAINTENANCE');
-  await expect(visible(page, 'planner-next-class')).toContainText('Tomorrow, 08:00–09:50');
-  await expect(visible(page, 'planner-next-class')).toContainText('BZ-01-112');
-  await expect(visible(page, 'planner-next-class')).not.toContainText('Starts in');
+  const today = visible(page, 'planner-next-class');
+  await expect(today).toContainText('No classes today.');
+  await expect(today.getByLabel(/^Next class: BCS3153 · SOFTWARE EVOLUTION & MAINTENANCE, Tomorrow, 08:00–09:50, BZ-01-112$/)).toBeVisible();
   const same = (box: { x: number; y: number; width: number; height: number }) => { for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box[key] - first[key])).toBeLessThan(1); };
   same((await card('today').boundingBox())!);
   expect(await below()).toEqual(layout);
 
-  // A swipe brings Semester forward: subject count, session, and honest credits.
+  // A swipe brings Study time forward: no rounds yet, so a calm note and a way into Focus.
   const deck = visible(page, 'studies-deck');
   const box = (await deck.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(box.width, 0);
   await page.waitForTimeout(700);
-  await frontCard(page, 'Semester');
-  const semester = visible(page, 'studies-semester');
-  await expect(semester).toContainText('2 subjects');
-  await expect(semester).toContainText('2026/2027 · Semester 1');
-  await expect(semester.getByTestId('studies-credits')).toHaveText('Credits not verified');
-  same((await card('semester').boundingBox())!);
+  await frontCard(page, 'Study time');
+  const study = visible(page, 'studies-study');
+  await expect(study).toContainText('No focus time this week yet');
+  same((await card('study').boundingBox())!);
   expect(await below()).toEqual(layout);
   await expect(page.getByText('Back to overview', { exact: true })).toHaveCount(0);
-  await semester.getByRole('button', { name: 'View subjects' }).click();
-  await expect(page).toHaveURL(/\/my-semester/);
+  await study.getByTestId('studies-start-focus').click();
+  await expect(page).toHaveURL(/\/focus/);
   await page.goBack();
 
   // The dots stay the keyboard and screen-reader way to change cards.
@@ -192,17 +199,14 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   await expect(page.getByRole('button', { name: /^Studies card \d of 3:/ }).filter({ visible: true })).toHaveCount(3);
 });
 
-test('no tasks, no timetable, and no semester stay calm and usable', async ({ page }) => {
+test('no tasks, no timetable, and no focus time stay calm and usable', async ({ page }) => {
   await mockStudies(page, {});
   await openStudies(page);
   await expect(visible(page, 'priority-empty')).toContainText('No tasks yet.');
   await expect(visible(page, 'view-all-tasks')).toHaveCount(0);
-  await expect(visible(page, 'studies-focus')).toContainText('No tasks yet.');
-  await dot(page, 'Semester').click();
-  await expect(visible(page, 'studies-semester')).toContainText('No subjects selected yet');
-  await visible(page, 'studies-semester').getByRole('button', { name: 'Choose subjects' }).click();
-  await expect(page).toHaveURL(/\/my-semester/);
-  await page.goBack();
+  await expect(visible(page, 'studies-focus')).toContainText('Nothing to track yet');
+  await dot(page, 'Study time').click();
+  await expect(visible(page, 'studies-study')).toContainText('No focus time this week yet');
   await dot(page, 'Today').click();
   await expect(visible(page, 'planner-next-class')).toContainText('No upcoming classes in your timetable');
   await visible(page, 'planner-next-class').getByRole('button', { name: 'View timetable' }).click();
@@ -239,12 +243,12 @@ test('Light mode, a 320 px phone, and Reduce Motion keep the page readable and i
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
-  // Secondary cards are white (Light only since 2026-12-06); under Reduce Motion a tab switches cards at once.
+  // The back cards sit on blue shades (Today on Navy, 2026-12-06); under Reduce Motion a dot switches cards at once.
   await dot(page, 'Today').click();
   await frontCard(page, 'Today');
   const surface = await visible(page, 'studies-deck-card-today').evaluate((node) => [...node.querySelectorAll('div')].map((el) => getComputedStyle(el).backgroundColor).find((colour) => colour !== 'rgba(0, 0, 0, 0)'));
-  expect(surface).toBe('rgb(255, 255, 255)');
-  await dot(page, 'Semester').click();
-  await frontCard(page, 'Semester');
-  await expect(visible(page, 'studies-semester')).toContainText('1 subject');
+  expect(surface).toBe('rgb(15, 46, 107)');
+  await dot(page, 'Study time').click();
+  await frontCard(page, 'Study time');
+  await expect(visible(page, 'studies-study')).toContainText('No focus time this week yet');
 });

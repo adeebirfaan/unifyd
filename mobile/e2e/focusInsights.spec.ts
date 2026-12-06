@@ -91,11 +91,13 @@ test('figures use recorded focus time only, by the local day each round ended, w
   expect(await label(page, 'focus-day-2026-10-18')).toBe('Sunday: 0 min');
   await expect(visible(page, 'focus-week')).toContainText('2 h 5 min');
 
-  // Subjects over the last 30 days, by saved label (a deleted subject keeps its name), adding up to 100%.
+  // Subjects over the last 30 days, by saved label (a deleted subject keeps its name), adding up to 100%: the top 3, then the rest as Other.
   const subjects = await visible(page, 'focus-subjects').getByTestId('focus-subject-row').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
-  expect(subjects).toEqual(['General study: 1 h 5 min, 43%', 'BCS3153 — Software Evolution: 35 min, 23%', 'Deleted subject: 25 min, 17%', 'Last week: 25 min, 17%']);
+  expect(subjects).toEqual(['General study: 1 h 5 min, 43%', 'BCS3153 — Software Evolution: 35 min, 23%', 'Deleted subject: 25 min, 17%', 'Other subjects: 25 min, 17%']);
 
-  // History: newest first, device round marked, completed/partial in words, task shown.
+  // History: newest first, device round marked, completed/partial in words, task shown. 5 rows until Show more.
+  await expect(visible(page, 'focus-history').getByTestId('focus-history-row')).toHaveCount(5);
+  await visible(page, 'focus-history-show-more').click();
   const history = await visible(page, 'focus-history').getByTestId('focus-history-row').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   expect(history).toHaveLength(6);
   expect(history[0]).toMatch(/^General study, Thu, 15 Oct.*8:15.*, 15 min, Completed, On this device$/);
@@ -111,7 +113,7 @@ test('no rounds yet: calm zero figures, no percentages, and empty chart and hist
   await openInsights(page);
   expect(await label(page, 'focus-today')).toBe('Today, 0 min');
   expect(await label(page, 'focus-rounds')).toBe('Rounds this week, 0, 0 completed · 0 partial');
-  await expect(visible(page, 'focus-week')).toContainText('No focus time this week yet.');
+  await expect(visible(page, 'focus-week')).toContainText('0 min');
   await expect(visible(page, 'focus-subjects')).toContainText('No focus time in the last 30 days.');
   await expect(visible(page, 'focus-subjects').getByTestId('focus-subject-row')).toHaveCount(0);
   await expect(visible(page, 'focus-history-empty')).toContainText('No focus rounds yet.');
@@ -130,12 +132,16 @@ test('when synced history cannot load, rounds on this device still show, with a 
   expect(history).toEqual([expect.stringMatching(/^BCS2243 — Database Systems, Quiz prep, .*, 12 min, Partial, On this device$/)]);
 });
 
-test('history loads 20 rounds at a time, newest first, without repeats', async ({ page }) => {
+test('history shows 5 rounds, then loads 20 at a time, newest first, without repeats', async ({ page }) => {
   const rows = Array.from({ length: 25 }, (_, index) => row({ subject_label: `Subject ${index + 1}`, ended_at: new Date(NOW.getTime() - (index + 1) * 3_600_000).toISOString() }));
   await mockInsights(page, rows);
   await openInsights(page);
   const items = visible(page, 'focus-history').getByTestId('focus-history-row');
+  await expect(items).toHaveCount(5);
+  await expect(visible(page, 'focus-history-more')).toHaveCount(0);
+  await visible(page, 'focus-history-show-more').click();
   await expect(items).toHaveCount(20);
+  await expect(visible(page, 'focus-history-show-more')).toHaveCount(0);
   await expect(items.first()).toHaveAttribute('aria-label', /^Subject 1,/);
   await visible(page, 'focus-history-more').click();
   await expect(items).toHaveCount(25);

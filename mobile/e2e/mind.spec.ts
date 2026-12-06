@@ -69,8 +69,9 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await page.unroute('**/rest/v1/mood_entries*', failSave);
 
     await page.getByRole('button', { name: 'Save check-in' }).click();
-    await expect(page.getByText('Check-in saved.')).toBeVisible();
-    await expect(page.getByTestId('mind-add-note')).toBeVisible();
+    // Wellbeing polish: a toast confirms, and the card shows "Checked in at …" with the follow-up until Check in again.
+    await expect(page.getByTestId('mind-toast')).toContainText('Check-in saved.');
+    await expect(page.getByTestId('mind-checked-in')).toContainText('Checked in at');
     // History has its own page, opened from the History shortcut (Mind revamp).
     await page.getByTestId('mind-history').click();
     await expect(page.getByText(`${prefix} first`)).toBeVisible();
@@ -85,6 +86,8 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     } finally { await client.auth.signOut(); }
 
     await page.getByRole('button', { name: 'Go back' }).last().click();
+    await page.getByTestId('mind-checkin-again').click();
+    await expect(page.getByTestId('mind-add-note')).toBeVisible();
     await page.getByRole('radio', { name: 'Mood: Very good' }).click();
     await page.getByRole('radio', { name: 'Stress: Low' }).click();
     await page.getByRole('button', { name: 'Save check-in' }).click();
@@ -94,7 +97,7 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     const secondRow = page.locator(`[data-testid="mind-entry-${secondId}"]`);
     await expect(secondRow).toBeVisible();
     await expect(page.locator('[data-testid^="mind-entry-"]').first()).toHaveAttribute('data-testid', `mind-entry-${secondId}`);
-    await expect(secondRow.getByText('Mood: Very good')).toBeVisible();
+    await expect(secondRow).toHaveAttribute('aria-label', /mood Very good, stress Low\. Edit check-in$/);
     const secondClient = await testClient();
     try {
       const second = await secondClient.client.from('mood_entries').select('mood_level,stress_level,note')
@@ -103,8 +106,13 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
       expect(second.data).toMatchObject({ mood_level: 5, stress_level: 2, note: null });
     } finally { await secondClient.client.auth.signOut(); }
 
-    await secondRow.getByRole('button', { name: 'Delete check-in' }).click();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    // Delete lives in the edit sheet (tap the row) and is confirmed inside it.
+    const sheet = page.getByTestId('mind-edit-sheet');
+    await secondRow.click();
+    await sheet.getByTestId('mind-edit-delete').click();
+    await expect(sheet.getByTestId('mind-delete-confirm')).toContainText('Delete this check-in?');
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet.getByTestId('mind-delete-confirm')).toHaveCount(0);
     expect(deleteRequests).toBe(0);
     await expect(secondRow).toBeVisible();
 
@@ -113,14 +121,14 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
       else await route.continue();
     };
     await page.route('**/rest/v1/mood_entries*', failDelete);
-    await secondRow.getByRole('button', { name: 'Delete check-in' }).click();
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(page.getByText('We could not delete this check-in. Please try again.')).toBeVisible();
+    await sheet.getByTestId('mind-edit-delete').click();
+    await sheet.getByTestId('mind-delete-yes').click();
+    await expect(sheet.getByText('We could not delete this check-in. Please try again.')).toBeVisible();
     await expect(secondRow).toBeVisible();
     await page.unroute('**/rest/v1/mood_entries*', failDelete);
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await sheet.getByTestId('mind-delete-yes').click();
     await expect(secondRow).toHaveCount(0);
-    await expect(page.getByText('Check-in deleted.')).toBeVisible();
+    await expect(page.getByTestId('mind-history-toast')).toContainText('Check-in deleted.');
   } finally { await cleanup(); }
 });
 
@@ -177,16 +185,18 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   stage = 'single';
   await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
-  await expect(page.getByTestId('mind-week-count')).toHaveAttribute('aria-label', 'Check-ins: 1');
-  await expect(page.getByTestId('mind-week-mood')).toHaveAttribute('aria-label', 'Average mood: 2.0');
+  // The week shows words; the averages are read aloud only (Wellbeing polish).
+  await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Low, average 2.0 out of 5. Stress Very high, average 5.0 out of 5. 1 check-in on 1 of 7 days.');
+  await expect(page.getByTestId('mind-week-mood')).toHaveText('Low');
   await expect(page.getByTestId('mind-week-comparison')).toHaveCount(0);
 
   stage = 'populated';
   await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
-  await expect(page.getByTestId('mind-week-count')).toHaveAttribute('aria-label', 'Check-ins: 3');
-  await expect(page.getByTestId('mind-week-mood')).toHaveAttribute('aria-label', 'Average mood: 3.7');
-  await expect(page.getByTestId('mind-week-stress')).toHaveAttribute('aria-label', 'Average stress: 3.0');
+  await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Good, average 3.7 out of 5. Stress Moderate, average 3.0 out of 5. 3 check-ins on 2 of 7 days.');
+  await expect(page.getByTestId('mind-week-mood')).toHaveText('Good');
+  await expect(page.getByTestId('mind-week-stress')).toHaveText('Stress: Moderate');
+  await expect(page.getByTestId('mind-week-count')).toHaveText('3 check-ins · 2 of 7 days');
   await expect(page.getByTestId('mind-week-comparison')).toHaveText('Mood is higher. Stress is lower.');
   await expect(daily.getByTestId('mind-trend-day-6')).toHaveAttribute('aria-label', /average mood 3\.0 out of 5; average stress 4\.0 out of 5/);
   await expect(daily.getByTestId('mind-trend-day-5')).toHaveAttribute('aria-label', /no check-ins/);
@@ -241,7 +251,8 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     await expect(row.getByText(`${prefix} edit original`)).toBeVisible();
 
     // The sheet opens with the saved values; cancelling sends nothing.
-    await row.getByRole('button', { name: 'Edit check-in' }).click();
+    // Tapping the row opens the edit sheet (Wellbeing polish).
+    await row.click();
     const sheet = page.getByTestId('mind-edit-sheet');
     await expect(sheet.getByRole('radio', { name: 'Mood: Low' })).toHaveAttribute('aria-checked', 'true');
     await expect(sheet.getByRole('radio', { name: 'Stress: High' })).toHaveAttribute('aria-checked', 'true');
@@ -251,7 +262,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     expect(patches).toHaveLength(0);
 
     // A failed save keeps the sheet and the student's changes.
-    await row.getByRole('button', { name: 'Edit check-in' }).click();
+    await row.click();
     await sheet.getByRole('radio', { name: 'Mood: Good' }).click();
     await sheet.getByRole('radio', { name: 'Stress: Low' }).click();
     await sheet.getByRole('textbox', { name: 'Private note (optional)' }).fill(`  ${prefix} edit updated  `);
@@ -266,9 +277,8 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     await page.unroute('**/rest/v1/mood_entries*', failUpdate);
 
     await sheet.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText('Check-in updated.')).toBeVisible();
-    await expect(row.getByText('Mood: Good')).toBeVisible();
-    await expect(row.getByText('Stress: Low')).toBeVisible();
+    await expect(page.getByTestId('mind-history-toast')).toContainText('Check-in updated.');
+    await expect(row).toHaveAttribute('aria-label', /mood Good, stress Low\. Edit check-in$/);
     await expect(row.getByText(`${prefix} edit updated`)).toBeVisible();
 
     const check = await testClient();
@@ -278,7 +288,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
       expect(saved.data).toEqual({ ...original, mood_level: 4, stress_level: 2, note: `${prefix} edit updated` });
 
       // Clearing the note stores no note rather than an empty string.
-      await row.getByRole('button', { name: 'Edit check-in' }).click();
+      await row.click();
       await sheet.getByRole('textbox', { name: 'Private note (optional)' }).fill('   ');
       await sheet.getByRole('button', { name: 'Save changes' }).click();
       await expect(row.getByText(`${prefix} edit updated`)).toHaveCount(0);

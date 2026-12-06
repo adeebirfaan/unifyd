@@ -68,35 +68,67 @@ async function signInToMind(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 }
 
-// Wellbeing Phase 2 (SRS-FR-1102): one minute of 4 s in / 6 s out, stop any time, nothing sent.
-test('Breathing break guides, stops, and finishes after one minute', async ({ page }) => {
+// Wellbeing Phase 2 (SRS-FR-1102), revised 2026-12-07: patterns with pauses, 1/3/5 minutes, a 3 s "Get ready", a
+// count that goes up, stop any time, nothing sent. The choice is kept on the device only.
+const clearBreathingPrefs = (page: import('@playwright/test').Page) => page.evaluate(() => {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('unifyd:breathing:')) localStorage.removeItem(key);
+});
+
+test('Breathing break offers patterns and lengths, guides with pauses, stops, and finishes', async ({ page }) => {
   const sideTraffic: string[] = [];
   page.on('request', (request) => { if (request.url().includes('/api/')) sideTraffic.push(request.url()); });
   await signInToMind(page);
+  await clearBreathingPrefs(page);
 
   const entry = page.getByTestId('mind-breathing');
   await expect(entry).toContainText('Breathe');
   await entry.click();
   await expect(page.getByRole('heading', { name: 'Breathing break' })).toBeVisible();
-  await expect(page.getByText('One minute. Stop any time.')).toBeVisible();
+  await expect(page.getByText('Pick a pattern. Stop any time.')).toBeVisible();
   await expect(page.getByText('A short pause, not a treatment.')).toBeVisible();
 
-  // Real time: starts breathing in, turns to breathing out after 4 s, and Stop returns to Start.
+  // Calm and 1 minute by default; a choice shows its steps and is remembered on this device.
+  await expect(page.getByTestId('breathing-pattern-calm')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('breathing-length-1')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('breathing-steps')).toHaveText('In 4 · Hold 2 · Out 6 · Rest 2');
+  await page.getByTestId('breathing-pattern-deep').click();
+  await expect(page.getByTestId('breathing-steps')).toHaveText('In 4 · Hold 7 · Out 8');
+  await page.getByTestId('breathing-length-5').click();
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).find(([key]) => key.startsWith('unifyd:breathing:'))?.[1] ?? null))
+    .toBe(JSON.stringify({ pattern: 'deep', length: 5, haptics: true }));
+  await page.getByTestId('breathing-vibration').click();
+  await expect(page.getByTestId('breathing-vibration')).toHaveAttribute('aria-checked', 'false');
+  await page.getByTestId('breathing-pattern-calm').click();
+  await page.getByTestId('breathing-length-1').click();
+
+  // Real time: Get ready, then breathe in counting up, then hold, and Stop returns to the choices.
   await page.getByTestId('breathing-start').click();
-  await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in');
-  await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe out', { timeout: 6000 });
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Get ready');
+  await expect(page.getByText('Sit comfortably. Relax your shoulders.')).toBeVisible();
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in', { timeout: 5000 });
+  await expect(page.getByTestId('breathing-count')).toHaveText('1');
+  await expect(page.getByTestId('breathing-left')).toContainText('left');
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Hold', { timeout: 6000 });
   await page.getByTestId('breathing-stop').click();
   await expect(page.getByTestId('breathing-start')).toHaveText('Start');
+  await expect(page.getByTestId('breathing-pattern')).toBeVisible();
 
-  // Fake clock for the full minute.
+  // Fake clock for a whole Calm minute: 3 s lead-in + 4 cycles of 14 s.
   await page.clock.install();
   await page.getByTestId('breathing-start').click();
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Get ready');
+  await page.clock.runFor(4_000);
   await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in');
-  await page.clock.runFor(61_000);
+  await page.clock.runFor(12_000); // 16 s: 13 s of breathing = in 4, hold 2, out 6, then rest
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Rest');
+  await page.clock.runFor(44_000); // past 59 s
   await expect(page.getByTestId('breathing-phase')).toHaveText('Done');
-  await expect(page.getByText('Take your time.')).toBeVisible();
+  await expect(page.getByText('Notice how you feel.')).toBeVisible();
   await expect(page.getByTestId('breathing-start')).toHaveText('Again');
+  await page.getByTestId('breathing-close').click();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
   expect(sideTraffic).toEqual([]);
+  await clearBreathingPrefs(page);
 });
 
 test('Breathing break keeps the circle still under Reduce Motion', async ({ page }) => {
@@ -104,7 +136,7 @@ test('Breathing break keeps the circle still under Reduce Motion', async ({ page
   await signInToMind(page);
   await page.getByTestId('mind-breathing').click();
   await page.getByTestId('breathing-start').click();
-  await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in');
+  await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in', { timeout: 5000 });
   const circle = page.getByTestId('breathing-circle');
   const first = await circle.evaluate((element) => getComputedStyle(element).transform);
   await page.waitForTimeout(1500);
@@ -112,9 +144,10 @@ test('Breathing break keeps the circle still under Reduce Motion', async ({ page
   await page.getByTestId('breathing-stop').click();
 });
 
-// Wellbeing Phase 3 (SRS-FR-1103): after a save, an optional card offers breathing and two tips.
+// Wellbeing Phase 3 (SRS-FR-1103): after a save, the check-in card shows "Checked in", breathing and two tips, until
+// Check in again (Wellbeing polish 2026-12-07).
 // The insert is mocked so no real check-in rows are written.
-test('After a check-in, a dismissible card offers breathing and two tips', async ({ page }) => {
+test('After a check-in, the card offers breathing and two tips until Check in again', async ({ page }) => {
   await page.route('**/rest/v1/mood_entries*', async (route) => {
     if (route.request().method() === 'POST') await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: '00000000-0000-4000-8000-00000000e2e3' }) });
     else await route.continue();
@@ -126,12 +159,13 @@ test('After a check-in, a dismissible card offers breathing and two tips', async
   await page.getByRole('radio', { name: 'Mood: Low', exact: true }).click();
   await page.getByRole('radio', { name: 'Stress: High', exact: true }).click();
   await page.getByRole('button', { name: 'Save check-in' }).click();
-  await expect(page.getByText('Check-in saved.')).toBeVisible();
+  await expect(page.getByTestId('mind-toast')).toContainText('Check-in saved.');
   const card = page.getByTestId('mind-after-checkin');
+  await expect(page.getByTestId('mind-checkin').getByTestId('mind-after-checkin')).toBeVisible();
   await expect(card).toContainText('Take a breath?');
   await expect(card).toContainText('Talk to someone you trust.');
   await expect(card).toContainText('Make time to rest and sleep.');
-  await card.getByTestId('mind-after-dismiss').click();
+  await card.getByTestId('mind-checkin-again').click();
   await expect(card).toHaveCount(0);
 
   // A calm check-in: everyday tips, no breathing invitation.
@@ -141,14 +175,15 @@ test('After a check-in, a dismissible card offers breathing and two tips', async
   await expect(card).toContainText('Drink water and eat a proper meal.');
   await expect(card.getByTestId('mind-after-breathe')).toHaveCount(0);
 
-  // Start opens the breathing break and the card goes away.
+  // Start opens the breathing break; coming back, the "Checked in" card is still there.
+  await card.getByTestId('mind-checkin-again').click();
   await page.getByRole('radio', { name: 'Mood: Neutral', exact: true }).click();
   await page.getByRole('radio', { name: 'Stress: Moderate', exact: true }).click();
   await page.getByRole('button', { name: 'Save check-in' }).click();
   await card.getByTestId('mind-after-breathe').click();
   await expect(page.getByRole('heading', { name: 'Breathing break' })).toBeVisible();
   await page.getByRole('button', { name: 'Go back' }).last().click();
-  await expect(page.getByTestId('mind-after-checkin')).toHaveCount(0);
+  await expect(page.getByTestId('mind-checked-in')).toContainText('Checked in at');
 });
 
 // Wellbeing Phase 4 (SRS-FR-1104): a Home invite at most once per local day, only with no check-in today.
@@ -214,11 +249,12 @@ test('How have you been: calm and help outcomes, with nothing saved or sent', as
 
   const feelings = ['Hard to relax', 'Feeling low', 'Worried or panicky', 'No energy or interest', 'Hard to sleep'];
   const question = page.getByTestId('reflect-question');
-  await expect(question).toContainText('1 of 5');
+  // Progress is dots; the words are its accessible name (Wellbeing polish).
+  await expect(page.getByTestId('reflect-progress')).toHaveAttribute('aria-label', '1 of 5');
   await expect(question).toContainText(feelings[0]);
   await page.getByTestId('reflect-answer-sometimes').click();
   // Back keeps the earlier answer selected.
-  await expect(question).toContainText('2 of 5');
+  await expect(page.getByTestId('reflect-progress')).toHaveAttribute('aria-label', '2 of 5');
   await page.getByTestId('reflect-back').click();
   await expect(question).toContainText(feelings[0]);
   await expect(page.getByTestId('reflect-answer-sometimes')).toHaveAttribute('aria-checked', 'true');

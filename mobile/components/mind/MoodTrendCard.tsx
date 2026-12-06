@@ -34,12 +34,13 @@ export function MoodTrendCard({ period, onPeriodChange, state, trend, onRetry }:
   return <View testID="mind-trend-card" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <View style={styles.top}>
       <Text style={[styles.count, { color: tokens.cardMutedText }]}>{state === 'ready' && trend?.count ? t(trend.count === 1 ? 'mind.oneCheckIn' : 'mind.manyCheckIns', { count: trend.count }) : ''}</Text>
-      <View style={styles.periods}>{([7, 30] as const).map((option) => <Pressable
+      {/* One segmented pill, as History's Check-ins | Trends switch (Wellbeing polish 2026-12-07). */}
+      <View style={[styles.periods, { backgroundColor: tokens.cardElevated }]}>{([7, 30] as const).map((option) => <Pressable
         key={option} accessibilityRole="button" accessibilityState={{ selected: period === option }}
         accessibilityLabel={t(option === 7 ? 'mind.sevenDays' : 'mind.thirtyDays')}
         onPress={() => onPeriodChange(option)}
-        style={[styles.periodButton, { borderColor: period === option ? tokens.brandCyan : tokens.border, backgroundColor: tokens.cardElevated }]}
-      ><Text style={[styles.periodText, { color: period === option ? tokens.brandCyan : tokens.cardText }]}>{t(option === 7 ? 'mind.sevenDays' : 'mind.thirtyDays')}</Text></Pressable>)}</View>
+        style={[styles.periodButton, period === option && { backgroundColor: tokens.cardBackground }]}
+      ><Text style={[styles.periodText, { color: period === option ? tokens.pageAccent : tokens.cardMutedText }]}>{t(option === 7 ? 'mind.sevenDays' : 'mind.thirtyDays')}</Text></Pressable>)}</View>
     </View>
     {state === 'loading' ? <View style={styles.state}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('mind.trendLoading')}</Text></View>
       : state === 'error' ? <View style={styles.state}><Text style={[styles.body, { color: tokens.cardText }]}>{t('mind.trendError')}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={[styles.retry, { borderColor: tokens.border }]}><Text style={[styles.periodText, { color: tokens.cardText }]}>{t('mind.retry')}</Text></Pressable></View>
@@ -69,7 +70,7 @@ export function MoodTrendCard({ period, onPeriodChange, state, trend, onRetry }:
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 }, count: { ...typography.label, flex: 1 },
-  periods: { flexDirection: 'row', gap: spacing.space2 }, periodButton: { minHeight: 36, borderWidth: 1, borderRadius: radius.radiusFull, justifyContent: 'center', paddingHorizontal: spacing.space3 }, periodText: { ...typography.label },
+  periods: { flexDirection: 'row', borderRadius: radius.radiusFull, padding: 3 }, periodButton: { minHeight: 44, minWidth: 72, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space3 }, periodText: { ...typography.label, fontWeight: '700' },
   state: { gap: spacing.space3, alignItems: 'flex-start', paddingVertical: spacing.space2 }, body: { ...typography.body, lineHeight: 22 }, small: { ...typography.label, lineHeight: 19 }, retry: { minHeight: 44, borderWidth: 1, borderRadius: radius.radiusMd, justifyContent: 'center', paddingHorizontal: spacing.space4 },
   metrics: { flexDirection: 'row', gap: spacing.space3 }, metric: { flex: 1, minWidth: 0, borderRadius: radius.radiusMd, padding: spacing.space3, gap: spacing.space1 }, metricHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, metricLabel: { ...typography.label, flexShrink: 1 }, metricValue: { ...typography.numeric },
   comparison: { borderTopWidth: 1, paddingTop: spacing.space3, gap: spacing.space1 }, comparisonTitle: { ...typography.label },

@@ -134,7 +134,8 @@ test('receipt selection sends a bearer-authenticated image and shows an unsaved 
   // The shared save overlay confirms; continue returns to Finance.
   await expect(page.getByTestId('scan-overlay-success')).toContainText('RM 13.25');
   await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
-  await expect(page.getByText('Expense saved.').filter({ visible: true })).toBeVisible();
+  // Finance confirms with its 2.5 s toast (2026-12-06).
+  await expect(page.getByTestId('wallet-toast').filter({ visible: true })).toContainText('Expense saved.');
   expect(savedExpense.value).toMatchObject({
     title: 'Books from OCR', amount: 13.25, category: 'academic_materials',
     expense_date: '2026-10-08', notes: 'Checked receipt', entry_source: 'ocr',
@@ -227,7 +228,7 @@ async function confirmDelete(page: Page) {
   await page.getByRole('button', { name: 'Delete expense' }).click();
   await expect(page.getByText('Delete this expense?')).toBeVisible();
   await page.getByRole('button', { name: 'Delete expense' }).last().click();
-  await expect(page.getByText('Expense deleted.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('wallet-toast').filter({ visible: true })).toContainText('Expense deleted.');
 }
 
 test('authentication validation, sign in, sign out, and sign in again', async ({ page }) => {
@@ -354,7 +355,7 @@ test('manual expense validation and complete CRUD without touching other rows', 
     await expect(page.getByTestId('expense-overlay-success')).toContainText('Expense saved');
     await expect(page.getByTestId('expense-overlay-success')).toContainText('RM 12.50');
     await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
-    await expect(page.getByText('Expense saved.')).toBeVisible();
+    await expect(page.getByTestId('wallet-toast').filter({ visible: true })).toContainText('Expense saved.');
     await expect(page.getByText(food, { exact: true }).filter({ visible: true })).toBeVisible();
     await expectSpent(page, baseline + 12.5);
     await expectPeriodSpent(page, periodBaseline + 12.5);
@@ -386,7 +387,7 @@ test('manual expense validation and complete CRUD without touching other rows', 
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByTestId('expense-overlay-success')).toContainText('Changes saved');
     await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
-    await expect(page.getByText('Expense updated.')).toBeVisible();
+    await expect(page.getByTestId('wallet-toast').filter({ visible: true })).toContainText('Expense updated.');
     await expect(page.getByText(foodUpdated, { exact: true }).filter({ visible: true })).toBeVisible();
     await expectSpent(page, baseline + 20);
     await expectPeriodSpent(page, periodBaseline + 20);
@@ -479,15 +480,17 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(visibleTestId(page, 'budget-remaining')).toContainText('RM 450.00');
     await expect(visibleTestId(page, 'budget-used')).toHaveText('10%');
     await expect(visibleTestId(page, 'budget-category-food')).toContainText('RM 30.00');
-    await expect(visibleTestId(page, 'budget-category-food')).toContainText('60%');
+    // The share is read aloud only (2026-12-06 revamp: the bars show the name and amount).
+    await expect(visibleTestId(page, 'budget-category-food')).toHaveAttribute('aria-label', /^Food RM 30\.00, 60%/);
     await expect(visibleTestId(page, 'budget-category-transport')).toContainText('RM 20.00');
-    await expect(visibleTestId(page, 'budget-category-transport')).toContainText('40%');
+    await expect(visibleTestId(page, 'budget-category-transport')).toHaveAttribute('aria-label', /^Transport RM 20\.00, 40%/);
     const dayNumber = (iso: string) => {
       const [year, month, day] = iso.split('-').map(Number);
       return Date.UTC(year, month - 1, day) / 86_400_000;
     };
     const ringgit = (value: number) => `RM ${new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
-    await expect(visibleTestId(page, 'budget-daily-average')).toHaveText(ringgit(50 / (dayNumber(dates.today) - dayNumber(dates.monthStart) + 1)));
+    // With a budget, the tile is the balance per day left, today included (no daily average in the current period).
+    await expect(visibleTestId(page, 'budget-per-day')).toHaveText(ringgit(Math.floor(45000 / (dayNumber(dates.monthEnd) - dayNumber(dates.today) + 1)) / 100));
 
     if (dates.monthStart < dates.weekStart) {
       const outsideWeek = await client.from('expenses').insert({ user_id: userId, title: `${runPrefix} Earlier this month`, amount: 9, category: 'other', expense_date: dates.monthStart, notes: null });
@@ -516,8 +519,8 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 80.00');
     await expect(visibleTestId(page, 'budget-overspent')).toContainText('Over budget');
     await expect(visibleTestId(page, 'budget-overspent')).toContainText('RM 5.00');
-    // Over budget is written in a red status pill, never colour alone.
-    await expect(visibleTestId(page, 'budget-status')).toHaveCSS('background-color', 'rgb(180, 35, 24)');
+    // Over budget is written in a status pill, never colour alone.
+    await expect(visibleTestId(page, 'budget-status')).toContainText('Over budget');
     await expect(visibleTestId(page, 'budget-summary').getByText('Remaining', { exact: true })).toHaveCount(0);
     await expect(visibleTestId(page, 'budget-used')).toHaveText('106.7%');
 

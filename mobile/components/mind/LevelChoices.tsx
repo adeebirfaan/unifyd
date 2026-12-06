@@ -22,8 +22,8 @@ export function LevelChoices({ label, choices, selected, onSelect, error, disabl
   const chosen = choices.find((choice) => choice.value === selected);
   return <View style={styles.group}>
     <View style={styles.header}>
-      <Text style={[styles.label, { color: tokens.cardMutedText }]}>{label}</Text>
-      {chosen && <Text style={[styles.chosen, { color: tokens.brandCyan }]}>{chosen.label}</Text>}
+      <Text style={[styles.label, { color: tokens.cardText }]}>{label}</Text>
+      {chosen && <Text style={[styles.chosen, { color: tokens.pageAccent }]}>{chosen.label}</Text>}
     </View>
     <View style={styles.choices}>{choices.map((choice) => {
       const active = choice.value === selected;
@@ -47,7 +47,7 @@ export function LevelChoices({ label, choices, selected, onSelect, error, disabl
 const styles = StyleSheet.create({
   group: { gap: spacing.space3 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.space3 },
-  label: { ...typography.label },
+  label: { ...typography.body, fontWeight: '600' },
   chosen: { ...typography.label, fontWeight: '700' },
   choices: { flexDirection: 'row', gap: spacing.space2 },
   choice: { flex: 1, minHeight: 56, borderWidth: 1.5, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },

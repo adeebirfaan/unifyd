@@ -36,6 +36,16 @@ export const priorityPalette = {
   low: '#16A34A',
 } as const;
 
+// Breathing break illustration only (owner request 2026-12-07: a calm, cosy scene with Poof on a green hill). The sky
+// is a pale tint of the brand blue so the page still reads as Unifyd; text on it stays the light page tokens (≥ 6:1).
+export const breathingScene = {
+  skyTop: '#CFE5FF', skyMiddle: '#E2EFFF', skyBottom: '#F0F7FF',
+  cloud: '#FFFFFF',
+  sunCore: '#FFE7A3', sunRay: '#FFD56B', sunGlow: '#FFF3CF', ringTrack: 'rgba(255,255,255,0.7)',
+  hillBack: '#CDEBD4', hillMiddle: '#B3E1BF', hillFront: '#9AD6AB',
+  grass: '#5DBB7A', stem: '#4FAE6C', petal: '#FFFFFF', flowerCentre: '#FFCF4A',
+} as const;
+
 // The same hues, lightened for blue module shades (the Finance deck's Categories card, 2026-12-06): each keeps about
 // 6:1 or more on Navy, where the darker brown and blue above would vanish. "Other" turns a neutral light slate.
 export const categoryPaletteOnShade = {

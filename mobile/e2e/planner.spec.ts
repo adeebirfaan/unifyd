@@ -33,6 +33,8 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await expect(page.getByText('Enter a subject.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Title' }).fill(`${prefix} original`);
     await page.getByRole('textbox', { name: 'Subject' }).fill('E2E subject');
+    // The note sits behind "Add a note" (task form polish, 2026-12-06).
+    await page.getByTestId('task-add-note').click();
     await page.getByRole('textbox', { name: 'Description (optional)' }).fill('E2E description');
     await page.getByRole('button', { name: 'Save task' }).click();
     await expect(page.getByText(`${prefix} original`)).toBeVisible();
@@ -42,10 +44,11 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(`${prefix} original`);
     await page.getByRole('textbox', { name: 'Title' }).fill(`${prefix} edited`);
     await page.getByRole('textbox', { name: 'Subject' }).fill('Updated E2E subject');
-    await page.getByRole('button', { name: 'Priority: Medium' }).click();
-    await page.getByRole('radio', { name: 'High' }).click();
-    await page.getByRole('button', { name: 'Status: Pending' }).click();
-    await page.getByRole('radio', { name: 'Ongoing' }).click();
+    // Priority is three radio tiles and Status radio chips (shown only when editing).
+    await expect(page.getByRole('radio', { name: 'Medium', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'High', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Pending', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'Ongoing', exact: true }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText(`${prefix} edited`)).toBeVisible();
     await page.getByRole('button', { name: `Complete task ${prefix} edited` }).click();
@@ -57,13 +60,14 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await expect(sheet.getByRole('button', { name: `Complete task ${prefix} edited` })).toBeVisible();
     await sheet.getByRole('button', { name: `Open task ${prefix} edited` }).click();
     await page.getByRole('button', { name: 'Delete task' }).click();
-    await expect(page.getByText(`Delete “${prefix} edited”? This cannot be undone.`)).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    const dialog = page.getByTestId('task-delete-dialog');
+    await expect(dialog.getByText(`Delete “${prefix} edited”? This cannot be undone.`)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     // The Planner row stays mounted beneath the detail screen; the detail title is the last exact match.
     await expect(page.getByText(`${prefix} edited`, { exact: true }).last()).toBeVisible();
     await expect(page.getByText(`Delete “${prefix} edited”? This cannot be undone.`)).toHaveCount(0);
     await page.getByRole('button', { name: 'Delete task' }).click();
-    await page.getByRole('button', { name: 'Delete task' }).last().click();
+    await dialog.getByRole('button', { name: 'Delete task' }).click();
     // An earlier Planner instance can stay hidden in the web stack; only visible rows matter.
     await expect(page.getByText(`${prefix} edited`).locator('visible=true')).toHaveCount(0);
   } finally { await cleanup(); }

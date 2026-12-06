@@ -59,7 +59,10 @@ export default function HowHaveYouBeenScreen() {
       </>}
 
       {index !== null && !done && <View testID="reflect-question">
-        <Text style={[styles.small, { color: tokens.mutedText }]}>{t('wellbeing.reflect.progress', { current: index + 1, total })}</Text>
+        {/* Progress as dots (Wellbeing polish 2026-12-07); the words are still read aloud. */}
+        <View testID="reflect-progress" style={styles.dots} accessible accessibilityRole="progressbar" accessibilityLabel={t('wellbeing.reflect.progress', { current: index + 1, total })}>
+          {REFLECTION_FEELINGS.map((feeling, dot) => <View key={feeling} style={[styles.dot, { backgroundColor: dot <= index ? tokens.pageAccent : tokens.border }, dot === index && styles.dotCurrent]} />)}
+        </View>
         <Text style={[styles.lately, { color: tokens.mutedText }]}>{t('wellbeing.reflect.lately')}</Text>
         <Text accessibilityRole="header" style={[styles.feeling, { color: tokens.screenText }]}>{t(REFLECTION_FEELINGS[index])}</Text>
         <View style={styles.answers} accessibilityRole="radiogroup">
@@ -99,6 +102,8 @@ const styles = StyleSheet.create({
   body: { ...typography.body, lineHeight: 23, marginTop: spacing.space2 },
   private: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginTop: spacing.space4, marginBottom: spacing.space8 },
   small: { ...typography.label },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  dot: { width: 8, height: 8, borderRadius: radius.radiusFull }, dotCurrent: { width: 24 },
   lately: { ...typography.body, marginTop: spacing.space6 },
   feeling: { ...typography.display, marginTop: spacing.space2, marginBottom: spacing.space8 },
   answers: { gap: spacing.space3 },

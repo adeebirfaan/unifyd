@@ -70,7 +70,8 @@ async function openTimetable(page: Page) {
   await page.getByRole('tab', { name: 'Studies' }).click();
   await page.getByRole('button', { name: 'My timetable' }).click();
   await expect(page.getByText(/not official UMPSA registration/)).toBeVisible();
-  await expect(page.getByRole('button', { name: `Academic session: ${session}` })).toBeVisible();
+  // Session and semester: one line under the title that opens a sheet (2026-12-06 layout).
+  await expect(page.getByTestId('timetable-term')).toHaveAccessibleName(`Session and semester: ${session} · Semester 1`);
 }
 
 async function chooseFile(page: Page, source: 'Choose from Photos' | 'Choose from Files', name: string, mimeType: string) {
@@ -106,8 +107,9 @@ test('a partial import is valid: confirmed classes save while wrong and incomple
 
   await openTimetable(page);
   await expect(page.getByTestId('timetable-empty')).toContainText('No classes saved yet. That is fine');
-  await expect(page.getByTestId('next-class')).toContainText('No upcoming classes in your timetable');
-  await page.getByRole('button', { name: 'Import timetable' }).click();
+  // The Next class card left this page (2026-12-06); Import is a quiet text action at the top right.
+  await expect(page.getByTestId('next-class')).toHaveCount(0);
+  await page.getByTestId('timetable-import').click();
   await expect(page.getByText(/not stored by Unifyd/)).toBeVisible();
   await chooseFile(page, 'Choose from Photos', 'timetable.png', 'image/png');
   await page.getByRole('button', { name: 'Read timetable' }).click();
@@ -169,13 +171,18 @@ test('a partial import is valid: confirmed classes save while wrong and incomple
 
   // A partial week is shown cleanly: empty days are marked, never reported as missing.
   await expect(page.getByTestId('timetable-clashes')).toHaveCount(0);
-  await expect(page.getByTestId('next-class')).toContainText('SOFTWARE EVOLUTION & MAINTENANCE');
-  await expect(page.getByTestId('next-class')).toContainText('Tomorrow, 08:00–09:50');
+  // Day is the default view and starts on today (Wednesday): a calm empty day; Thursday's pill shows its class.
+  await expect(page.getByTestId('timetable-view-day')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('timetable-day-empty')).toHaveText('No classes on Wednesday.');
+  await page.getByTestId('timetable-day-4').click();
+  await expect(page.getByTestId('timetable-day-class')).toHaveCount(1);
+  await expect(page.getByTestId('timetable-day-class')).toContainText('SOFTWARE EVOLUTION & MAINTENANCE');
+  await page.getByTestId('timetable-view-week').click();
   await expect(page.getByTestId('week-grid')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tuesday, 2' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Monday, 0' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit INTEGRATED APPLICATION DEVELOPMENT FRAMEWORK, Tuesday 08:00–09:50' })).toContainText('BZ-01-100');
-  // Covered hours have no + button; free hours do.
+  // Covered hours cannot be tapped to add; a free hour can (no + is drawn, but it keeps its name).
   await expect(page.getByRole('button', { name: 'Add a class on Tuesday at 09:00' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add a class on Monday at 09:00' })).toBeVisible();
 
@@ -192,7 +199,7 @@ test('a review with only incomplete candidates saves nothing and can be left wit
     warnings: ['REVIEW_REQUIRED', 'INCOMPLETE_DETAILS'], pagesProcessed: 1, totalPages: 1,
   }));
   await openTimetable(page);
-  await page.getByRole('button', { name: 'Import timetable' }).click();
+  await page.getByTestId('timetable-import').click();
   await chooseFile(page, 'Choose from Files', 'timetable.jpg', 'image/jpeg');
   await page.getByRole('button', { name: 'Read timetable' }).click();
   await expect(page.getByText(/No complete class is ticked yet/)).toBeVisible();
@@ -214,7 +221,8 @@ test('classes can be added, edited, and deleted by hand; touching times do not c
   const { store, writes } = await mockData(page, await userId());
   await openTimetable(page);
 
-  // A + cell opens the form with its day and hour filled in; cancelling creates nothing.
+  // In Week view an empty hour opens the form with its day and hour filled in; cancelling creates nothing.
+  await page.getByTestId('timetable-view-week').click();
   await page.getByRole('button', { name: 'Add a class on Wednesday at 13:00' }).click();
   await expect(page.getByRole('button', { name: 'Day: Wednesday' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Start time' })).toHaveValue('13:00');
@@ -225,7 +233,7 @@ test('classes can be added, edited, and deleted by hand; touching times do not c
   expect(writes).toEqual([]);
 
   for (const [name, start, end] of [['Algorithms lecture', '9:00', '10:00'], ['Algorithms lab', '10.00', '11:00']] as const) {
-    await page.getByRole('button', { name: 'Add class' }).click();
+    await page.getByTestId('timetable-add').click();
     await expect(page.getByText('Saving to 2026/2027, Semester 1.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Class name' }).fill(name);
     await page.getByRole('button', { name: 'Day: Choose a day' }).click();
@@ -241,7 +249,6 @@ test('classes can be added, edited, and deleted by hand; touching times do not c
     expect.objectContaining({ course_name: 'Algorithms lab', day_of_week: 4, start_time: '10:00', end_time: '11:00', entry_source: 'manual' }),
   ]);
   await expect(page.getByTestId('timetable-clashes')).toHaveCount(0);
-  await expect(page.getByTestId('next-class')).toContainText('Tomorrow, 09:00–10:00');
 
   // Editing validates times and never changes ownership or the entry source.
   await page.getByRole('button', { name: 'Edit Algorithms lab, Thursday 10:00–11:00' }).click();
@@ -268,7 +275,7 @@ test('classes can be added, edited, and deleted by hand; touching times do not c
   await expect(page.getByTestId('timetable-clashes')).toHaveCount(0);
 });
 
-test('unreadable and protected files show safe messages; with no saved classes the next class note stays neutral', async ({ page }) => {
+test('unreadable and protected files show safe messages; with no saved classes the Studies Today card stays neutral', async ({ page }) => {
   test.skip(!process.env.EXPO_PUBLIC_OCR_API_URL, 'The OCR API URL is not configured for Expo Web.');
   const { writes } = await mockData(page, await userId());
   const replies = [
@@ -278,8 +285,7 @@ test('unreadable and protected files show safe messages; with no saved classes t
   ];
   await mockImport(page, (route) => { const reply = replies.shift()!; return json(route, reply.status, reply.body); });
   await openTimetable(page);
-  await expect(page.getByTestId('next-class')).toContainText('No upcoming classes in your timetable');
-  await page.getByRole('button', { name: 'Import timetable' }).click();
+  await page.getByTestId('timetable-import').click();
   await chooseFile(page, 'Choose from Files', 'locked.pdf', 'application/pdf');
   await page.getByRole('button', { name: 'Read timetable' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'This PDF is password-protected.' })).toBeVisible();

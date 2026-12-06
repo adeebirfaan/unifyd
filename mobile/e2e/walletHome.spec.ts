@@ -75,29 +75,33 @@ const sample: Data = {
 test('sections appear in priority order with real figures, and recent expenses start on the first screen', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
-  // Overview: available is the largest value; budget, spent, % used, and daily average support it.
+  // Overview: available is the largest value; the pace bar (% used) and the tiles Per day left, Budget, Spent support it.
   await expect(visible(page, 'budget-remaining')).toContainText('Available this month');
   await expect(visible(page, 'budget-remaining')).toContainText('RM 411.00');
   await expect(visible(page, 'budget-amount')).toHaveText('RM 500.00');
   await expect(visible(page, 'budget-spent')).toHaveText('RM 89.00');
   await expect(visible(page, 'budget-used')).toHaveText('17.8%');
-  await expect(visible(page, 'budget-daily-average')).toBeVisible();
+  await expect(visible(page, 'budget-per-day')).toBeVisible();
+  await expect(visible(page, 'budget-daily-average')).toHaveCount(0);
   await expect(visible(page, 'budget-status')).toHaveCount(0);
 
-  // Breakdown: the top three real categories, with the fourth summarised, never invented.
+  // Categories (2026-12-06 revamp): every real category as a ranked bar with its amount, never invented.
+  await showDeckCard(page, 'Spending by category');
   await expect(visible(page, 'breakdown-spent')).toHaveText('RM 89.00');
+  await expect(visible(page, 'breakdown-spent')).toHaveAttribute('aria-label', 'This month by category: RM 89.00 spent');
   await expect(visible(page, 'budget-category-food')).toContainText('RM 30.00');
   await expect(visible(page, 'budget-category-personal')).toContainText('RM 30.00');
   await expect(visible(page, 'budget-category-transport')).toContainText('RM 20.00');
-  await expect(visible(page, 'budget-category-other')).toHaveCount(0);
-  await expect(visible(page, 'breakdown-more')).toHaveText('+1 more category · RM 9.00');
-  // The donut's text summary is announced once its card is in front.
-  await showDeckCard(page, 'Spending by category');
-  await expect(page.getByRole('img', { name: /This month by category: RM 89\.00 spent\. Food RM 30\.00/ })).toBeVisible();
+  await expect(visible(page, 'budget-category-other')).toContainText('RM 9.00');
+  await expect(visible(page, 'budget-category-food')).toHaveAttribute('aria-label', /^Food RM 30\.00, /);
 
-  // Attention: a renewal and money owed, both real and tracked separately from spending.
-  await expect(visible(page, 'attention-renewals-text')).toHaveText('1 renewal in the next 7 days');
+  // Attention: the next renewal by name and money owed, both real and tracked separately from spending.
+  await expect(visible(page, 'attention-renewals-text')).toHaveText('Spotify renews in 2 days');
+  await expect(visible(page, 'attention-renewals')).toHaveAccessibleName('Spotify renews in 2 days. 1 renewal in the next 7 days');
   await expect(visible(page, 'attention-owed-text')).toHaveText('You are owed RM 40.00');
+  await expect(visible(page, 'attention-owed')).toHaveAccessibleName('You are owed RM 40.00. From your split bills');
+  // The calm line for the budget makes the card a full status.
+  await expect(visible(page, 'attention-calm-budgetOk')).toBeAttached();
   await expect(visible(page, 'finance-attention')).toContainText('Not included in your spending totals.');
 
   // Order: the deck (overview, by category, needs attention) → quick actions → recent expenses.
@@ -161,7 +165,9 @@ test('no budget and no expenses show compact empty states, and the attention car
   await expect(visible(page, 'budget-summary')).toContainText('Spent this month');
   await expect(visible(page, 'budget-spent')).toHaveText('RM 0.00');
   await expect(visible(page, 'budget-summary')).toContainText('No budget set for this period.');
-  await expect(visible(page, 'budget-daily-average'), 'no misleading daily average').toHaveCount(0);
+  // Without a budget the tiles are the daily average and the days left (2026-12-06 revamp).
+  await expect(visible(page, 'budget-daily-average')).toHaveText('RM 0.00');
+  await expect(visible(page, 'budget-days-left')).toBeVisible();
   await expect(visible(page, 'quick-budget')).toHaveAttribute('aria-label', 'Set budget');
   await expect(visible(page, 'spending-breakdown')).toContainText('No expenses this month yet.');
   // No attention items: only two cards, so two dots.
@@ -178,8 +184,8 @@ test('no budget and no expenses show compact empty states, and the attention car
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
   await frontCard(page, 'Overview');
-  // The tab row names every card; there is no swipe guide.
-  await expect(page.getByTestId('finance-deck-hint')).toHaveCount(0);
+  // The swipe hint is always shown while other cards exist, and names them (owner decision 2026-12-06).
+  await expect(visible(page, 'finance-deck-hint')).toHaveAccessibleName('Swipe for Categories');
   await visible(page, 'budget-summary').getByRole('button', { name: 'Set a budget' }).click();
   await expect(page).toHaveURL(/\/set-budget/);
 });
@@ -188,7 +194,8 @@ test('near and over budget are written out, with the over state first in attenti
   await mockWallet(page, { budget: 100, expenses: [{ amount: 85, category: 'food' }] });
   await openWallet(page);
   await expect(visible(page, 'budget-status')).toContainText('Close to your budget');
-  await expect(visible(page, 'attention-nearBudget-text')).toHaveText('You have used 85% of this month’s budget.');
+  await expect(visible(page, 'attention-nearBudget-text')).toHaveText('Close to your budget');
+  await expect(visible(page, 'attention-nearBudget')).toHaveAccessibleName('Close to your budget. You have used 85% of this month’s budget.');
 
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await mockWallet(page, { budget: 75, expenses: [{ amount: 80, category: 'food' }], owed: 12 });
@@ -197,9 +204,11 @@ test('near and over budget are written out, with the over state first in attenti
   await expect(visible(page, 'budget-overspent')).toContainText('RM 5.00');
   await expect(visible(page, 'budget-used')).toHaveText('106.7%');
   await showDeckCard(page, 'Needs attention');
-  const items = visible(page, 'finance-attention').getByRole('button');
+  // Two items need action (over first, then money owed); the calm lines come after them.
+  const items = visible(page, 'finance-attention').locator('[data-testid^="attention-"][role="button"]:not([data-testid^="attention-calm-"])');
   await expect(items).toHaveCount(2);
-  await expect(items.first()).toHaveAccessibleName('You are RM 5.00 over this month’s budget.');
+  await expect(items.first()).toHaveAccessibleName('Over budget. You are RM 5.00 over this month’s budget.');
+  await expect(visible(page, 'attention-calm-noRenewals')).toHaveAccessibleName('No renewals in the next 7 days');
   // An item on the attention card still opens its destination.
   await items.first().click();
   await expect(page).toHaveURL(/\/set-budget/);
@@ -213,21 +222,15 @@ test('a period load failure offers a retry instead of figures', async ({ page })
   await expect(visible(page, 'budget-summary').getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
-test('reduced motion draws the final chart at once', async ({ page }) => {
+test('category bars are ranked largest first, each sized against the largest', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockWallet(page, sample);
   await openWallet(page);
-  await expect(visible(page, 'spending-breakdown')).toBeVisible();
-  await page.waitForTimeout(250);
-  // Four category arcs plus the track, fully drawn: their dash lengths add up to the whole ring (minus hairline gaps).
-  const drawn = await visible(page, 'spending-breakdown').evaluate((card) => {
-    const circles = [...card.querySelectorAll('circle')].slice(1);
-    const r = Number(circles[0]?.getAttribute('r'));
-    const total = circles.reduce((sum, circle) => sum + Number((circle.getAttribute('stroke-dasharray') ?? '0').split(/[ ,]+/)[0]), 0);
-    return { count: circles.length, fraction: total / (2 * Math.PI * r) };
-  });
-  expect(drawn.count).toBe(4);
-  expect(drawn.fraction).toBeGreaterThan(0.95);
+  await showDeckCard(page, 'Spending by category');
+  const rows = await visible(page, 'spending-breakdown').locator('[data-testid^="budget-category-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
+  expect(rows).toHaveLength(4);
+  expect(rows.slice(0, 2).sort()).toEqual(['budget-category-food', 'budget-category-personal']);
+  expect(rows.slice(2)).toEqual(['budget-category-transport', 'budget-category-other']);
 });
 
 test('Light mode keeps cards white and readable, and a 320 px phone shows everything above the tab bar', async ({ page }) => {
@@ -254,7 +257,8 @@ test('Light mode keeps cards white and readable, and a 320 px phone shows everyt
   const band = visible(page, 'brand-band').filter({ has: page.getByRole('heading', { name: 'Finance', exact: true }) });
   expect(await band.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 122, 251)');
   expect(await band.getByRole('heading', { name: 'Finance', exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
-  expect(await visible(page, 'spending-breakdown').first().evaluate(backdrop)).toBe('rgb(255, 255, 255)');
+  // The cards behind the overview sit on blue shades: Categories on Navy (2026-12-06).
+  expect(await visible(page, 'spending-breakdown').first().evaluate(backdrop)).toBe('rgb(15, 46, 107)');
   const colours = await page.evaluate(() => {
     const shown = (id: string) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((el) => (el as HTMLElement).offsetParent !== null)!;
     const heroAncestor = (() => { let node: Element | null = shown('budget-summary'); while (node && !getComputedStyle(node).backgroundImage.includes('gradient')) node = node.parentElement; return node; })();
@@ -449,7 +453,7 @@ test('recent expenses are grouped by day with day totals, in the preview and in 
   await expect(page).toHaveURL(/\/expense-detail/);
 });
 
-test('the Finance deck changes cards in one stable place, with a guide and no back-to-overview step', async ({ page }) => {
+test('the Finance deck changes cards in one stable place, with a swipe hint, dots and no back-to-overview step', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
   const deck = page.getByTestId('finance-deck').filter({ visible: true });
@@ -462,9 +466,14 @@ test('the Finance deck changes cards in one stable place, with a guide and no ba
   const card = (key: string) => page.getByTestId(`finance-deck-card-${key}`).filter({ visible: true });
   const actions = async () => (await visible(page, 'finance-quick-actions').boundingBox())!;
 
-  // The tab row under the deck names the real cards behind, in short words.
+  // One dot per real card; the overview's hint names the cards behind, and a tap on it shows the next card.
   await frontCard(page, 'Overview');
-  await expect(deckDots(page)).toHaveText(['Overview', 'Categories', 'Attention']);
+  await expect(deckDots(page)).toHaveCount(3);
+  await expect(visible(page, 'finance-deck-hint')).toHaveAccessibleName('Swipe for Categories · Attention');
+  await visible(page, 'finance-deck-hint').click();
+  await frontCard(page, 'Spending by category');
+  await showDeckCard(page, 'Overview');
+  await frontCard(page, 'Overview');
   const overviewBox = (await card('overview').boundingBox())!;
   const layoutBefore = await actions();
 
@@ -492,7 +501,7 @@ test('the Finance deck changes cards in one stable place, with a guide and no ba
   await swipe(-2);
   await frontCard(page, 'Overview');
 
-  // No cards are stacked above the front card (owner decision 2026-12-06); the word tabs change cards.
+  // No cards are stacked above the front card (owner decision 2026-12-06); the dots change cards.
   await showDeckCard(page, 'Spending by category');
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
@@ -532,14 +541,14 @@ test('the period arrows step back to an earlier month, with past wording, no Set
   await expect(visible(page, 'wallet-period-range')).toHaveText(month(now));
   await expect(visible(page, 'wallet-period-next')).toBeDisabled();
   await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent this month, RM 30.00');
-  await expect(deckDots(page).filter({ hasText: 'Attention' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Finance card \d+ of \d+: Needs attention$/ }).filter({ visible: true })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Previous month' }).filter({ visible: true }).click();
   await expect(visible(page, 'wallet-period-range')).toHaveText(month(lastMonth));
   await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent in this period, RM 12.50');
   await expect(visible(page, 'budget-summary')).toContainText('No budget was set for this period.');
   await expect(visible(page, 'budget-summary').getByRole('button', { name: 'Set a budget' })).toHaveCount(0);
-  await expect(deckDots(page).filter({ hasText: 'Attention' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Finance card \d+ of \d+: Needs attention$/ }).filter({ visible: true })).toHaveCount(0);
   await expect(visible(page, 'wallet-period-next')).toBeEnabled();
 
   await page.getByRole('button', { name: `${month(lastMonth)}. Back to this month` }).filter({ visible: true }).click();

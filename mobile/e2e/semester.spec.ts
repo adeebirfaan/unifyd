@@ -45,7 +45,8 @@ async function signInToMySemester(page: Page) {
   await expect(page.getByText('Your own plan. Not official UMPSA registration.')).toBeVisible();
   // The Studies link underneath the stack also reads "My semester"; the title is the last match.
   await expect(page.getByText('My semester', { exact: true }).last()).toBeVisible();
-  await expect(page.getByRole('button', { name: `Academic session: ${session}` })).toBeVisible();
+  // The session and semester sit in one line under the title that opens a sheet (2026-12-06 layout).
+  await expect(page.getByTestId('semester-term')).toHaveAccessibleName(`Session and semester: ${session} · Semester 1`);
 }
 
 async function cleanup() {
@@ -93,8 +94,10 @@ test('catalogue subjects search, save a non-custom snapshot, and block duplicate
   await signInToMySemester(page);
   await expect(page.getByText('No subjects selected for this semester yet.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add subject' }).click();
+  await page.getByTestId('semester-add').click();
+  // The catalogue is a full-screen picker that stays open to add several subjects.
   await expect(page.getByText('Choose a catalogue subject')).toBeVisible();
+  await expect(page.getByTestId('semester-showing')).toHaveText('Showing 2 of 2');
   const software = page.getByRole('button', { name: 'Choose BCS2233 SOFTWARE REQUIREMENT WORKSHOP' });
   const networks = page.getByRole('button', { name: 'Choose BCN2113 COMPUTER NETWORKS' });
   await expect(software).toBeVisible();
@@ -116,6 +119,10 @@ test('catalogue subjects search, save a non-custom snapshot, and block duplicate
   await search.fill('');
 
   await software.click();
+  // The row turns to Added in place; the picker stays open until Done (1).
+  await expect(software).toContainText('Added');
+  await expect(page.getByTestId('semester-picker-done')).toHaveText('Done (1)');
+  await page.getByTestId('semester-picker-done').click();
   await expect(page.getByText('Subject added.')).toBeVisible();
   expect(inserts).toEqual([{
     user_id: userId, academic_session: session, semester: 1,
@@ -123,12 +130,12 @@ test('catalogue subjects search, save a non-custom snapshot, and block duplicate
     credit_hours: null, is_custom: false,
   }]);
   await expect(page.getByRole('button', { name: 'Edit SOFTWARE REQUIREMENT WORKSHOP' })).toBeVisible();
-  await expect(page.getByText('0 verified credit hours known')).toBeVisible();
+  await expect(page.getByTestId('semester-count')).toHaveText('1 subject · 0 credits');
   await expect(page.getByText('1 selected subject(s) have no verified credit value yet.')).toBeVisible();
 
-  // A subject already in the visible list is refused before any request.
-  await page.getByRole('button', { name: 'Add subject' }).click();
-  await expect(software).toContainText('That catalogue subject is already in this semester.');
+  // A subject already in the visible list shows Added and is refused before any request.
+  await page.getByTestId('semester-add').click();
+  await expect(software).toContainText('Added');
   await software.click();
   await expect(page.getByRole('alert').filter({ hasText: 'That catalogue subject is already in this semester.' })).toBeVisible();
   expect(inserts).toHaveLength(1);
@@ -155,12 +162,17 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     const baseUnknown = (existing.data ?? []).filter((row) => row.credit_hours === null).length;
 
     await signInToMySemester(page);
-    await page.getByRole('button', { name: 'Semester: Semester 1' }).click();
+    await page.getByTestId('semester-term').click();
+    const termSheet = page.getByTestId('semester-term-sheet');
+    await termSheet.getByRole('button', { name: 'Semester: Semester 1' }).click();
     await page.getByRole('radio', { name: 'Semester 2' }).click();
-    await expect(page.getByRole('button', { name: 'Semester: Semester 2' })).toBeVisible();
+    await expect(termSheet.getByRole('button', { name: 'Semester: Semester 2' })).toBeVisible();
+    await termSheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByTestId('semester-term')).toHaveAccessibleName(`Session and semester: ${session} · Semester 2`);
 
+    // "Custom" at the top right opens the custom subject form.
     const addCustom = async (name: string, code: string, credits: string) => {
-      await page.getByRole('button', { name: 'Add custom subject' }).click();
+      await page.getByTestId('semester-add-custom').click();
       await page.getByRole('textbox', { name: 'Subject name' }).fill(name);
       await page.getByRole('textbox', { name: 'Course code (optional)' }).fill(code);
       await page.getByRole('textbox', { name: 'Credit hours (optional)' }).fill(credits);
@@ -170,7 +182,7 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     };
 
     // Required name and positive whole-number credits are validated locally.
-    await page.getByRole('button', { name: 'Add custom subject' }).click();
+    await page.getByTestId('semester-add-custom').click();
     await page.getByRole('button', { name: 'Save subject' }).click();
     await expect(page.getByText('Enter a subject name.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Subject name' }).fill(`${prefix} Alpha`);
@@ -187,10 +199,10 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
 
     // Known credits are summed; the >19 notice is shown without blocking further saves.
     await addCustom(`${prefix} Beta`, '', '4');
-    await expect(page.getByText(`${baseKnown + 20} verified credit hours known`)).toBeVisible();
+    await expect(page.getByTestId('semester-count')).toContainText(`· ${baseKnown + 20} credits`);
     await expect(page.getByText(/Known credits exceed 19/)).toBeVisible();
     await addCustom(`${prefix} Gamma`, '', '');
-    await expect(page.getByText(`${baseKnown + 20} verified credit hours known`)).toBeVisible();
+    await expect(page.getByTestId('semester-count')).toContainText(`· ${baseKnown + 20} credits`);
     await expect(page.getByText(`${baseUnknown + 1} selected subject(s) have no verified credit value yet.`)).toBeVisible();
     const gamma = await client.from('student_semester_courses').select('course_code,credit_hours').eq('user_id', userId).eq('course_name', `${prefix} Gamma`).single();
     expect(gamma.data).toEqual({ course_code: null, credit_hours: null });
@@ -202,7 +214,7 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     await page.getByRole('textbox', { name: 'Credit hours (optional)' }).fill('3');
     await page.getByRole('button', { name: 'Save subject' }).click();
     await expect(page.getByText('Subject updated.')).toBeVisible();
-    await expect(page.getByText(`${baseKnown + 7} verified credit hours known`)).toBeVisible();
+    await expect(page.getByTestId('semester-count')).toContainText(`· ${baseKnown + 7} credits`);
     if (baseKnown + 7 <= 19) await expect(page.getByText(/Known credits exceed 19/)).toHaveCount(0);
     const edited = await client.from('student_semester_courses').select('course_code,course_name,credit_hours,is_custom,user_id')
       .eq('user_id', userId).eq('course_name', `${prefix} Alpha edited`).single();
@@ -233,13 +245,15 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
       { title: `${prefix} snapshot task`, subject: shortcut },
     ]);
 
-    // Deleting a semester subject leaves existing task subjects untouched.
+    // Deleting a semester subject (from its edit sheet) leaves existing task subjects untouched.
     await page.getByRole('button', { name: 'My semester' }).click();
-    await page.getByRole('button', { name: `Delete subject ${prefix} Alpha edited` }).click();
+    await page.getByRole('button', { name: `Edit ${prefix} Alpha edited` }).click();
+    await page.getByTestId('semester-delete').click();
     await expect(page.getByText('Delete this subject?')).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText(`${prefix} Alpha edited`, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: `Delete subject ${prefix} Alpha edited` }).click();
+    await page.getByRole('button', { name: `Edit ${prefix} Alpha edited` }).click();
+    await page.getByTestId('semester-delete').click();
     await page.getByRole('button', { name: 'Delete subject', exact: true }).click();
     await expect(page.getByText('Subject deleted.')).toBeVisible();
     await expect(page.getByText(`${prefix} Alpha edited`, { exact: true })).toHaveCount(0);

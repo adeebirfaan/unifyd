@@ -34,6 +34,10 @@ test('Finance, Studies and Wellbeing show a still, tilted Poof peeking in at the
     expect(box.x + box.width).toBeGreaterThan(bandBox.x + bandBox.width);
     expect(box.y).toBeGreaterThan(bandBox.y);
     expect(await band.evaluate((node) => getComputedStyle(node).overflow)).toBe('hidden');
+    // The white Unifyd mark sits at the band's top left, above and left of the title (2026-12-06).
+    const logo = (await band.getByTestId('band-logo').boundingBox())!;
+    expect(logo.x).toBeLessThan(title.x);
+    expect(logo.y + logo.height).toBeLessThanOrEqual(title.y + 1);
     expect(await poof.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
     // The streak chip (count only) sits under the title on Finance and Studies; never on Wellbeing. The band is one height on every page.
     if (tab === 'Wellbeing') await expect(band.getByTestId('band-streak-chip')).toHaveCount(0);

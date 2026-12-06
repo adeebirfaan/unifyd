@@ -53,7 +53,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#F4F6FA"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

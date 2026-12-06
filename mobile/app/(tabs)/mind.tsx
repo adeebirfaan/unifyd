@@ -130,7 +130,7 @@ export default function MindScreen() {
     <ScrollView ref={scrollRef} style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWeek(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
-      <BrandBand poof><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text></BrandBand>
+      <BrandBand poof="wellbeing"><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text></BrandBand>
 
       {/* 2. Mind deck, as Wallet's and Studies' decks: This week on the brand gradient, then Each day and Ideas. */}
       <InsightDeck testID="mind-deck"

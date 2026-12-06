@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { POOF_ASPECT, POOF_IMAGE } from '@/components/mascot/PoofMascot';
+import { POOF_ASPECT } from '@/components/mascot/PoofMascot';
 import { PoofAssistant } from '@/components/poof/PoofAssistant';
 import { useI18n } from '@/providers/LanguageProvider';
 
 export const BAND_POOF_HEIGHT = 144;
+/**
+ * One curated Poof per module (owner's artwork, 2026-12-06): a coin for Finance, a book for Studies, a heart for Wellbeing.
+ * Bundled copies of `assets/brand/poof <module>.png` at 600×480 (the same 5:4 shape as `poof.png`); the item is already in
+ * the left hand, so the art is no longer mirrored (the coin's "$" would read backwards).
+ */
+export type BandPoofArt = 'finance' | 'studies' | 'wellbeing';
+const ART: Record<BandPoofArt, number> = {
+  finance: require('../../assets/mascots/poof/poof-finance.png'),
+  studies: require('../../assets/mascots/poof/poof-studies.png'),
+  wellbeing: require('../../assets/mascots/poof/poof-wellbeing.png'),
+};
 /** Poof leans in from the right edge, tilted like a peek (AEON method, owner request 2026-12-06). */
 const TILT = '-14deg';
-/** Mirrored so Poof's waving hand is on the left, in view, not past the band's edge (owner request 2026-12-06). */
-const MIRROR = -1;
 /** The outline's thickness in points. */
 const OUTLINE = 2;
 // Eight directions: white silhouettes of Poof offset this far behind the artwork read as a thin outline.
@@ -22,21 +31,22 @@ const OFFSETS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, -0.7], [-
  * band's blue, so a thin white outline is drawn from white silhouettes of the same image placed just behind it.
  * No animation. Tapping opens the Poof chat.
  */
-export function PoofBandMascot({ testID = 'band-poof' }: { testID?: string }) {
+export function PoofBandMascot({ art, testID = 'band-poof' }: { art: BandPoofArt; testID?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const width = BAND_POOF_HEIGHT * POOF_ASPECT;
+  const source = ART[art];
   return (
     <>
       <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={t('poof.launch')} accessibilityHint={t('poof.launchHint')}
         onPress={() => setOpen(true)} style={({ pressed }) => [styles.button, { width, height: BAND_POOF_HEIGHT }, pressed && styles.pressed]}>
         <View style={[StyleSheet.absoluteFill, styles.tilt]}>
           {OFFSETS.map(([x, y], index) => (
-            <Image key={index} source={POOF_IMAGE} resizeMode="contain"
+            <Image key={index} source={source} resizeMode="contain"
               style={[StyleSheet.absoluteFill, styles.silhouette, { transform: [{ translateX: x }, { translateY: y }] }]} />
           ))}
           <View style={StyleSheet.absoluteFill}>
-            <Image source={POOF_IMAGE} resizeMode="contain" style={styles.art} accessibilityIgnoresInvertColors />
+            <Image source={source} resizeMode="contain" style={styles.art} accessibilityIgnoresInvertColors />
           </View>
         </View>
       </Pressable>
@@ -46,11 +56,11 @@ export function PoofBandMascot({ testID = 'band-poof' }: { testID?: string }) {
 }
 
 const styles = StyleSheet.create({
-  // Hangs past the band's right edge and below its bottom; the band clips the overhang and the page's lip covers the base.
-  // Head level with the title; the base hangs below the band (clipped) and behind the page's lip, like AEON's cat.
-  button: { position: 'absolute', right: -30, bottom: -12 },
-  // Mirror first, then tilt, so the head still leans in towards the title.
-  tilt: { transform: [{ rotate: TILT }, { scaleX: MIRROR }] },
+  // Poof's top lines up with the band's content top (see BrandBand `poofBand`), so the part above the page's lip is the
+  // band's content height and the title, centred in that height, sits level with Poof. The legs and shadow hang below
+  // the band (clipped) and behind the lip, like AEON's cat; the right edge clips the overhang.
+  button: { position: 'absolute', right: -30, bottom: -4 },
+  tilt: { transform: [{ rotate: TILT }] },
   pressed: { opacity: 0.85 },
   art: { width: '100%', height: '100%' },
   silhouette: { width: '100%', height: '100%', tintColor: '#FFFFFF' },

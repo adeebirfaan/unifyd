@@ -196,7 +196,7 @@ export default function WalletScreen() {
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWallet('refresh'); void loadPeriod(); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('wallet.refreshing')} />}
     ListHeaderComponent={<View style={styles.header}>
       {/* 1. Brand band with the page title, the same as Studies and Wellbeing, so every page's deck starts at the same height. */}
-      <BrandBand poof streak><Text accessibilityRole="header" style={[styles.title, { color: colors.white }]}>{t('tab.wallet')}</Text></BrandBand>
+      <BrandBand poof="finance" streak><Text accessibilityRole="header" style={[styles.title, { color: colors.white }]}>{t('tab.wallet')}</Text></BrandBand>
 
       {/* 2. Insight deck (same stacked, swipeable deck as Home): overview first, then by category, then
           needs attention only when there is something to act on. */}

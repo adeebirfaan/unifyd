@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SelectionField } from '@/components/profile/SelectionField';
+import { courseColour } from '@/components/timetable/WeekGrid';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { radius, spacing, typography } from '@/constants/theme';
 import { creditSummary, isAcademicSession, loadCatalogCourses, loadCatalogSessions, loadStudentCourses, parseCreditHours, readSemesterChoice, writeSemesterChoice } from '@/lib/semesterCourses';
@@ -23,7 +24,7 @@ type FormState = 'new' | StudentSemesterCourse | null;
 export default function MySemesterScreen() {
   const { session } = useAuth();
   const userId = session?.user.id;
-  const { tokens } = useAppearance();
+  const { mode, tokens } = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [sessions, setSessions] = useState<string[]>([]);
@@ -49,6 +50,9 @@ export default function MySemesterScreen() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [termOpen, setTermOpen] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addedCount, setAddedCount] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -96,16 +100,17 @@ export default function MySemesterScreen() {
 
   async function openCatalog() {
     if (!isAcademicSession(academicSession)) { setActionError(t('semester.sessionFormat')); return; }
-    setActionError(null); setSearch(''); setPickerOpen(true); setCatalogState('loading');
+    setActionError(null); setFeedback(null); setSearch(''); setAddedCount(0); setPickerOpen(true); setCatalogState('loading');
     try { setCatalog(await loadCatalogCourses({ academicSession: academicSession.trim(), semester })); setCatalogState('ready'); }
     catch { setCatalogState('error'); }
   }
 
+  // The picker stays open so several subjects can be added in one go; each row shows its own progress.
   async function selectCatalog(course: CatalogCourse) {
-    if (!userId || busy) return;
+    if (!userId || addingId) return;
     setActionError(null);
     if (selected.some((row) => row.catalog_course_id === course.id)) { setActionError(t('semester.alreadySelected')); return; }
-    setBusy(true);
+    setAddingId(course.id);
     try {
       const existing = await supabase.from('student_semester_courses').select('id').eq('user_id', userId)
         .eq('academic_session', academicSession.trim()).eq('semester', semester).eq('catalog_course_id', course.id).limit(1);
@@ -117,10 +122,23 @@ export default function MySemesterScreen() {
         credit_hours: course.credit_hours, is_custom: false,
       });
       if (error) throw error;
-      setPickerOpen(false); setFeedback(t('semester.subjectSaved'));
+      setAddedCount((count) => count + 1);
       await loadSelected(true);
     } catch { setActionError(t('semester.saveError')); }
-    finally { setBusy(false); }
+    finally { setAddingId(null); }
+  }
+
+  function closePicker() {
+    if (addingId) return;
+    setPickerOpen(false);
+    if (addedCount) setFeedback(addedCount === 1 ? t('semester.subjectSaved') : t('semester.addedCount', { count: addedCount }));
+  }
+
+  /** From the picker's "Can't find it?" link: close the catalogue, then open the custom form. */
+  function customFromPicker() {
+    if (addingId) return;
+    setPickerOpen(false);
+    openForm('new');
   }
 
   function openForm(course: FormState) {
@@ -170,42 +188,112 @@ export default function MySemesterScreen() {
     finally { setBusy(false); }
   }
 
+  const validSession = isAcademicSession(academicSession);
+  const termLine = validSession ? t('studies.semesterLabel', { session: academicSession.trim(), semester }) : t('timetable.chooseTerm');
+  const countLine = `${selected.length === 1 ? t('semester.subjectsOne') : t('semester.subjectsMany', { count: selected.length })} · ${t('semester.creditsTotal', { count: summary.knownTotal })}`;
+  const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
+  const isSelected = (course: CatalogCourse) => selected.some((row) => row.catalog_course_id === course.id);
+
   return <View style={[styles.fill, { backgroundColor: tokens.screenBackground }]}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadSelected(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />} keyboardShouldPersistTaps="handled">
-      <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-      <Text style={[styles.title, { color: tokens.screenText }]}>{t('semester.title')}</Text>
-      <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('semester.helper')}</Text>
-      <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        {sessionOptions.length ? <SelectionField label={t('semester.session')} value={academicSession || null} placeholder={t('semester.sessionPlaceholder')} options={sessionOptions} onSelect={setAcademicSession} labelOnCard />
-          : <><ExpenseTextField label={t('semester.sessionManual')} value={academicSession} onChangeText={setAcademicSession} placeholder="2026/2027" maxLength={9} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.sessionManualHint')}</Text></>}
-        <SelectionField label={t('semester.semester')} value={String(semester)} placeholder={t('semester.semester1')} options={[{ id: '1', label: t('semester.semester1') }, { id: '2', label: t('semester.semester2') }]} onSelect={(id) => setSemester(Number(id) as Semester)} labelOnCard />
+      <View style={styles.topRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+        {/* Custom subjects are a quiet text action; Add subject is the one main button (2026-12-06). */}
+        <Pressable testID="semester-add-custom" accessibilityRole="button" accessibilityLabel={t('semester.addCustom')} accessibilityState={{ disabled: !validSession }} disabled={!validSession} onPress={() => openForm('new')}
+          style={({ pressed }) => [styles.textAction, (pressed || !validSession) && styles.dimmed]}>
+          <Ionicons name="create-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('semester.customShort')}</Text>
+        </Pressable>
+      </View>
+      <View style={styles.titleBlock}>
+        <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t('semester.title')}</Text>
+        <Pressable testID="semester-term" accessibilityRole="button" accessibilityLabel={`${t('timetable.termTitle')}: ${termLine}`} onPress={() => setTermOpen(true)} hitSlop={6}
+          style={({ pressed }) => [styles.termRow, pressed && styles.dimmed]}>
+          <Text style={[styles.termText, { color: validSession ? tokens.mutedText : tokens.pageAccent }]}>{termLine}</Text>
+          <Ionicons name="chevron-down" size={16} color={validSession ? tokens.mutedText : tokens.pageAccent} />
+        </Pressable>
+        {validSession && state === 'ready' && <Text testID="semester-count" style={[styles.countText, { color: tokens.screenText }]}>{countLine}</Text>}
+        {validSession && state === 'ready' && summary.unknownCount > 0 && <Text style={[styles.small, { color: tokens.mutedText }]}>{t('semester.unknownCredits', { count: summary.unknownCount })}</Text>}
+        {validSession && state === 'ready' && summary.knownTotal > 19 && <View style={styles.notice}><Ionicons name="alert-circle-outline" size={18} color={tokens.cardWarningText} /><Text style={[styles.small, styles.noticeText, { color: tokens.cardWarningText }]}>{t('semester.overNineteen')}</Text></View>}
       </View>
       {actionError && !pickerOpen && !form && !confirm && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{actionError}</Text>}
       {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
-      <View style={styles.actions}><PrimaryButton onPress={() => { void openCatalog(); }} disabled={!isAcademicSession(academicSession)}>{t('semester.add')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => openForm('new')} style={[styles.secondaryButton, buttonStyle('secondary', tokens, true)]}><Ionicons name="add-circle-outline" size={20} color={buttonColors('secondary', tokens, true).text} /><Text style={[styles.secondaryText, { color: buttonColors('secondary', tokens, true).text }]}>{t('semester.addCustom')}</Text></Pressable></View>
-      <Text style={[styles.section, { color: tokens.screenText }]}>{t('semester.selected')}</Text>
-      {state === 'loading' ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.loading')}</Text></View>
-        : state === 'error' ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('semester.loadError')}</Text><PrimaryButton onPress={() => { if (initializationError) { setInitialized(false); setInitializationError(false); setState('loading'); setInitializationAttempt((count) => count + 1); } else void loadSelected(); }}>{t('semester.retry')}</PrimaryButton></View>
-          : <><View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('semester.knownCredits', { count: summary.knownTotal })}</Text>
-            {summary.unknownCount > 0 && <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.unknownCredits', { count: summary.unknownCount })}</Text>}
-            {summary.knownTotal > 19 && <View style={styles.notice}><Ionicons name="alert-circle-outline" size={20} color={tokens.cardWarningText} /><Text style={[styles.muted, styles.noticeText, { color: tokens.cardWarningText }]}>{t('semester.overNineteen')}</Text></View>}</View>
-            {!selected.length ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="book-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.empty')}</Text></View>
-              : selected.map((course) => <View key={course.id} style={[styles.subjectCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('semester.openSubject', { name: course.course_name })} onPress={() => openForm(course)} style={styles.subjectMain}><Text style={[styles.subjectName, { color: tokens.cardText }]}>{course.course_name}</Text><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{course.course_code ?? t('semester.custom')} · {course.credit_hours === null ? t('semester.creditsUnknown') : t('semester.credits', { count: course.credit_hours })}</Text></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('semester.delete') + ' ' + course.course_name} onPress={() => { setActionError(null); setConfirm(course); }} style={styles.deleteIcon}><Ionicons name="trash-outline" size={21} color={tokens.cardErrorText} /></Pressable>
-              </View>)}</>}
+      {state === 'error' ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('semester.loadError')}</Text><PrimaryButton onPress={() => { if (initializationError) { setInitialized(false); setInitializationError(false); setState('loading'); setInitializationAttempt((count) => count + 1); } else void loadSelected(); }}>{t('semester.retry')}</PrimaryButton></View>
+        : !initialized || state === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.loading')}</Text></View>
+          : !validSession ? <Pressable onPress={() => setTermOpen(true)} style={card}><Ionicons name="calendar-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.chooseSession')}</Text></Pressable>
+            : !selected.length ? <View style={card}><Ionicons name="book-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.empty')}</Text></View>
+              : <View testID="semester-list" style={[styles.list, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+                {/* One short line per subject; delete lives in the subject's sheet. */}
+                {selected.map((course, index) => <Pressable key={course.id} accessibilityRole="button" accessibilityLabel={t('semester.openSubject', { name: course.course_name })} onPress={() => openForm(course)}
+                  style={({ pressed }) => [styles.subjectRow, index > 0 && { borderTopWidth: 1, borderTopColor: tokens.border }, pressed && { backgroundColor: tokens.cardElevated }]}>
+                  <View style={[styles.codeDot, { backgroundColor: courseColour(course, mode).edge }]} />
+                  <View style={styles.subjectMain}>
+                    <Text numberOfLines={1} style={[styles.subjectName, { color: tokens.cardText }]}>{course.course_name}</Text>
+                    <Text numberOfLines={1} style={[styles.small, { color: course.course_code ? courseColour(course, mode).text : tokens.cardMutedText, fontWeight: '600' }]}>{course.course_code ?? t('semester.custom')}</Text>
+                  </View>
+                  <Text style={[styles.creditText, { color: tokens.cardMutedText }]}>{course.credit_hours === null ? '—' : t('semester.creditsShort', { count: course.credit_hours })}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
+                </Pressable>)}
+              </View>}
+      {state !== 'error' && <AppButton testID="semester-add" icon="add" label={t('semester.add')} disabled={!validSession} onPress={() => { void openCatalog(); }} />}
+      <View style={styles.notice}><Ionicons name="information-circle-outline" size={19} color={tokens.mutedText} /><Text style={[styles.small, styles.noticeText, { color: tokens.mutedText }]}>{t('semester.helper')}</Text></View>
     </ScrollView>
-    <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => { if (!busy) setPickerOpen(false); }}><View style={styles.modalRoot}><Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={busy} onPress={() => setPickerOpen(false)} /><View style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
-      <View style={styles.modalHeader}><Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('semester.catalogTitle')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('semester.close')} onPress={() => setPickerOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={tokens.cardText} /></Pressable></View>
-      <ExpenseTextField label={t('semester.search')} value={search} onChangeText={setSearch} placeholder={t('semester.searchPlaceholder')} />
-      {actionError && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{actionError}</Text>}
-      {catalogState === 'loading' ? <ActivityIndicator color={tokens.brandCyan} /> : catalogState === 'error' ? <><Text style={[styles.muted, { color: tokens.cardText }]}>{t('semester.catalogError')}</Text><PrimaryButton onPress={() => { void openCatalog(); }}>{t('semester.retry')}</PrimaryButton></> : <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
-        {!filtered.length && <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t(catalog.length ? 'semester.searchEmpty' : 'semester.catalogEmpty')}</Text>}
-        {filtered.map((course) => <Pressable key={course.id} accessibilityRole="button" accessibilityLabel={t('semester.subjectPicker', { code: course.course_code, name: course.course_name })} accessibilityState={{ disabled: busy || selected.some((row) => row.catalog_course_id === course.id) }} disabled={busy} onPress={() => { void selectCatalog(course); }} style={[styles.catalogRow, { borderBottomColor: tokens.border }]}><Text style={[styles.catalogCode, { color: tokens.brandCyan }]}>{course.course_code}</Text><Text style={[styles.subjectName, { color: tokens.cardText }]}>{course.course_name}</Text><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{course.campus ? t('semester.campus', { campus: course.campus }) + ' · ' : ''}{course.credit_hours === null ? t('semester.creditsUnknown') : t('semester.credits', { count: course.credit_hours })}</Text>{selected.some((row) => row.catalog_course_id === course.id) && <Text style={[styles.muted, { color: tokens.brandCyan }]}>{t('semester.alreadySelected')}</Text>}</Pressable>)}
-      </ScrollView>}
-    </View></View></Modal>
-    <Modal visible={form !== null} transparent animationType="slide" onRequestClose={() => { if (!busy) setForm(null); }}><View style={styles.modalRoot}><Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={busy} onPress={() => setForm(null)} /><View style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
+
+    {/* Session and semester live in a sheet behind the one-line summary, as on My timetable. */}
+    <Modal visible={termOpen} transparent animationType="slide" onRequestClose={() => setTermOpen(false)}><View style={styles.modalRoot}>
+      <Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('timetable.termDone')} onPress={() => setTermOpen(false)} />
+      <View testID="semester-term-sheet" accessibilityViewIsModal aria-modal style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: insets.bottom + spacing.space5 }]}>
+        <View style={[styles.handle, { backgroundColor: tokens.border }]} />
+        <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('timetable.termTitle')}</Text>
+        {sessionOptions.length ? <SelectionField label={t('semester.session')} value={academicSession || null} placeholder={t('semester.sessionPlaceholder')} options={sessionOptions} onSelect={setAcademicSession} labelOnCard />
+          : <><ExpenseTextField label={t('semester.sessionManual')} value={academicSession} onChangeText={setAcademicSession} placeholder="2026/2027" maxLength={9} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.sessionManualHint')}</Text></>}
+        <SelectionField label={t('semester.semester')} value={String(semester)} placeholder={t('semester.semester1')} options={[{ id: '1', label: t('semester.semester1') }, { id: '2', label: t('semester.semester2') }]} onSelect={(id) => setSemester(Number(id) as Semester)} labelOnCard />
+        <AppButton label={t('timetable.termDone')} onPress={() => setTermOpen(false)} />
+      </View>
+    </View></Modal>
+
+    {/* Full-screen catalogue: search pinned at the top, the list ends above the keyboard so every result can be tapped. */}
+    <Modal visible={pickerOpen} animationType="slide" onRequestClose={closePicker}>
+      <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: tokens.screenBackground, paddingTop: insets.top + spacing.space2 }]}>
+        <View style={styles.pickerHead}>
+          <View style={styles.modalHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('semester.close')} onPress={closePicker} style={styles.close}><Ionicons name="close" size={24} color={tokens.screenText} /></Pressable>
+            <Text accessibilityRole="header" style={[styles.pickerTitle, { color: tokens.screenText }]}>{t('semester.pickerTitle')}</Text>
+            <Pressable testID="semester-picker-done" accessibilityRole="button" onPress={closePicker} style={({ pressed }) => [styles.textAction, pressed && styles.dimmed]}>
+              <Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{addedCount ? t('semester.doneCount', { count: addedCount }) : t('semester.done')}</Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.small, { color: tokens.mutedText }]}>{t('semester.catalogTitle')}</Text>
+          <ExpenseTextField label={t('semester.search')} value={search} onChangeText={setSearch} placeholder={t('semester.searchPlaceholder')} autoCapitalize="none" returnKeyType="search" autoFocus={Platform.OS !== 'web'} />
+          {actionError && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{actionError}</Text>}
+          {catalogState === 'ready' && catalog.length > 0 && <Text testID="semester-showing" style={[styles.small, { color: tokens.mutedText }]}>{t('semester.showing', { shown: filtered.length, total: catalog.length })}</Text>}
+        </View>
+        {catalogState === 'loading' ? <ActivityIndicator style={styles.pickerState} color={tokens.brandCyan} />
+          : catalogState === 'error' ? <View style={[styles.pickerHead, styles.pickerState]}><Text style={[styles.muted, { color: tokens.screenText }]}>{t('semester.catalogError')}</Text><PrimaryButton onPress={() => { void openCatalog(); }}>{t('semester.retry')}</PrimaryButton></View>
+            : <FlatList data={filtered} keyExtractor={(course) => course.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={styles.fill}
+              contentContainerStyle={[styles.pickerList, { paddingBottom: insets.bottom + spacing.space6 }]}
+              ListEmptyComponent={<Text style={[styles.muted, { color: tokens.mutedText }]}>{t(catalog.length ? 'semester.searchEmpty' : 'semester.catalogEmpty')}</Text>}
+              ListFooterComponent={<Pressable testID="semester-picker-custom" accessibilityRole="button" accessibilityLabel={t('semester.addCustom')} onPress={customFromPicker} style={({ pressed }) => [styles.footerLink, pressed && styles.dimmed]}>
+                <Text style={[styles.muted, { color: tokens.mutedText }]}>{t('semester.cantFind')}</Text><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('semester.addCustom')}</Text>
+              </Pressable>}
+              renderItem={({ item: course }) => {
+                const added = isSelected(course);
+                const adding = addingId === course.id;
+                return <Pressable accessibilityRole="button" accessibilityLabel={t('semester.subjectPicker', { code: course.course_code, name: course.course_name })} accessibilityState={{ disabled: added || addingId !== null, busy: adding }} disabled={addingId !== null} onPress={() => { void selectCatalog(course); }}
+                  style={({ pressed }) => [styles.catalogRow, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && !added && { backgroundColor: tokens.cardElevated }]}>
+                  <View style={styles.subjectMain}>
+                    <Text style={[styles.catalogCode, { color: tokens.pageAccent }]}>{course.course_code}</Text>
+                    <Text numberOfLines={2} style={[styles.subjectName, { color: tokens.cardText }]}>{course.course_name}</Text>
+                    <Text numberOfLines={1} style={[styles.small, { color: tokens.cardMutedText }]}>{course.campus ? t('semester.campus', { campus: course.campus }) + ' · ' : ''}{course.credit_hours === null ? t('semester.creditsUnknown') : t('semester.credits', { count: course.credit_hours })}</Text>
+                  </View>
+                  {adding ? <ActivityIndicator color={tokens.brandCyan} />
+                    : added ? <View style={styles.addedTag}><Ionicons name="checkmark-circle" size={18} color={tokens.successText} /><Text style={[styles.tagText, { color: tokens.successText }]}>{t('semester.added')}</Text></View>
+                      : <View style={[styles.addTag, { borderColor: tokens.pageAccent }]}><Ionicons name="add" size={16} color={tokens.pageAccent} /><Text style={[styles.tagText, { color: tokens.pageAccent }]}>{t('semester.addOne')}</Text></View>}
+                </Pressable>;
+              }} />}
+      </KeyboardAvoidingView>
+    </Modal>
+
+    <Modal visible={form !== null} transparent animationType="slide" onRequestClose={() => { if (!busy) setForm(null); }}><KeyboardAvoidingView behavior="padding" style={styles.modalRoot}><Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={busy} onPress={() => setForm(null)} /><View style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
       <View style={styles.modalHeader}><Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t(form === 'new' ? 'semester.addCustom' : 'semester.edit')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('semester.close')} onPress={() => setForm(null)} style={styles.close}><Ionicons name="close" size={23} color={tokens.cardText} /></Pressable></View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.formFields}>
         <ExpenseTextField label={t('semester.subjectName')} value={name} onChangeText={setName} placeholder={t('semester.subjectNamePlaceholder')} error={fieldError === 'name' ? t('semester.nameRequired') : undefined} maxLength={200} />
@@ -213,8 +301,9 @@ export default function MySemesterScreen() {
         <ExpenseTextField label={t('semester.creditsOptional')} value={credits} onChangeText={setCredits} placeholder={t('semester.creditsPlaceholder')} keyboardType="number-pad" error={fieldError === 'credits' ? t('semester.creditsInvalid') : undefined} maxLength={5} />
         {actionError && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{actionError}</Text>}
         <PrimaryButton onPress={() => { void saveForm(); }} loading={busy}>{busy ? t('semester.saving') : t('semester.save')}</PrimaryButton>
+        {form !== null && form !== 'new' && <AppButton testID="semester-delete" variant="danger" icon="trash-outline" label={t('semester.delete')} disabled={busy} onPress={() => { const course = form; setForm(null); setActionError(null); setConfirm(course); }} />}
       </ScrollView>
-    </View></View></Modal>
+    </View></KeyboardAvoidingView></Modal>
     <Modal visible={confirm !== null} transparent animationType="fade" onRequestClose={() => { if (!busy) setConfirm(null); }}><View style={styles.dialogRoot}><Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} disabled={busy} onPress={() => setConfirm(null)} /><View style={[styles.dialog, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityViewIsModal>
       <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('semester.deleteConfirm')}</Text><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.deleteBody', { name: confirm?.course_name ?? '' })}</Text>
       {actionError && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{actionError}</Text>}
@@ -225,12 +314,33 @@ export default function MySemesterScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space6, gap: spacing.space4 },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space2 },
-  title: { ...typography.screenTitle }, helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space2 },
-  card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 },
-  actions: { gap: spacing.space3 }, secondaryButton: { minHeight: 54, borderRadius: radius.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2 }, secondaryText: { ...typography.body, fontWeight: '700' },
-  section: { ...typography.sectionTitle, marginTop: spacing.space3 }, cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 22 }, notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { flex: 1 }, error: { ...typography.label }, feedback: { ...typography.label },
-  subjectCard: { borderRadius: radius.radiusLg, borderWidth: 1, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' }, subjectMain: { flex: 1, minHeight: 72, justifyContent: 'center', gap: spacing.space1, padding: spacing.space4 }, subjectName: { ...typography.body, fontWeight: '700', lineHeight: 22 }, deleteIcon: { width: 52, minHeight: 72, alignItems: 'center', justifyContent: 'center' },
-  modalRoot: { flex: 1, justifyContent: 'flex-end' }, scrim: { ...StyleSheet.absoluteFill }, sheet: { maxHeight: '84%', borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, borderWidth: 1, paddingHorizontal: spacing.space5, paddingTop: spacing.space4, gap: spacing.space4 }, modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, pickerList: { flexGrow: 0 }, catalogRow: { paddingVertical: spacing.space4, minHeight: 70, borderBottomWidth: 1, gap: spacing.space1 }, catalogCode: { ...typography.label }, formFields: { gap: spacing.space4, paddingBottom: spacing.space4 },
-  dialogRoot: { flex: 1, justifyContent: 'center', padding: spacing.space5 }, dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 }, dialogActions: { flexDirection: 'row', gap: spacing.space3 }, dialogButton: { flex: 1, minHeight: 50, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  back: { width: 44, height: 44, justifyContent: 'center' },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
+  textActionLabel: { ...typography.body, fontWeight: '600' }, dimmed: { opacity: 0.5 },
+  titleBlock: { gap: spacing.space1 }, title: { ...typography.screenTitle },
+  termRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, alignSelf: 'flex-start', minHeight: 32 }, termText: { ...typography.body, fontWeight: '500' },
+  countText: { ...typography.body, fontWeight: '600', marginTop: spacing.space1 },
+  card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 },
+  cardTitle: { ...typography.sectionTitle, flex: 1 }, muted: { ...typography.body, lineHeight: 22 }, small: { ...typography.label, lineHeight: 19 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { flex: 1 }, error: { ...typography.label }, feedback: { ...typography.label },
+  list: { borderRadius: radius.radiusLg, borderWidth: 1, overflow: 'hidden' },
+  subjectRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space2 },
+  codeDot: { width: 8, height: 8, borderRadius: 4 },
+  subjectMain: { flex: 1, gap: 2 }, subjectName: { ...typography.body, fontWeight: '600', lineHeight: 21 },
+  creditText: { ...typography.label, fontWeight: '600' },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' }, scrim: { ...StyleSheet.absoluteFill },
+  sheet: { maxHeight: '90%', borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, borderWidth: 1, paddingHorizontal: spacing.space5, paddingTop: spacing.space4, gap: spacing.space4 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pickerHead: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space5, gap: spacing.space3, paddingBottom: spacing.space3 },
+  pickerTitle: { ...typography.sectionTitle, flex: 1, textAlign: 'center' }, pickerState: { marginTop: spacing.space6 },
+  pickerList: { width: '100%', maxWidth: 568, alignSelf: 'center', paddingHorizontal: spacing.space5, gap: spacing.space2 },
+  catalogRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
+  catalogCode: { ...typography.label, fontWeight: '700' },
+  addTag: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
+  addedTag: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.space1 }, tagText: { ...typography.label, fontWeight: '700' },
+  footerLink: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: spacing.space2, marginTop: spacing.space2 },
+  formFields: { gap: spacing.space4, paddingBottom: spacing.space4 },
+  dialogRoot: { flex: 1, justifyContent: 'center', padding: spacing.space5 }, dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 }, dialogActions: { flexDirection: 'row', gap: spacing.space3 }, dialogButton: { flex: 1, minHeight: 50, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center' }, secondaryText: { ...typography.body, fontWeight: '700' },
 });

@@ -6,7 +6,7 @@ import type { TextInputProps } from 'react-native';
 import { radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 
-type Props = Pick<TextInputProps, 'keyboardType' | 'autoCapitalize' | 'multiline' | 'maxLength'> & {
+type Props = Pick<TextInputProps, 'keyboardType' | 'autoCapitalize' | 'multiline' | 'maxLength' | 'autoFocus' | 'returnKeyType'> & {
   label: string; value: string; onChangeText: (text: string) => void; placeholder: string; error?: string; prefix?: string;
   /** An amount field: the value and its "RM" use the money font (Geist Mono), like every other amount. */
   money?: boolean;

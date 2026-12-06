@@ -19,7 +19,8 @@ export type ToastMessage = { id: number; text: string; detail?: string; detailLa
  * A brief success toast that slides down over the top of the screen, then leaves by itself. It never moves the
  * page content. Tapping it dismisses it at once. It is announced to screen readers. Under Reduce Motion it
  * appears and leaves without moving. Only for success: errors stay on the page until they are dealt with.
- * Used by Subscriptions and, for "Budget saved.", by Wallet.
+ * The one success notice across Finance (2026-12-06, owner request: every notice looks like "Budget saved.", a bit smaller):
+ * Wallet (expense saved/updated/deleted, budget saved), Subscriptions, Split bills, and a split bill's detail.
  */
 export function FinanceToast({ toast, onDone, testID = 'subscriptions-toast' }: { toast: ToastMessage | null; onDone: () => void; testID?: string }) {
   const { tokens } = useAppearance();
@@ -54,7 +55,7 @@ export function FinanceToast({ toast, onDone, testID = 'subscriptions-toast' }: 
         accessibilityLabel={toast.detailLabel ? `${toast.text} ${toast.detailLabel}` : toast.text} onPress={onDone}
         style={[styles.toast, { backgroundColor: tokens.raisedBackground, borderColor: tokens.border, shadowOpacity: tokens.raisedShadowOpacity }]}>
         {/* Fixed green with dark ink (≈ 8:1); the toast is dark in both themes. */}
-        <View style={[styles.badge, { backgroundColor: tokens.successText }]}><Ionicons name="checkmark" size={18} color={tokens.actionInk} /></View>
+        <View style={[styles.badge, { backgroundColor: tokens.successText }]}><Ionicons name="checkmark" size={15} color={tokens.actionInk} /></View>
         <View style={styles.copy}>
           <Text style={[styles.text, { color: tokens.cardText }]} numberOfLines={2}>{toast.text}</Text>
           {toast.detail && <Text style={[styles.detail, { color: tokens.cardMutedText }]} numberOfLines={2}>{toast.detail}</Text>}
@@ -67,12 +68,12 @@ export function FinanceToast({ toast, onDone, testID = 'subscriptions-toast' }: 
 const styles = StyleSheet.create({
   layer: { position: 'absolute', left: spacing.space4, right: spacing.space4, alignItems: 'center', zIndex: 10 },
   toast: {
-    minHeight: 52, maxWidth: 480, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusFull,
-    paddingLeft: spacing.space2, paddingRight: spacing.space5, paddingVertical: spacing.space2,
+    minHeight: 44, maxWidth: 480, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, borderWidth: 1, borderRadius: radius.radiusFull,
+    paddingLeft: 6, paddingRight: spacing.space4, paddingVertical: 6,
     shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8,
   },
-  badge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   copy: { flexShrink: 1, gap: 2 },
-  text: { ...typography.body, fontWeight: '700' },
-  detail: { ...typography.label, fontWeight: '500' },
+  text: { ...typography.body, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  detail: { ...typography.label, fontSize: 12, lineHeight: 16, fontWeight: '500' },
 });

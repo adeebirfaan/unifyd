@@ -153,6 +153,13 @@ export default function WalletScreen() {
     setToast({ id: Date.now(), text: t('budget.saved') });
     router.setParams({ budgetSaved: undefined });
   }, [budgetSaved, t]));
+  // Expense saved, updated or deleted: the same toast (it leaves by itself), shown once, then the parameter is cleared.
+  useFocusEffect(useCallback(() => {
+    const text = deleted === '1' ? t('wallet.deleted') : updated === '1' ? t('wallet.updated') : saved === '1' ? t('wallet.saved') : null;
+    if (!text) return;
+    setToast({ id: Date.now(), text });
+    router.setParams({ saved: undefined, updated: undefined, deleted: undefined });
+  }, [saved, updated, deleted, t]));
 
   const hasExpenses = state === 'ready' && expenses.length > 0;
   const preview = hasExpenses ? expenses.slice(0, PREVIEW_LIMIT) : [];
@@ -166,7 +173,6 @@ export default function WalletScreen() {
   const attention = periodState === 'ready' ? attentionItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents }) : [];
   const openBudget = () => router.push({ pathname: '/set-budget', params: { period: selectedPeriod } });
   const addExpense = () => router.push({ pathname: '/add-expense', params: { budgetPeriod: selectedPeriod } });
-  const notice = (text: string) => <View style={[styles.success, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.successText, { color: tokens.cardText }]}>{text}</Text></View>;
 
   return <><SectionList
     ref={listRef}
@@ -181,7 +187,6 @@ export default function WalletScreen() {
     ListHeaderComponent={<View style={styles.header}>
       {/* 1. Brand band with the page title, the same as Studies and Wellbeing, so every page's deck starts at the same height. */}
       <BrandBand poof streak><Text accessibilityRole="header" style={[styles.title, { color: colors.white }]}>{t('tab.wallet')}</Text></BrandBand>
-      {state === 'ready' && (saved === '1' || updated === '1' || deleted === '1') && notice(deleted === '1' ? t('wallet.deleted') : updated === '1' ? t('wallet.updated') : t('wallet.saved'))}
 
       {/* 2. Insight deck (same stacked, swipeable deck as Home): overview first, then by category, then
           needs attention only when there is something to act on. */}
@@ -264,8 +269,6 @@ const styles = StyleSheet.create({
   periodText: { ...typography.label, fontWeight: '600' },
   range: { ...typography.label, flexShrink: 1 },
   // A pill, like every other short status in the app (owner report 2026-12-06).
-  success: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1 },
-  successText: { ...typography.body, flex: 1 },
   recentHeader: { gap: spacing.space1, marginTop: spacing.space2 },
   recentTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 },
   viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },

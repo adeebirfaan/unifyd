@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
@@ -62,6 +64,14 @@ export default function SplitBillDetailScreen() {
     return () => { ++requestVersion.current; };
   }, [load]));
 
+  // "Changes saved": the shared toast (leaves by itself), shown once, then the parameter is cleared.
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (updated !== '1') return;
+    setToast({ id: Date.now(), text: t('split.updated') });
+    router.setParams({ updated: undefined });
+  }, [updated, t]));
+
   async function toggleSettled(participant: ParticipantRecord) {
     if (!bill || participant.is_self || busyId) return;
     setBusyId(participant.id);
@@ -114,7 +124,7 @@ export default function SplitBillDetailScreen() {
   const unpaid = bill ? unpaidCount(bill.split_bill_participants) : 0;
   const edit = () => { if (bill) router.push({ pathname: '/split-bill-entry', params: { id: bill.id } }); };
 
-  return <Screen>
+  return <View style={styles.root}><Screen>
     <View style={styles.topRow}>
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
       {state === 'ready' && bill && <Pressable testID="split-edit" accessibilityRole="button" accessibilityLabel={t('split.edit')} onPress={edit} style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
@@ -129,7 +139,6 @@ export default function SplitBillDetailScreen() {
         <View style={styles.fullWidth}><PrimaryButton onPress={() => { void load(); }}>{t('split.retry')}</PrimaryButton></View>
       </>}
     </View> : <>
-      {updated === '1' && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.updated')}</Text></View>}
       <View style={card} testID="split-bill-summary">
         <View style={styles.badgeRow}>
           <SettlementBadge settled={settled} />
@@ -180,7 +189,8 @@ export default function SplitBillDetailScreen() {
         title={t('split.deleteTitle')} body={t('split.deleteBody', { title: bill.title })} confirmLabel={t('split.delete')} cancelLabel={t('split.cancel')}
         onConfirm={() => { void confirmDelete(); }} onCancel={() => { if (!deleting) setConfirming(false); }} />
     </>}
-  </Screen>;
+  </Screen>
+  <FinanceToast testID="split-toast" toast={toast} onDone={() => setToast(null)} /></View>;
 }
 
 const styles = StyleSheet.create({
@@ -189,8 +199,7 @@ const styles = StyleSheet.create({
   textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
   textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.55 },
   heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
-  noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
+  root: { flex: 1 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },
   muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 }, fullWidth: { width: '100%' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.space3 },

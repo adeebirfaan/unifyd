@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { useCallback, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
@@ -30,6 +32,7 @@ export default function SplitBillsScreen() {
   const { saved, deleted } = useLocalSearchParams<{ saved?: string; deleted?: string }>();
   const userId = session?.user.id;
   const [state, setState] = useState<LoadState>('loading');
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [bills, setBills] = useState<SplitBillRecord[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const requestVersion = useRef(0);
@@ -67,10 +70,17 @@ export default function SplitBillsScreen() {
     return () => { ++requestVersion.current; };
   }, [load]));
 
+  // Saved or deleted: the shared toast (leaves by itself), shown once, then the parameter is cleared.
+  useFocusEffect(useCallback(() => {
+    const text = deleted === '1' ? t('split.deleted') : saved === '1' ? t('split.saved') : null;
+    if (!text) return;
+    setToast({ id: Date.now(), text });
+    router.setParams({ saved: undefined, deleted: undefined });
+  }, [saved, deleted, t]));
+
   const open = bills.filter((bill) => !isBillSettled(bill.split_bill_participants));
   const settled = bills.filter((bill) => isBillSettled(bill.split_bill_participants));
   const owed = totalOutstandingCents(bills);
-  const feedback = deleted === '1' ? t('split.deleted') : saved === '1' ? t('split.saved') : null;
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   const openBill = (bill: SplitBillRecord) => router.push({ pathname: '/split-bill', params: { id: bill.id } });
 
@@ -81,10 +91,9 @@ export default function SplitBillsScreen() {
 
   // Refined 2026-12-06: the summary on the brand gradient with New bill, open bills in one compact card,
   // settled bills folded away (as Paused on Subscriptions), and the "never contacts anyone" note at the end.
-  return <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('split.refreshing')} />}>
+  return <View style={styles.fill}><Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('split.refreshing')} />}>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
     <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('split.title')}</Text>
-    {feedback && state === 'ready' && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{feedback}</Text></View>}
 
     {state === 'loading' ? <View style={card}><ActivityIndicator size="large" color={tokens.brandCyan} accessibilityLabel={t('split.loading')} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.loading')}</Text></View>
       : state === 'error' ? <View style={card}>
@@ -117,14 +126,14 @@ export default function SplitBillsScreen() {
             </>}
           </>}
     <View style={styles.endNote}><Ionicons name="information-circle-outline" size={18} color={tokens.mutedText} /><Text style={[styles.endNoteText, { color: tokens.mutedText }]}>{t('split.helper')}</Text></View>
-  </Screen>;
+  </Screen>
+  <FinanceToast testID="split-toast" toast={toast} onDone={() => setToast(null)} /></View>;
 }
 
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
   title: { ...typography.screenTitle, marginBottom: spacing.space5 },
-  notice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingVertical: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, borderWidth: 1, marginBottom: spacing.space4 },
-  noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
+  fill: { flex: 1 },
   card: { minHeight: 220, alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3 },
   iconWrap: { width: 56, height: 56, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.space2 },
   cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 23 }, fullWidth: { width: '100%', marginTop: spacing.space3 },

@@ -147,15 +147,16 @@ test('an equal split includes You as settled, and marking people paid settles th
   await expect(page.getByText('People here are just names. They do not need a Unifyd account and are never contacted.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Bill title' }).fill('Dinner at KFC');
   await page.getByRole('textbox', { name: 'Total amount' }).fill('60.00');
-  await expect(page.getByTestId('split-people-count')).toHaveText('2 people');
+  await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Add a person' }).click();
-  await expect(page.getByTestId('split-people-count')).toHaveText('3 people');
+  await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(3);
   await page.getByRole('button', { name: 'Save split bill' }).click();
   await expect(page.getByText('Enter a name for this person.')).toHaveCount(2);
   await page.getByRole('textbox', { name: 'Person 2 name' }).fill('Amir');
   await page.getByRole('textbox', { name: 'Person 3 name' }).fill('Sarah');
-  for (const index of [0, 1, 2]) await expect(page.getByTestId(`split-person-${index}`)).toContainText('Share: RM 20.00');
-  await expect(page.getByTestId('split-person-0')).toContainText('You paid the bill, so your share is already settled.');
+  for (const index of [0, 1, 2]) await expect(page.getByTestId(`split-person-${index}`)).toContainText('RM 20.00');
+  await expect(page.getByTestId('split-person-0')).toContainText('Paid. You paid the bill.');
+  await expect(page.getByTestId('split-summary-line')).toHaveText('RM 20.00 each · 3 people');
   await page.getByRole('button', { name: 'Save split bill' }).click();
 
   await expect(page.getByText('Split bill saved.')).toBeVisible();
@@ -174,7 +175,7 @@ test('an equal split includes You as settled, and marking people paid settles th
   await page.getByRole('button', { name: 'Open Dinner at KFC' }).click();
   await expect(page.getByTestId('split-bill-outstanding')).toHaveText('You are still owed RM 40.00.');
   await expect(page.getByTestId('split-participant-self')).toContainText('Paid. You paid the bill.');
-  await expect(page.getByTestId('split-participant-Amir')).toContainText('Owes you');
+  await expect(page.getByTestId('split-participant-Amir')).toContainText('Mark paid');
   await expect(page.getByTestId('split-bill-summary')).toContainText('Open');
   // The only participant actions are local paid/unpaid toggles; there is nothing to send or invite.
   await expect(page.getByRole('button', { name: /invite|request|remind|send|pay now/i })).toHaveCount(0);
@@ -205,9 +206,9 @@ test('equal rounding is exact and custom amounts cannot save until they match th
   await page.getByRole('button', { name: 'Add a person' }).click();
   await page.getByRole('textbox', { name: 'Person 2 name' }).fill('Amir');
   await page.getByRole('textbox', { name: 'Person 3 name' }).fill('Sarah');
-  await expect(page.getByTestId('split-person-0')).toContainText('Share: RM 3.34');
-  await expect(page.getByTestId('split-person-1')).toContainText('Share: RM 3.33');
-  await expect(page.getByTestId('split-person-2')).toContainText('Share: RM 3.33');
+  await expect(page.getByTestId('split-person-0')).toContainText('RM 3.34');
+  await expect(page.getByTestId('split-person-1')).toContainText('RM 3.33');
+  await expect(page.getByTestId('split-person-2')).toContainText('RM 3.33');
 
   await page.getByRole('radio', { name: 'Custom amounts' }).click();
   await expect(page.getByRole('textbox', { name: 'Share for You' })).toHaveValue('3.34');
@@ -288,9 +289,9 @@ test('editing can remove a person and switch to custom shares that still match t
   await openSplitBills(page);
   await page.getByRole('button', { name: 'Open Dinner at KFC' }).click();
   await page.getByRole('button', { name: 'Edit split bill' }).click();
-  await page.getByRole('button', { name: 'Remove a person' }).click();
-  await expect(page.getByTestId('split-people-count')).toHaveText('2 people');
-  await expect(page.getByRole('button', { name: 'Remove a person' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Remove Sarah' }).click();
+  await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Remove Amir' })).toBeDisabled();
   await page.getByRole('radio', { name: 'Custom amounts' }).click();
   await page.getByRole('textbox', { name: 'Share for You' }).fill('25.00');
   await page.getByRole('textbox', { name: 'Share for Amir' }).fill('35.00');
@@ -301,4 +302,39 @@ test('editing can remove a person and switch to custom shares that still match t
   expect(removed?.url).toContain(seed.participants[2].id);
   expect(participants.map((p) => [p.participant_name, p.share_amount, p.is_settled])).toEqual([['You', 25, true], ['Amir', 35, false]]);
   await expect(page.getByTestId('split-bill-outstanding')).toHaveText('You are still owed RM 35.00.');
+});
+
+test('mark everyone paid settles the bill in one tap; recent names fill a new bill; any person can be removed; settled bills fold away', async ({ page }) => {
+  const owner = await userId();
+  const seed = seededBill(owner);
+  const { writes, participants } = await mockSplitBills(page, seed);
+  await openSplitBills(page);
+  await page.getByRole('button', { name: 'Open Dinner at KFC' }).click();
+  await expect(page.getByTestId('split-bill-progress')).toHaveText('RM 0.00 of RM 40.00 back');
+  await page.getByTestId('split-mark-all').click();
+  await expect(page.getByTestId('split-bill-outstanding')).toHaveText('Everyone has paid you back.');
+  await expect(page.getByTestId('split-bill-progress')).toHaveText('RM 40.00 of RM 40.00 back');
+  await expect(page.getByTestId('split-mark-all')).toHaveCount(0);
+  const markAll = writes.find((write) => write.table === 'split_bill_participants' && write.method === 'PATCH');
+  expect(markAll?.url).toContain('is_self=eq.false');
+  expect(markAll?.url).toContain('is_settled=eq.false');
+  expect(participants.every((p) => p.is_settled)).toBe(true);
+
+  // The settled bill folds under "Settled (1)" on the list.
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Open Dinner at KFC' })).toHaveCount(0);
+  await page.getByTestId('split-settled-toggle').click();
+  await expect(page.getByRole('button', { name: 'Open Dinner at KFC' })).toBeVisible();
+
+  // A new bill offers the names from earlier bills; a tap fills the empty row first, then adds rows.
+  await page.getByTestId('split-new-bill').click();
+  await page.getByRole('button', { name: 'Add Sarah' }).click();
+  await expect(page.getByRole('textbox', { name: 'Person 2 name' })).toHaveValue('Sarah');
+  await expect(page.getByRole('button', { name: 'Add Sarah' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add Amir' }).click();
+  await expect(page.getByRole('textbox', { name: 'Person 3 name' })).toHaveValue('Amir');
+  // Removing the middle person keeps the others as typed.
+  await page.getByRole('button', { name: 'Remove Sarah' }).click();
+  await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(2);
+  await expect(page.getByRole('textbox', { name: 'Person 2 name' })).toHaveValue('Amir');
 });

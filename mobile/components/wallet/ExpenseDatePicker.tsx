@@ -15,7 +15,7 @@ import { useI18n } from '@/providers/LanguageProvider';
  * Review "Check" marker), and `a11ySuffix` is added to the accessible name.
  */
 export function ExpenseDatePicker({ value, onChange, error, label, pickerTitle, variant = 'field', placeholder, accessory, a11ySuffix }: {
-  value: string; onChange: (date: string) => void; error?: string; label?: string; pickerTitle?: string; variant?: 'field' | 'row';
+  value: string; onChange: (date: string) => void; error?: string; label?: string; pickerTitle?: string; variant?: 'field' | 'row' | 'chip';
   placeholder?: string; accessory?: ReactNode; a11ySuffix?: string;
 }) {
   const { tokens } = useAppearance();
@@ -37,8 +37,13 @@ export function ExpenseDatePicker({ value, onChange, error, label, pickerTitle, 
     setVisible(false);
   }
 
-  return <View style={variant === 'row' ? styles.rowField : styles.field}>
-    {variant === 'row' ? <Pressable accessibilityRole="button" accessibilityLabel={`${label ?? t('expense.date')}: ${selectedLabel}${a11ySuffix ? `, ${a11ySuffix}` : ''}`} onPress={() => setVisible(true)} style={styles.row}>
+  return <View style={variant === 'row' ? styles.rowField : variant === 'chip' ? styles.chipField : styles.field}>
+    {/* chip: a compact pill for forms that keep secondary details in one row (split bills, 2026-12-06). */}
+    {variant === 'chip' ? <Pressable accessibilityRole="button" accessibilityLabel={`${label ?? t('expense.date')}: ${selectedLabel}`} onPress={() => setVisible(true)}
+      style={({ pressed }) => [styles.chip, { backgroundColor: tokens.cardElevated, borderColor: error ? tokens.cardErrorText : tokens.border }, pressed && styles.chipPressed]}>
+      <Ionicons name="calendar-outline" size={16} color={tokens.brandCyan} />
+      <Text style={[styles.chipText, { color: tokens.cardText }]} numberOfLines={1}>{selectedLabel}</Text>
+    </Pressable> : variant === 'row' ? <Pressable accessibilityRole="button" accessibilityLabel={`${label ?? t('expense.date')}: ${selectedLabel}${a11ySuffix ? `, ${a11ySuffix}` : ''}`} onPress={() => setVisible(true)} style={styles.row}>
       <View style={styles.rowLabelWrap}><Text style={[styles.rowLabel, { color: tokens.cardText }]}>{label ?? t('expense.date')}</Text>{accessory}</View>
       <Text style={[styles.rowValue, { color: error ? tokens.cardErrorText : tokens.cardMutedText }]} numberOfLines={1}>{selectedLabel}</Text>
       <Ionicons name="calendar-outline" size={18} color={tokens.brandCyan} />
@@ -80,6 +85,9 @@ const styles = StyleSheet.create({
   field: { gap: spacing.space2 }, label: { ...typography.label },
   control: { minHeight: 54, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
   controlText: { ...typography.body, flex: 1 }, error: { ...typography.label },
+  chipField: { flexShrink: 1 },
+  chip: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
+  chipText: { ...typography.label, fontWeight: '600', flexShrink: 1 }, chipPressed: { opacity: 0.7 },
   rowField: { gap: spacing.space1 }, row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   rowLabelWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.space2 }, rowLabel: { ...typography.body, flexShrink: 1 }, rowValue: { ...typography.body, flexShrink: 0, maxWidth: '58%', textAlign: 'right' },
   modalRoot: { flex: 1, justifyContent: 'center', padding: spacing.space4 }, scrim: { ...StyleSheet.absoluteFill },

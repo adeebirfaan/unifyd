@@ -9,7 +9,7 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SplitBillForm } from '@/components/finance/SplitBillForm';
 import type { SplitBillInput, SplitPersonInput, SplitSaveResult } from '@/components/finance/SplitBillForm';
 import { radius, spacing, typography } from '@/constants/theme';
-import { SPLIT_BILL_COLUMNS } from '@/lib/splitBills';
+import { SPLIT_BILL_COLUMNS, recentParticipantNames } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -35,6 +35,7 @@ export default function SplitBillEntryScreen() {
   const [state, setState] = useState<LoadState>(id ? 'loading' : 'ready');
   const [bill, setBill] = useState<SplitBillRecord | null>(null);
   const [partial, setPartial] = useState(false);
+  const [recentNames, setRecentNames] = useState<string[]>([]);
   const requestVersion = useRef(0);
 
   const load = useCallback(async () => {
@@ -56,6 +57,17 @@ export default function SplitBillEntryScreen() {
     if (id && !bill) void load();
     return () => { ++requestVersion.current; };
   }, [id, bill, load]));
+
+  // Names from the student's own recent bills, for the quick-add chips. Optional: a failure just shows no chips.
+  useFocusEffect(useCallback(() => {
+    if (!userId) return;
+    let active = true;
+    void Promise.resolve(supabase.from('split_bills').select(SPLIT_BILL_COLUMNS).eq('user_id', userId)
+      .order('bill_date', { ascending: false }).order('id', { ascending: false }).range(0, 29))
+      .then(({ data, error }) => { if (active && !error && data) setRecentNames(recentParticipantNames(data as SplitBillRecord[], [], 12)); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [userId]));
 
   async function create(input: SplitBillInput): Promise<SplitSaveResult> {
     if (!userId) return 'error';
@@ -116,27 +128,31 @@ export default function SplitBillEntryScreen() {
     } catch { return 'error'; }
   }
 
+  const header = <>
+    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+    <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{id ? t('split.edit') : t('split.create')}</Text>
+    {partial && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.partialSaveError')}</Text></View>}
+  </>;
+
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
-      <View style={styles.inner}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-        <Text style={[styles.title, { color: tokens.screenText }]}>{id ? t('split.edit') : t('split.create')}</Text>
-        {partial && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{t('split.partialSaveError')}</Text></View>}
-        {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} />
-          : <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+    {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} header={header} recentNames={recentNames} />
+      : <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}>
+        <View style={styles.inner}>
+          {header}
+          <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
             {state === 'loading' && <ActivityIndicator size="large" color={tokens.brandCyan} />}
             <Text style={[styles.message, { color: tokens.cardMutedText }]}>{state === 'loading' ? t('split.detailLoading') : state === 'notFound' ? t('split.notFound') : t('split.detailError')}</Text>
             {state !== 'loading' && <PrimaryButton onPress={() => { void load(); }}>{t('split.retry')}</PrimaryButton>}
-          </View>}
-      </View>
-    </ScrollView>
+          </View>
+        </View>
+      </ScrollView>}
   </KeyboardAvoidingView>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 }, content: { flexGrow: 1, paddingHorizontal: spacing.space6 }, inner: { width: '100%', maxWidth: 520, alignSelf: 'center' },
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space5 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 }, message: { ...typography.body, lineHeight: 23 },

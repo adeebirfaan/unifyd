@@ -81,3 +81,24 @@ test('You come first, then others by name; equal splits are recognised for editi
   assert.equal(inferSplitMethod(1000, [500, 250, 250]), 'custom');
   assert.equal(inferSplitMethod(null, [500, 500]), 'custom');
 });
+
+test('collected and expected count only other people, settled shares as collected', async () => {
+  const { collectedCents } = await import('../lib/splitBills.ts');
+  assert.deepEqual(collectedCents([
+    { share_amount: 15, is_self: true, is_settled: true },
+    { share_amount: '15.50', is_self: false, is_settled: true },
+    { share_amount: 14.5, is_self: false, is_settled: false },
+  ]), { collected: 1550, expected: 3000 });
+  assert.deepEqual(collectedCents([]), { collected: 0, expected: 0 });
+});
+
+test('recent names come from the newest bills first, once each, never You, minus names already typed', async () => {
+  const { recentParticipantNames } = await import('../lib/splitBills.ts');
+  const bills = [
+    { bill_date: '2026-10-01', split_bill_participants: [{ participant_name: 'You', is_self: true }, { participant_name: 'Ali', is_self: false }, { participant_name: 'Old Friend', is_self: false }] },
+    { bill_date: '2026-11-20', split_bill_participants: [{ participant_name: 'Siti', is_self: false }, { participant_name: ' ali ', is_self: false }, { participant_name: '  ', is_self: false }] },
+  ];
+  assert.deepEqual(recentParticipantNames(bills), ['Siti', 'ali', 'Old Friend']);
+  assert.deepEqual(recentParticipantNames(bills, ['SITI']), ['ali', 'Old Friend']);
+  assert.deepEqual(recentParticipantNames(bills, [], 1), ['Siti']);
+});

@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
-
 import { FinanceNumber } from '@/components/FinanceNumber';
+import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { radius, spacing, typography } from '@/constants/theme';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
-import { isBillSettled, outstandingCents, unpaidCount } from '@/lib/splitBills';
+import { isBillSettled, outstandingCents } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -21,26 +21,35 @@ export function SettlementBadge({ settled }: { settled: boolean }) {
   </View>;
 }
 
-export function SplitBillRow({ bill, onPress }: { bill: SplitBillRecord; onPress: () => void }) {
+/**
+ * One bill on a single compact line (2026-12-06 refinement): category icon, title, date and "1 of 3 paid",
+ * with what is still owed (or a Settled mark) on the right. Rows sit together in one card; `first` drops the divider.
+ */
+export function SplitBillRow({ bill, onPress, first = false }: { bill: SplitBillRecord; onPress: () => void; first?: boolean }) {
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
   const settled = isBillSettled(bill.split_bill_participants);
   const owed = outstandingCents(bill.split_bill_participants);
-  const unpaid = unpaidCount(bill.split_bill_participants);
-  return <Pressable testID={`split-bill-${bill.id}`} accessibilityRole="button" accessibilityLabel={t('split.openBill', { title: bill.title })} onPress={onPress} style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-    <View style={styles.top}><Text style={[styles.title, { color: tokens.cardText }]} numberOfLines={2}>{bill.title}</Text><Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} /></View>
-    <View style={styles.amountRow}>
-      <FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(Number(bill.total_amount))}</FinanceNumber>
-      <Text style={[styles.meta, { color: tokens.cardMutedText }]}>{formatExpenseDate(bill.bill_date, language)}</Text>
+  const others = bill.split_bill_participants.filter((participant) => !participant.is_self);
+  const paid = others.filter((participant) => participant.is_settled).length;
+  return <Pressable testID={`split-bill-${bill.id}`} accessibilityRole="button" accessibilityLabel={t('split.openBill', { title: bill.title })} onPress={onPress}
+    style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: tokens.border }, pressed && { backgroundColor: tokens.cardElevated }]}>
+    <View style={[styles.icon, { backgroundColor: tokens.cardElevated }]}><Ionicons name={bill.category ? categoryIcons[bill.category] : 'people-outline'} size={19} color={tokens.brandCyan} /></View>
+    <View style={styles.main}>
+      <Text style={[styles.title, { color: tokens.cardText }]} numberOfLines={1}>{bill.title}</Text>
+      <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{formatExpenseDate(bill.bill_date, language)} · {t('split.paidOf', { paid, total: others.length })}</Text>
     </View>
-    <SettlementBadge settled={settled} />
-    {!settled && owed > 0 && <Text style={[styles.meta, { color: tokens.cardMutedText }]}>{t('split.owedOnBill', { amount: formatRinggit(owed / 100) })} · {unpaid === 1 ? t('split.unpaidOne') : t('split.unpaidMany', { count: unpaid })}</Text>}
+    {settled ? <View style={styles.settled}><Ionicons name="checkmark-circle" size={16} color={tokens.successText} /><Text style={[styles.settledText, { color: tokens.successText }]}>{t('split.settled')}</Text></View>
+      : <View style={styles.right}><FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(owed / 100)}</FinanceNumber><Text style={[styles.meta, { color: tokens.cardMutedText }]}>{t('split.owes')}</Text></View>}
+    <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2, marginBottom: spacing.space3, alignItems: 'flex-start' },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space3, alignSelf: 'stretch' }, title: { ...typography.body, fontWeight: '700', flex: 1, lineHeight: 22 },
-  amountRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.space2 }, amount: { ...typography.numeric, fontSize: 20 }, meta: { ...typography.label, lineHeight: 19 },
+  row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, gap: 2 }, title: { ...typography.body, fontWeight: '600' }, meta: { ...typography.label, lineHeight: 18 },
+  right: { alignItems: 'flex-end', gap: 1 }, amount: { fontSize: 16 },
+  settled: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 }, settledText: { ...typography.label, fontWeight: '600' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2, paddingVertical: spacing.space1, borderRadius: radius.radiusFull }, badgeText: { ...typography.label },
 });

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { buttonColors, buttonStyle } from '@/components/AppButton';
+import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
@@ -11,9 +11,9 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { SettlementBadge } from '@/components/finance/SplitBillRow';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
-import { SPLIT_BILL_COLUMNS, isBillSettled, orderParticipants, outstandingCents, sharesMismatch } from '@/lib/splitBills';
+import { SPLIT_BILL_COLUMNS, collectedCents, isBillSettled, orderParticipants, outstandingCents, sharesMismatch, unpaidCount } from '@/lib/splitBills';
 import type { ParticipantRecord, SplitBillRecord } from '@/lib/splitBills';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -22,7 +22,11 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 
-/** One split bill: who owes what, manual paid/unpaid marking, edit, and delete. */
+/**
+ * One split bill: who owes what, manual paid/unpaid marking, edit, and delete. Refined 2026-12-06: a progress bar of
+ * what is back, one line per person with a Paid / Mark paid pill, "Mark everyone paid", Edit at the top right and a
+ * quiet Delete at the end. Nothing is ever sent to the people on the bill.
+ */
 export default function SplitBillDetailScreen() {
   const { id: idParam, updated } = useLocalSearchParams<{ id?: string; updated?: string }>();
   const id = typeof idParam === 'string' ? idParam : undefined;
@@ -74,6 +78,21 @@ export default function SplitBillDetailScreen() {
     finally { setBusyId(null); }
   }
 
+  // Everyone who still owes is marked paid in one update (whole shares, as one at a time).
+  async function markAllPaid() {
+    if (!bill || busyId) return;
+    setBusyId('all');
+    setMarkError(false);
+    try {
+      const { error } = await supabase.from('split_bill_participants')
+        .update({ is_settled: true, settled_at: new Date().toISOString() })
+        .eq('split_bill_id', bill.id).eq('is_self', false).eq('is_settled', false).select('id');
+      if (error) { setMarkError(true); return; }
+      await load(true);
+    } catch { setMarkError(true); }
+    finally { setBusyId(null); }
+  }
+
   async function confirmDelete() {
     if (!bill || !userId || deleting) return;
     setDeleting(true);
@@ -91,10 +110,18 @@ export default function SplitBillDetailScreen() {
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   const owed = bill ? outstandingCents(bill.split_bill_participants) : 0;
   const settled = bill ? isBillSettled(bill.split_bill_participants) : false;
+  const progress = bill ? collectedCents(bill.split_bill_participants) : { collected: 0, expected: 0 };
+  const unpaid = bill ? unpaidCount(bill.split_bill_participants) : 0;
+  const edit = () => { if (bill) router.push({ pathname: '/split-bill-entry', params: { id: bill.id } }); };
 
   return <Screen>
-    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.heading, { color: tokens.screenText }]}>{t('split.detailTitle')}</Text>
+    <View style={styles.topRow}>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+      {state === 'ready' && bill && <Pressable testID="split-edit" accessibilityRole="button" accessibilityLabel={t('split.edit')} onPress={edit} style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
+        <Ionicons name="create-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('split.editShort')}</Text>
+      </Pressable>}
+    </View>
+    <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('split.detailTitle')}</Text>
     {state !== 'ready' || !bill ? <View style={card}>
       {state === 'loading' ? <><ActivityIndicator size="large" color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.detailLoading')}</Text></> : <>
         <Ionicons name="alert-circle-outline" size={28} color={tokens.brandCyan} />
@@ -110,39 +137,45 @@ export default function SplitBillDetailScreen() {
         </View>
         <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{bill.title}</Text>
         <FinanceNumber fit style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(Number(bill.total_amount))}</FinanceNumber>
-        <View style={styles.infoRow}><Ionicons name="calendar-outline" size={18} color={tokens.brandCyan} /><Text style={[styles.info, { color: tokens.cardMutedText }]}>{formatExpenseDate(bill.bill_date, language)}</Text></View>
+        <View style={styles.infoRow}><Ionicons name="calendar-outline" size={17} color={tokens.brandCyan} /><Text style={[styles.info, { color: tokens.cardMutedText }]}>{formatExpenseDate(bill.bill_date, language)}</Text></View>
         {bill.notes?.trim() ? <Text style={[styles.notes, { color: tokens.cardText }]}>{bill.notes.trim()}</Text> : null}
-        <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+        {/* What is back so far, as a bar plus words (never the bar alone). */}
+        <View style={styles.progressBlock}>
+          <View style={[styles.track, { backgroundColor: tokens.cardElevated }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={[styles.fill, { backgroundColor: settled ? tokens.successText : tokens.brandBlue, width: `${progress.expected ? Math.round((progress.collected / progress.expected) * 100) : 100}%` }]} />
+          </View>
+          <Text testID="split-bill-progress" style={[styles.progressText, { color: tokens.cardMutedText }]}>{t('split.collected', { collected: formatRinggit(progress.collected / 100), expected: formatRinggit(progress.expected / 100) })}</Text>
+        </View>
         <Text testID="split-bill-outstanding" style={[styles.outstanding, { color: tokens.cardText }]}>{owed > 0 ? t('split.stillOwed', { amount: formatRinggit(owed / 100) }) : t('split.allPaid')}</Text>
         {sharesMismatch(bill) && <View style={styles.infoRow}><Ionicons name="warning-outline" size={18} color={tokens.cardErrorText} /><Text style={[styles.info, { color: tokens.cardErrorText }]}>{t('split.mismatch')}</Text></View>}
       </View>
 
-      <Text style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.people')}</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.people')}</Text>
       {markError && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{t('split.markError')}</Text>}
       <View style={[styles.people, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         {orderParticipants(bill.split_bill_participants).map((participant, index) => {
           const name = participant.is_self ? t('split.you') : participant.participant_name;
+          const busy = busyId === participant.id;
           return <View key={participant.id} testID={`split-participant-${participant.is_self ? 'self' : participant.participant_name}`} style={[styles.person, index > 0 && { borderTopWidth: 1, borderTopColor: tokens.border }]}>
-            <View style={styles.personTop}>
-              <Text style={[styles.personName, { color: tokens.cardText }]} numberOfLines={2}>{name}</Text>
-              <FinanceNumber style={[styles.share, { color: tokens.cardText }]}>{formatRinggit(Number(participant.share_amount))}</FinanceNumber>
+            <View style={[styles.initial, { backgroundColor: participant.is_self ? tokens.brandBlue : tokens.cardElevated }]}><Text style={[styles.initialText, { color: participant.is_self ? colors.white : tokens.cardText }]}>{name.slice(0, 1).toLocaleUpperCase()}</Text></View>
+            <View style={styles.personMain}>
+              <Text style={[styles.personName, { color: tokens.cardText }]} numberOfLines={1}>{name}</Text>
+              <FinanceNumber style={[styles.share, { color: tokens.cardMutedText }]}>{formatRinggit(Number(participant.share_amount))}</FinanceNumber>
             </View>
-            <View style={styles.status}>
-              <Ionicons name={participant.is_settled ? 'checkmark-circle-outline' : 'time-outline'} size={16} color={participant.is_settled ? tokens.successText : tokens.brandCyan} />
-              <Text style={[styles.statusText, { color: tokens.cardMutedText }]}>{participant.is_self ? t('split.youPaid') : participant.is_settled ? t('split.paid') : t('split.owes')}</Text>
-            </View>
-            {!participant.is_self && <Pressable accessibilityRole="button" accessibilityLabel={t(participant.is_settled ? 'split.markUnpaidLabel' : 'split.markPaidLabel', { name })} accessibilityState={{ disabled: !!busyId, busy: busyId === participant.id }} disabled={!!busyId} onPress={() => { void toggleSettled(participant); }} style={[styles.toggle, buttonStyle('secondary', tokens), styles.toggleFit]}>
-              {busyId === participant.id ? <ActivityIndicator color={tokens.brandCyan} /> : <Ionicons name={participant.is_settled ? 'arrow-undo-outline' : 'checkmark-done-outline'} size={19} color={tokens.brandCyan} />}
-              <Text style={[styles.toggleText, { color: tokens.brandCyan }]}>{t(participant.is_settled ? 'split.markUnpaid' : 'split.markPaid')}</Text>
-            </Pressable>}
+            {participant.is_self ? <View style={styles.statusRow}><Ionicons name="checkmark-circle-outline" size={16} color={tokens.successText} /><Text style={[styles.statusText, { color: tokens.cardMutedText }]}>{t('split.youPaid')}</Text></View>
+              : <Pressable accessibilityRole="button" accessibilityLabel={t(participant.is_settled ? 'split.markUnpaidLabel' : 'split.markPaidLabel', { name })} accessibilityState={{ disabled: !!busyId, busy }} disabled={!!busyId} hitSlop={4} onPress={() => { void toggleSettled(participant); }}
+                style={({ pressed }) => [styles.pill, participant.is_settled ? { backgroundColor: tokens.cardElevated, borderColor: tokens.cardElevated } : { borderColor: tokens.pageAccent }, (pressed || (!!busyId && !busy)) && styles.pressed]}>
+                {busy ? <ActivityIndicator size="small" color={tokens.brandCyan} /> : <Ionicons name={participant.is_settled ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={participant.is_settled ? tokens.successText : tokens.pageAccent} />}
+                <Text style={[styles.pillText, { color: participant.is_settled ? tokens.successText : tokens.pageAccent }]}>{participant.is_settled ? t('split.paid') : t('split.markPaidShort')}</Text>
+              </Pressable>}
           </View>;
         })}
       </View>
+      {unpaid > 1 && <AppButton testID="split-mark-all" variant="secondary" onPage icon="checkmark-done-outline" label={t('split.markAllPaid')} loading={busyId === 'all'} disabled={!!busyId && busyId !== 'all'} onPress={() => { void markAllPaid(); }} style={styles.markAll} />}
 
-      <View style={styles.actions}>
-        <PrimaryButton onPress={() => router.push({ pathname: '/split-bill-entry', params: { id: bill.id } })}>{t('split.edit')}</PrimaryButton>
-        <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}><Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('split.delete')}</Text></Pressable>
-      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('split.delete')} onPress={() => { setDeleteError(false); setConfirming(true); }} style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}>
+        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('split.delete')}</Text>
+      </Pressable>
       <ConfirmDialog testID="split-delete-dialog" visible={confirming} busy={deleting} destructive error={deleteError ? t('split.deleteError') : null}
         title={t('split.deleteTitle')} body={t('split.deleteBody', { title: bill.title })} confirmLabel={t('split.delete')} cancelLabel={t('split.cancel')}
         onConfirm={() => { void confirmDelete(); }} onCancel={() => { if (!deleting) setConfirming(false); }} />
@@ -151,24 +184,31 @@ export default function SplitBillDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  heading: { ...typography.screenTitle, marginBottom: spacing.space6 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.space3 },
+  back: { width: 44, height: 44, justifyContent: 'center' },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
+  textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.55 },
+  heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3, alignItems: 'flex-start' },
+  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },
   muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 }, fullWidth: { width: '100%' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.space3 },
   categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 }, category: { ...typography.label },
   amount: { ...typography.numeric, fontSize: 34 }, infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, info: { ...typography.body, flexShrink: 1 },
-  notes: { ...typography.body, lineHeight: 23 }, divider: { width: '100%', height: 1 }, outstanding: { ...typography.body, fontWeight: '700' },
-  sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space8, marginBottom: spacing.space4 }, error: { ...typography.label, marginBottom: spacing.space3 },
-  people: { borderWidth: 1, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space5 },
-  person: { paddingVertical: spacing.space4, gap: spacing.space2 },
-  personTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 }, personName: { ...typography.body, fontWeight: '700', flex: 1 }, share: { ...typography.numeric, fontSize: 18 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, statusText: { ...typography.label },
-  toggle: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, marginTop: spacing.space1 },
-  toggleFit: { minHeight: 44, paddingHorizontal: spacing.space4 },
-  toggleText: { ...typography.body, fontWeight: '600' },
-  actions: { gap: spacing.space3, marginTop: spacing.space6 },
-  deleteButton: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4 }, deleteText: { ...typography.body, fontWeight: '700' },
+  notes: { ...typography.body, lineHeight: 23 },
+  progressBlock: { alignSelf: 'stretch', gap: spacing.space2, marginTop: spacing.space1 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
+  progressText: { ...typography.label }, outstanding: { ...typography.body, fontWeight: '700' },
+  sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space6, marginBottom: spacing.space3 }, error: { ...typography.label, marginBottom: spacing.space3 },
+  people: { borderWidth: 1, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space4 },
+  person: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3 },
+  initial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, initialText: { ...typography.body, fontWeight: '700' },
+  personMain: { flex: 1, gap: 2 }, personName: { ...typography.body, fontWeight: '600' }, share: { fontSize: 14 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, flexShrink: 1, maxWidth: '50%' }, statusText: { ...typography.label },
+  pill: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
+  pillText: { ...typography.label, fontWeight: '700' },
+  markAll: { marginTop: spacing.space4 },
+  deleteLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, marginTop: spacing.space6 },
+  deleteText: { ...typography.body, fontWeight: '600' },
 });

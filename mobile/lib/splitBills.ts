@@ -118,3 +118,31 @@ export function inferSplitMethod(totalCents: number | null, shareCents: readonly
   const equal = equalShares(totalCents, shareCents.length);
   return equal && equal.every((cents, index) => cents === shareCents[index]) ? 'equal' : 'custom';
 }
+
+/** What other people owe on a bill in total, and how much of it is already paid back (whole shares), in cents. */
+export function collectedCents(participants: readonly OutstandingParticipant[]): { collected: number; expected: number } {
+  return participants.reduce((sum, participant) => {
+    if (participant.is_self) return sum;
+    const share = toCents(participant.share_amount) ?? 0;
+    return { collected: sum.collected + (participant.is_settled ? share : 0), expected: sum.expected + share };
+  }, { collected: 0, expected: 0 });
+}
+
+/**
+ * Names from the student's own earlier bills (newest bill first) for quick-add chips: never "You", one per name
+ * (ignoring case and spaces), and leaving out names already typed in the form.
+ */
+export function recentParticipantNames(bills: readonly { bill_date: string; split_bill_participants: readonly Pick<ParticipantRecord, 'participant_name' | 'is_self'>[] }[], exclude: readonly string[] = [], limit = 6): string[] {
+  const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  const seen = new Set(exclude.map(key).filter(Boolean));
+  const names: string[] = [];
+  for (const bill of [...bills].sort((a, b) => b.bill_date.localeCompare(a.bill_date))) {
+    for (const participant of bill.split_bill_participants) {
+      const name = participant.participant_name.trim().replace(/\s+/g, ' ');
+      if (participant.is_self || !name || seen.has(key(name))) continue;
+      seen.add(key(name)); names.push(name);
+      if (names.length >= limit) return names;
+    }
+  }
+  return names;
+}

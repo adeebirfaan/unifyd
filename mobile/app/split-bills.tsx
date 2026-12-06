@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { Screen } from '@/components/Screen';
+import { AppButton } from '@/components/AppButton';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SplitBillRow } from '@/components/finance/SplitBillRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { formatRinggit } from '@/lib/expenseHistory';
 import { SPLIT_BILL_COLUMNS, isBillSettled, totalOutstandingCents } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
@@ -31,6 +33,7 @@ export default function SplitBillsScreen() {
   const [bills, setBills] = useState<SplitBillRecord[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const requestVersion = useRef(0);
+  const [showSettled, setShowSettled] = useState(false);
 
   const load = useCallback(async (kind: 'initial' | 'refresh' = 'initial') => {
     const version = ++requestVersion.current;
@@ -71,10 +74,16 @@ export default function SplitBillsScreen() {
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   const openBill = (bill: SplitBillRecord) => router.push({ pathname: '/split-bill', params: { id: bill.id } });
 
+  const newBill = () => router.push('/split-bill-entry');
+  const list = (rows: SplitBillRecord[]) => <View style={[styles.list, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+    {rows.map((bill, index) => <SplitBillRow key={bill.id} bill={bill} first={index === 0} onPress={() => openBill(bill)} />)}
+  </View>;
+
+  // Refined 2026-12-06: the summary on the brand gradient with New bill, open bills in one compact card,
+  // settled bills folded away (as Paused on Subscriptions), and the "never contacts anyone" note at the end.
   return <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('split.refreshing')} />}>
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <Text style={[styles.title, { color: tokens.screenText }]}>{t('split.title')}</Text>
-    <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('split.helper')}</Text>
+    <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('split.title')}</Text>
     {feedback && state === 'ready' && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert"><Ionicons name="checkmark-circle-outline" size={20} color={tokens.successText} /><Text style={[styles.noticeText, { color: tokens.cardText }]}>{feedback}</Text></View>}
 
     {state === 'loading' ? <View style={card}><ActivityIndicator size="large" color={tokens.brandCyan} accessibilityLabel={t('split.loading')} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.loading')}</Text></View>
@@ -87,31 +96,44 @@ export default function SplitBillsScreen() {
           <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name="people-outline" size={28} color={tokens.brandCyan} /></View>
           <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('split.emptyTitle')}</Text>
           <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.emptyBody')}</Text>
-          <View style={styles.fullWidth}><PrimaryButton onPress={() => router.push('/split-bill-entry')}>{t('split.createFirst')}</PrimaryButton></View>
+          <View style={styles.fullWidth}><PrimaryButton onPress={newBill}>{t('split.createFirst')}</PrimaryButton></View>
         </View>
           : <>
-            <View style={[styles.summary, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} testID="split-bills-summary">
-              <Text style={[styles.summaryEyebrow, { color: tokens.brandCyan }]}>{t('split.owedEyebrow')}</Text>
-              <FinanceNumber fit style={[styles.total, { color: tokens.cardText }]}>{formatRinggit(owed / 100)}</FinanceNumber>
-              <Text style={[styles.count, { color: tokens.cardText }]}>{open.length === 0 ? t('split.openNone') : open.length === 1 ? t('split.openOne') : t('split.openMany', { count: open.length })}</Text>
-            </View>
-            <PrimaryButton onPress={() => router.push('/split-bill-entry')}>{t('split.create')}</PrimaryButton>
-            {open.length > 0 && <><Text style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.openSection')}</Text>{open.map((bill) => <SplitBillRow key={bill.id} bill={bill} onPress={() => openBill(bill)} />)}</>}
-            {settled.length > 0 && <><Text style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.settledSection')}</Text>{settled.map((bill) => <SplitBillRow key={bill.id} bill={bill} onPress={() => openBill(bill)} />)}</>}
+            <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary} testID="split-bills-summary">
+              <Text style={styles.summaryEyebrow}>{t('split.owedEyebrow')}</Text>
+              <FinanceNumber fit style={styles.total}>{formatRinggit(owed / 100)}</FinanceNumber>
+              <View style={styles.summaryRow}>
+                <Text style={styles.count}>{open.length === 0 ? t('split.openNone') : open.length === 1 ? t('split.openOne') : t('split.openMany', { count: open.length })}</Text>
+                <AppButton testID="split-new-bill" variant="onColor" compact icon="add" label={t('split.newBill')} accessibilityLabel={t('split.create')} onPress={newBill} />
+              </View>
+            </LinearGradient>
+            {open.length > 0 && <><Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.openSection')}</Text>{list(open)}</>}
+            {settled.length > 0 && <>
+              <Pressable testID="split-settled-toggle" accessibilityRole="button" accessibilityState={{ expanded: showSettled }} onPress={() => setShowSettled((value) => !value)} style={styles.foldRow}>
+                <Text style={[styles.sectionTitle, styles.foldTitle, { color: tokens.screenText }]}>{t('split.settledCount', { count: settled.length })}</Text>
+                <Ionicons name={showSettled ? 'chevron-up' : 'chevron-down'} size={20} color={tokens.mutedText} />
+              </Pressable>
+              {showSettled && list(settled)}
+            </>}
           </>}
+    <View style={styles.endNote}><Ionicons name="information-circle-outline" size={18} color={tokens.mutedText} /><Text style={[styles.endNoteText, { color: tokens.mutedText }]}>{t('split.helper')}</Text></View>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
-  title: { ...typography.screenTitle, marginBottom: spacing.space2 },
-  helper: { ...typography.body, lineHeight: 23, marginBottom: spacing.space6 },
+  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space5 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { minHeight: 220, alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3 },
   iconWrap: { width: 56, height: 56, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.space2 },
   cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 23 }, fullWidth: { width: '100%', marginTop: spacing.space3 },
-  summary: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space2, marginBottom: spacing.space4 },
-  summaryEyebrow: { ...typography.label, letterSpacing: 2 }, total: { ...typography.numeric, fontSize: 36 }, count: { ...typography.body },
-  sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space8, marginBottom: spacing.space4 },
+  summary: { borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space1 },
+  summaryEyebrow: { ...typography.label, letterSpacing: 1.5, color: 'rgba(255,255,255,0.85)', fontWeight: '700' }, total: { ...typography.numeric, fontSize: 36, color: colors.white },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3, marginTop: spacing.space2 },
+  count: { ...typography.body, color: colors.white, flexShrink: 1 },
+  sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space6, marginBottom: spacing.space3 },
+  list: { borderWidth: 1, borderRadius: radius.radiusLg, overflow: 'hidden' },
+  foldRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }, foldTitle: { flex: 1 },
+  endNote: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2, marginTop: spacing.space6 }, endNoteText: { ...typography.label, flex: 1, lineHeight: 19 },
 });

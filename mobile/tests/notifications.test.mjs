@@ -69,3 +69,18 @@ test('the stored seen list is read defensively', () => {
   assert.equal(parseSeen('not json').size, 0);
   assert.equal(parseSeen(null).size, 0);
 });
+
+test('the inbox groups items by module (Studies, Finance, Wellbeing), keeps urgency order inside, and leaves out empty groups', async () => {
+  const { groupNotifications } = await import('../lib/notifications.ts');
+  const items = build({
+    tasks: [{ id: 'late', title: 'Late', deadline: at(5), status: 'pending' }, { id: 'soon', title: 'Soon', deadline: at(7), status: 'pending' }],
+    budgets: [{ period: 'monthly', start: '2026-12-01', budgetCents: 10000, spentCents: 9000 }],
+    checkedInToday: false,
+  });
+  const groups = groupNotifications(items);
+  assert.deepEqual(groups.map((group) => [group.module, kinds(group.items)]), [
+    ['studies', ['taskOverdue', 'taskDue']], ['finance', ['budgetNear']], ['wellbeing', ['checkIn']],
+  ]);
+  assert.deepEqual(groupNotifications(build({ checkedInToday: false })).map((group) => group.module), ['wellbeing']);
+  assert.deepEqual(groupNotifications([]), []);
+});

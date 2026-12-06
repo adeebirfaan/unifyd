@@ -71,11 +71,15 @@ test('the bell shows a dot for unseen items; the inbox lists them in order, mark
   await expect(list).toBeVisible();
   const rows = list.getByRole('button');
   await expect(rows).toHaveCount(6);
-  // Problems first, then what is due, then the gentle check-in invite.
+  // Grouped by module in a fixed order (Studies, Finance, Wellbeing), most urgent first inside each (2026-12-06).
   const kinds = await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
-  expect(kinds).toEqual(['notification-taskOverdue', 'notification-budgetOver', 'notification-subscriptionToday', 'notification-taskDue', 'notification-budgetNear', 'notification-checkIn']);
+  expect(kinds).toEqual(['notification-taskOverdue', 'notification-taskDue', 'notification-budgetOver', 'notification-subscriptionToday', 'notification-budgetNear', 'notification-checkIn']);
+  const sections = await list.locator('[data-testid^="notifications-section-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
+  expect(sections).toEqual(['notifications-section-studies', 'notifications-section-finance', 'notifications-section-wellbeing']);
+  await expect(page.getByRole('heading', { name: 'Studies, 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finance, 3' })).toBeVisible();
   await expect(rows.nth(0)).toHaveAttribute('aria-label', /^New\. Overdue: E2E late essay\. Due /);
-  await expect(rows.nth(1)).toHaveAttribute('aria-label', 'New. Over your monthly budget. 120% used');
+  await expect(rows.nth(2)).toHaveAttribute('aria-label', 'New. Over your monthly budget. 120% used');
   await expect(rows.nth(4)).toHaveAttribute('aria-label', 'New. Weekly budget almost used. 85% used');
   // The quiet invite is never marked new.
   await expect(rows.nth(5)).toHaveAttribute('aria-label', 'How are you today? A quick check-in takes a moment.');
@@ -101,7 +105,7 @@ test('items open their screens: a budget alert opens Finance, a renewal opens Su
   await expect(page).toHaveURL(/\/subscriptions/);
 });
 
-test('only the check-in invite lights no dot; with nothing at all the inbox says all caught up and links reminder history', async ({ page }) => {
+test('only the check-in invite lights no dot; with nothing at all the inbox says all caught up, and Scheduled shows reminder history', async ({ page }) => {
   await mockInbox(page, { tasks: [], subscriptions: [], expenses: [], moods: [] });
   await signIn(page);
   await expect(bell(page)).toHaveAttribute('aria-label', 'Notifications');
@@ -113,6 +117,9 @@ test('only the check-in invite lights no dot; with nothing at all the inbox says
   await mockInbox(page, { tasks: [], subscriptions: [], expenses: [], moods: [{ id: 'm1' }] });
   await page.reload();
   await expect(page.getByTestId('notifications-empty')).toContainText("You're all caught up");
-  await page.getByTestId('notifications-history').click();
-  await expect(page).toHaveURL(/\/reminders/);
+  await page.getByTestId('notifications-view-scheduled').click();
+  await expect(page.getByTestId('notifications-view-scheduled')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('reminders-upcoming')).toBeVisible();
+  await page.getByTestId('notifications-view-now').click();
+  await expect(page.getByTestId('notifications-empty')).toBeVisible();
 });

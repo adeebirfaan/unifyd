@@ -8,11 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/AppText';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { TaskPageHeader } from '@/components/planner/TaskPage';
-import { ShortcutLink } from '@/components/ShortcutLink';
+import { ReminderHistorySections } from '@/components/notifications/ReminderHistorySections';
+import type { TranslationKey } from '@/constants/i18n';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useReminderHistory } from '@/hooks/useReminderHistory';
 import { formatExpenseDate } from '@/lib/expenseHistory';
-import { seenAfterOpening, unseenNotifications } from '@/lib/notifications';
-import type { NotificationItem, NotificationKind } from '@/lib/notifications';
+import { groupNotifications, seenAfterOpening, unseenNotifications } from '@/lib/notifications';
+import type { NotificationItem, NotificationKind, NotificationModule } from '@/lib/notifications';
 import { loadNotifications, readSeenNotifications, saveSeenNotifications } from '@/lib/notificationsData';
 import { formatTaskDeadline } from '@/lib/tasks';
 import { useAuth } from '@/providers/AuthProvider';
@@ -35,9 +37,18 @@ const LOOK: Record<NotificationKind, { icon: IconName; tone: Tone }> = {
   checkIn: { icon: 'heart-outline', tone: 'accent' },
 };
 
+// Each section wears its tab's icon and word, so it reads like the tab bar (owner decision 2026-12-06).
+const MODULE_LOOK: Record<NotificationModule, { icon: IconName; titleKey: TranslationKey }> = {
+  studies: { icon: 'calendar-outline', titleKey: 'tab.planner' },
+  finance: { icon: 'wallet-outline', titleKey: 'tab.wallet' },
+  wellbeing: { icon: 'heart-outline', titleKey: 'tab.mind' },
+};
+
 /**
- * The notifications inbox (2026-12-06), opened from the bell on Home. Items are worked out on the device
- * from the student's tasks, subscriptions, budgets and today's check-ins; opening the inbox marks them seen.
+ * The notifications inbox (2026-12-06), opened from the bell on Home: the one home for alerts. **Now** lists what
+ * needs attention, grouped by module (Studies, Finance, Wellbeing; most urgent first inside each); **Scheduled** shows
+ * the task reminders the phone will deliver (the same Reminder history as /reminders). Items are worked out on the
+ * device from the student's tasks, subscriptions, budgets and today's check-ins; opening the inbox marks them seen.
  */
 export default function NotificationsScreen() {
   const { session } = useAuth();
@@ -48,6 +59,8 @@ export default function NotificationsScreen() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
+  const [view, setView] = useState<'now' | 'scheduled'>('now');
+  const reminders = useReminderHistory(userId);
 
   const load = useCallback(async (pull = false) => {
     const version = ++request.current;
@@ -99,8 +112,20 @@ export default function NotificationsScreen() {
 
   return <ScrollView style={{ backgroundColor: tokens.screenBackground }}
     contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}
-    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
+    refreshControl={<RefreshControl refreshing={view === 'now' ? refreshing : reminders.refreshing} onRefresh={() => { void (view === 'now' ? load(true) : reminders.load(true)); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
     <TaskPageHeader titleKey="notifications.title" />
+    <View accessibilityRole="tablist" style={[styles.switch, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+      {(['now', 'scheduled'] as const).map((choice) => {
+        const selected = view === choice;
+        return <Pressable key={choice} testID={`notifications-view-${choice}`} accessibilityRole="tab" accessibilityState={{ selected }} aria-selected={selected} onPress={() => setView(choice)}
+          style={({ pressed }) => [styles.switchOption, selected && { backgroundColor: tokens.cardElevated }, pressed && styles.pressed]}>
+          <Text style={[styles.switchText, { color: selected ? tokens.cardText : tokens.cardMutedText }]}>{t(choice === 'now' ? 'notifications.viewNow' : 'notifications.viewScheduled')}</Text>
+        </Pressable>;
+      })}
+    </View>
+
+    {view === 'scheduled' && <ReminderHistorySections state={reminders.state} onRetry={() => { void reminders.load(); }} />}
+    {view === 'now' && <>
 
     {state.status === 'loading' && <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('notifications.loading')}</Text></View>}
     {state.status === 'error' && <View style={card}>
@@ -114,8 +139,13 @@ export default function NotificationsScreen() {
       <Text style={[styles.muted, styles.center, { color: tokens.cardMutedText }]}>{t('notifications.emptyHint')}</Text>
     </View>}
 
-    {state.status === 'ready' && state.items.length > 0 && <View testID="notifications-list" style={styles.list}>
-      {state.items.map((item) => {
+    {state.status === 'ready' && state.items.length > 0 && <View testID="notifications-list" style={styles.groups}>
+      {groupNotifications(state.items).map((group) => <View key={group.module} testID={`notifications-section-${group.module}`} style={styles.list}>
+      <View accessible accessibilityRole="header" accessibilityLabel={`${t(MODULE_LOOK[group.module].titleKey)}, ${group.items.length}`} style={styles.sectionHead}>
+        <Ionicons name={MODULE_LOOK[group.module].icon} size={16} color={tokens.mutedText} />
+        <Text style={[styles.sectionTitle, { color: tokens.mutedText }]}>{t(MODULE_LOOK[group.module].titleKey).toUpperCase()} · {group.items.length}</Text>
+      </View>
+      {group.items.map((item) => {
         const { title, detail } = copy(item);
         const fresh = state.fresh.has(item.id);
         const look = LOOK[item.kind];
@@ -131,9 +161,9 @@ export default function NotificationsScreen() {
           <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
         </Pressable>;
       })}
+      </View>)}
     </View>}
-
-    {state.status !== 'loading' && <ShortcutLink icon="notifications-outline" label={t('notifications.history')} onPress={() => router.push('/reminders')} testID="notifications-history" />}
+    </>}
   </ScrollView>;
 }
 
@@ -146,6 +176,12 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 52, height: 52, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { ...typography.sectionTitle, textAlign: 'center' },
   list: { gap: spacing.space2 },
+  groups: { gap: spacing.space5 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginBottom: spacing.space1 },
+  sectionTitle: { ...typography.label, fontWeight: '700', letterSpacing: 1 },
+  switch: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: 4, alignSelf: 'flex-start' },
+  switchOption: { minHeight: 40, minWidth: 104, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space4 },
+  switchText: { ...typography.body, fontSize: 15, fontWeight: '600' },
   item: { borderRadius: radius.radiusMd, borderWidth: 1, padding: spacing.space4, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, minHeight: 68 },
   pressed: { opacity: 0.85 },
   iconWrap: { width: 40, height: 40, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },

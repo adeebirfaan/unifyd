@@ -102,3 +102,20 @@ export function parseSeen(raw: string | null): Set<string> {
     return new Set();
   }
 }
+
+/** The inbox's sections, in this fixed order: deadlines are usually the most time-sensitive (owner decision 2026-12-06). */
+export const NOTIFICATION_MODULES = ['studies', 'finance', 'wellbeing'] as const;
+export type NotificationModule = (typeof NOTIFICATION_MODULES)[number];
+
+export function notificationModule(kind: NotificationKind): NotificationModule {
+  if (kind === 'taskOverdue' || kind === 'taskDue') return 'studies';
+  if (kind === 'checkIn') return 'wellbeing';
+  return 'finance';
+}
+
+/** Items grouped by module in the fixed order, keeping their urgency order inside each group; empty groups are left out. */
+export function groupNotifications(items: readonly NotificationItem[]): { module: NotificationModule; items: NotificationItem[] }[] {
+  return NOTIFICATION_MODULES
+    .map((module) => ({ module, items: items.filter((item) => notificationModule(item.kind) === module) }))
+    .filter((group) => group.items.length > 0);
+}

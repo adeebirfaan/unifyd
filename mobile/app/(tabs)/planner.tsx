@@ -8,7 +8,6 @@ import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
 import { IconQuickActions } from '@/components/IconQuickActions';
-import { ShortcutLink } from '@/components/ShortcutLink';
 import { InsightDeck } from '@/components/home/InsightDeck';
 import { AllTasksSheet } from '@/components/planner/AllTasksSheet';
 import { FocusDeckCard, NextClassDeckCard, SemesterDeckCard } from '@/components/planner/StudiesCards';
@@ -34,7 +33,7 @@ const PAGE_SIZE = 500;
 
 /**
  * Studies main page (2026-10-13 revamp, matching Wallet): a compact header, the Studies deck (Academic focus, Today's next class, Semester) with
- * the five icon shortcuts (Add task, My semester, My timetable, then Focus mode and Reminders: 3 + 2) below it, and
+ * the four icon shortcuts (Add task, My semester, My timetable, Focus mode) below it, and
  * stable direct selection (Academic focus first, on the brand gradient), then Priority tasks: at most five incomplete tasks in `priorityTasks` order, with
  * "View all (N)" opening every task in a sheet. Task loading, completing/reopening, and every route are unchanged.
  */
@@ -158,14 +157,13 @@ export default function PlannerScreen() {
           { key: 'semester', name: t('studies.cardSemester'), surface: 'plain', render: () => <SemesterDeckCard semester={semester} onOpenSemester={() => router.push('/my-semester')} /> },
         ]} />
 
-      {/* 3. Four round shortcuts below the deck, as on every module; Reminders is the quiet link under them. */}
+      {/* 3. Four round shortcuts below the deck, as on every module. Reminder history lives in the Home notifications inbox (2026-12-06). */}
       <View testID="planner-quick-actions"><IconQuickActions testIDPrefix="planner-quick" actions={[
         { key: 'add', icon: 'add', label: t('task.add'), a11y: t('task.add'), onPress: addTask, primary: true },
         { key: 'semester', icon: 'book-outline', label: t('studies.actionSemester'), a11y: t('semester.title'), onPress: () => router.push('/my-semester') },
         { key: 'timetable', icon: 'grid-outline', label: t('studies.actionTimetable'), a11y: t('timetable.title'), onPress: () => router.push('/timetable') },
         { key: 'focus', icon: 'timer-outline', label: t('focus.actionLabel'), a11y: t('focus.actionA11y'), onPress: () => router.push('/focus') },
       ]} />
-        <ShortcutLink testID="planner-quick-reminders" icon="notifications-outline" label={t('reminders.title')} onPress={() => router.push('/reminders')} />
       </View>
 
       {/* 4. Priority tasks: incomplete only, at most five, in one grouped card. */}

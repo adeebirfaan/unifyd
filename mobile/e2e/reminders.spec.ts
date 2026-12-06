@@ -14,10 +14,10 @@ async function openReminders(page: Page) {
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Studies' }).click();
-  await page.getByRole('button', { name: 'Reminders' }).click();
-  await expect(page).toHaveURL(/\/reminders/);
-  await expect(page.getByText('Reminders', { exact: true }).last()).toBeVisible();
+  // Reminder history is the Scheduled view of the Home notifications inbox (2026-12-06).
+  await page.getByTestId('home-notifications').filter({ visible: true }).click();
+  await page.getByTestId('notifications-view-scheduled').filter({ visible: true }).click();
+  await expect(page.getByTestId('reminders-upcoming').filter({ visible: true })).toBeVisible();
 }
 
 test('reminder history lists upcoming and recent reminders and opens their tasks', async ({ page }) => {
@@ -82,8 +82,9 @@ test('empty sections explain themselves, and a real task reminder appears', asyn
     }).select('id').single();
     expect(created.error).toBeNull();
     empty = false;
-    await page.getByRole('button', { name: 'Go back' }).click();
-    await page.getByRole('button', { name: 'Reminders' }).click();
+    await page.getByRole('button', { name: 'Go back' }).filter({ visible: true }).first().click();
+    await page.getByTestId('home-notifications').filter({ visible: true }).click();
+    await page.getByTestId('notifications-view-scheduled').filter({ visible: true }).click();
     const item = page.getByTestId('reminders-upcoming').getByRole('button', { name: new RegExp(`Open task ${prefix} live`) });
     await expect(item).toBeVisible();
     await expect(item).toContainText('1 day before');

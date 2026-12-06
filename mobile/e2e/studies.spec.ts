@@ -79,19 +79,19 @@ test('five icon shortcuts in a balanced 3 + 2 grid open their screens', async ({
   await openStudies(page);
   await expect(page.getByText('Keep assignments and deadlines in view.')).toHaveCount(0);
   const quick = visible(page, 'planner-quick-actions');
-  await expect(quick.getByRole('button')).toHaveCount(5);
-  // Four round shortcuts in one row (as on every module); Reminders is the link under them.
-  const boxes = await Promise.all(['add', 'semester', 'timetable', 'focus', 'reminders'].map(async (key) => (await visible(page, `planner-quick-${key}`).boundingBox())!));
-  expect(new Set(boxes.slice(0, 4).map((box) => Math.round(box.y))).size).toBe(1);
-  expect(boxes[4].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
-  for (const [name, url] of [['Add task', /\/add-task/], ['My semester', /\/my-semester/], ['My timetable', /\/timetable/], ['Unifyd Focus', /\/focus/], ['Reminders', /\/reminders/]] as const) {
+  await expect(quick.getByRole('button')).toHaveCount(4);
+  // Four round shortcuts in one row (as on every module); Reminder history moved to the Home notifications inbox (2026-12-06).
+  await expect(page.getByTestId('planner-quick-reminders')).toHaveCount(0);
+  const boxes = await Promise.all(['add', 'semester', 'timetable', 'focus'].map(async (key) => (await visible(page, `planner-quick-${key}`).boundingBox())!));
+  expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+  for (const [name, url] of [['Add task', /\/add-task/], ['My semester', /\/my-semester/], ['My timetable', /\/timetable/], ['Unifyd Focus', /\/focus/]] as const) {
     await quick.getByRole('button', { name, exact: true }).click();
     await expect(page).toHaveURL(url);
     await page.goBack();
     await expect(visible(page, 'planner-quick-actions')).toBeVisible();
   }
   // Every shortcut keeps a 44 pt target.
-  for (const key of ['add', 'semester', 'timetable', 'focus', 'reminders']) expect((await visible(page, `planner-quick-${key}`).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const key of ['add', 'semester', 'timetable', 'focus']) expect((await visible(page, `planner-quick-${key}`).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
 test('priority tasks follow the rules, show at most five incomplete tasks, and View all lists every task', async ({ page }) => {
@@ -234,7 +234,7 @@ test('Light mode, a 320 px phone, and Reduce Motion keep the page readable and i
   await openStudies(page);
   // No horizontal overflow, and all four shortcut labels fit inside the screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  for (const key of ['add', 'semester', 'timetable', 'focus', 'reminders']) {
+  for (const key of ['add', 'semester', 'timetable', 'focus']) {
     const box = (await visible(page, `planner-quick-${key}`).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);

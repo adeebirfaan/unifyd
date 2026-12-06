@@ -65,6 +65,7 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
           initialNumToRender={20}
           scrollEventThrottle={16}
           onScroll={onListScroll}
+          ListEmptyComponent={<Text testID="all-expenses-empty" style={[styles.subtitle, styles.empty, { color: tokens.cardMutedText }]}>{t('wallet.emptyTitle')}</Text>}
         />
         </View>
       </Animated.View>
@@ -73,6 +74,7 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
 }
 
 const styles = StyleSheet.create({
+  empty: { textAlign: 'center', paddingVertical: spacing.space6 },
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 568, alignSelf: 'center', flexShrink: 1, borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, borderWidth: 1, borderBottomWidth: 0, overflow: 'hidden' },
   top: { paddingHorizontal: spacing.space5, paddingTop: spacing.space3, paddingBottom: spacing.space3, gap: spacing.space3 },

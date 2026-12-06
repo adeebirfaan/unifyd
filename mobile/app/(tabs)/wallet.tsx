@@ -206,7 +206,7 @@ export default function WalletScreen() {
         </View>
       </View>
       {/* 3. Compact shortcuts. */}
-      <FinanceQuickActions hasBudget={!!budget} onAddExpense={addExpense}
+      <FinanceQuickActions hasBudget={!!budget} plans={plans} onAddExpense={addExpense} onAllExpenses={() => setHistoryOpen(true)}
         onScan={() => router.push({ pathname: '/scan-receipt', params: { budgetPeriod: selectedPeriod } })}
         onBudget={openBudget} onSplitBills={() => router.push('/split-bills')} onSubscriptions={() => router.push('/subscriptions')} />
 

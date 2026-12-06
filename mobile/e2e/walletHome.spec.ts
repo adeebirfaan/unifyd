@@ -118,7 +118,7 @@ test('sections appear in priority order with real figures, and recent expenses s
   await expect(visible(page, 'view-all-expenses')).toHaveCount(0);
 });
 
-test('quick actions open Add expense, Scan receipt, Budget, Split bills, and Subscriptions', async ({ page }) => {
+test('quick actions open Add expense, Scan receipt, Budget and All expenses; the Subscriptions and Split bills tiles open their screens', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
   const actions = visible(page, 'finance-quick-actions');
@@ -133,19 +133,26 @@ test('quick actions open Add expense, Scan receipt, Budget, Split bills, and Sub
   await go('Manage budget', /\/set-budget/);
   await go('Split bills', /\/split-bills/);
   await go('Subscriptions', /\/subscriptions/);
-  for (const tile of ['quick-add', 'quick-scan', 'quick-budget', 'quick-split', 'quick-subscriptions']) {
+  await actions.getByRole('button', { name: 'All expenses', exact: true }).click();
+  await expect(visible(page, 'all-expenses-sheet')).toBeVisible();
+  await visible(page, 'all-expenses-close').click();
+  await expect(visible(page, 'all-expenses-sheet')).toHaveCount(0);
+  for (const tile of ['quick-add', 'quick-scan', 'quick-budget', 'quick-all', 'quick-split', 'quick-subscriptions']) {
     const box = (await visible(page, tile).boundingBox())!;
     expect(box.height, `${tile} touch target`).toBeGreaterThanOrEqual(44);
     expect(box.width, `${tile} touch target`).toBeGreaterThanOrEqual(44);
   }
-  // Four round shortcuts in one row (as on every module); Subscriptions is the link under them (2026-12-06).
+  // Four round shortcuts in one row (as on every module), then the two plan tiles side by side under them (2026-12-06).
   const add = (await visible(page, 'quick-add').boundingBox())!;
+  const all = (await visible(page, 'quick-all').boundingBox())!;
   const split = (await visible(page, 'quick-split').boundingBox())!;
   const subscriptions = (await visible(page, 'quick-subscriptions').boundingBox())!;
-  expect(Math.abs(split.y - add.y)).toBeLessThan(1);
+  expect(Math.abs(all.y - add.y)).toBeLessThan(1);
   expect(subscriptions.y).toBeGreaterThanOrEqual(add.y + add.height - 1);
+  expect(Math.abs(split.y - subscriptions.y)).toBeLessThan(1);
+  expect(split.x).toBeGreaterThan(subscriptions.x + subscriptions.width - 1);
   await expect(visible(page, 'quick-subscriptions')).toHaveAttribute('aria-label', 'Subscriptions');
-  await expect(actions.getByRole('button')).toHaveCount(5);
+  await expect(actions.getByRole('button')).toHaveCount(6);
 });
 
 test('no budget and no expenses show compact empty states, and the attention card is left out', async ({ page }) => {
@@ -232,8 +239,9 @@ test('Light mode keeps cards white and readable, and a 320 px phone shows everyt
     return Math.max(...amounts.map((el) => el.getBoundingClientRect().right));
   });
   expect(bottomOfContent, 'quick actions fit the width').toBeLessThanOrEqual(320);
-  // Even at 320 px, the Subscriptions link stays one line (a 44 pt row).
-  expect((await visible(page, 'quick-subscriptions').boundingBox())!.height).toBeLessThanOrEqual(48);
+  // Even at 320 px, the two plan tiles stay side by side and their titles stay on one line.
+  const subscriptionsTile = (await visible(page, 'quick-subscriptions').boundingBox())!;
+  expect(Math.abs((await visible(page, 'quick-split').boundingBox())!.y - subscriptionsTile.y)).toBeLessThan(1);
   // Scroll to the end: the last row must clear the tab bar.
   const lastRow = page.getByRole('button', { name: /^Open details for Mock 4/ }).filter({ visible: true });
   await lastRow.scrollIntoViewIfNeeded();

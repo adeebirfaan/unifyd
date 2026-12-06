@@ -5,7 +5,8 @@ import { POOF_ASPECT } from '@/components/mascot/PoofMascot';
 import { PoofAssistant } from '@/components/poof/PoofAssistant';
 import { useI18n } from '@/providers/LanguageProvider';
 
-export const BAND_POOF_HEIGHT = 144;
+/** 128 pt (was 144; owner request 2026-12-06: a bit smaller, so the title, streak and logo have room). */
+export const BAND_POOF_HEIGHT = 128;
 /**
  * One curated Poof per module (owner's artwork, 2026-12-06): a coin for Finance, a book for Studies, a heart for Wellbeing.
  * Bundled copies of `assets/brand/poof <module>.png` at 600×480 (the same 5:4 shape as `poof.png`); the item is already in
@@ -56,10 +57,9 @@ export function PoofBandMascot({ art, testID = 'band-poof' }: { art: BandPoofArt
 }
 
 const styles = StyleSheet.create({
-  // Poof's top lines up with the band's content top (see BrandBand `poofBand`), so the part above the page's lip is the
-  // band's content height and the title, centred in that height, sits level with Poof. The legs and shadow hang below
-  // the band (clipped) and behind the lip, like AEON's cat; the right edge clips the overhang.
-  button: { position: 'absolute', right: -30, bottom: -4 },
+  // 112 pt of Poof shows above the page's lip (cap ball to the bottom of the body; 6 pt lower than the exact fit, so the lip's rounded corner never shows the feet); the legs (from 87% of the art's
+  // height) and the shadow sit behind the lip, like AEON's cat. Band 154 = Poof top at 24 + 128 + 2; see BrandBand.
+  button: { position: 'absolute', right: -26, bottom: 2 },
   tilt: { transform: [{ rotate: TILT }] },
   pressed: { opacity: 0.85 },
   art: { width: '100%', height: '100%' },

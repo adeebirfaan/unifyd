@@ -17,15 +17,17 @@ import { useI18n } from '@/providers/LanguageProvider';
 /** How far the page's rounded top edge overlaps the band. */
 const LIP = spacing.space6;
 /**
- * Poof band geometry (2026-12-06, owner request: titles a bit lower, centred with Poof). Content starts POOF_TOP below the
- * status bar; the row is POOF_ROW tall and ends at the page's lip, where Poof's visible part (144 pt art, top at POOF_TOP)
- * ends too, so centring the title block in the row centres it on Poof. 12 + 116 + 24 = a 152 pt band (was 140).
+ * Poof band geometry (2026-12-06, owner requests: title centred with Poof; then a smaller Poof with optimum spacing).
+ * Below the status bar: 12 top, then a 118 pt row, then the 24 pt lip = a 154 pt band.
+ * Row: the 22 pt logo, 10 pt, the title block (title, 8 pt, streak chip) centred in what is left, 12 pt to the lip.
+ * Poof (128 pt) starts 12 pt below the logo's top, so its cap ball sits beside the logo, the item beside the title,
+ * and the face beside the chip (Wellbeing: beside the title); 106 pt of it shows above the lip.
  */
 const POOF_TOP = spacing.space3;
-const POOF_ROW = 116;
+const POOF_ROW = 118;
 /** The logo's height (the mark is 377×360) and the space it takes above the title block. */
-const LOGO = 24;
-const LOGO_SPACE = LOGO + spacing.space3;
+const LOGO = 22;
+const LOGO_SPACE = LOGO + 10;
 
 /**
  * The solid Unifyd blue band at the top of the four tab pages (2026-12 colour revamp, Phase D; the AEON/ASNB method:
@@ -85,7 +87,8 @@ const styles = StyleSheet.create({
   poofBand: { overflow: 'hidden', paddingBottom: LIP },
   // One fixed height for every Poof band; the title (and the streak chip's place) centred in it, stopping short of Poof.
   // The logo takes the top LOGO_SPACE; the title block is centred in the rest, which is level with Poof's face.
-  poofRow: { minHeight: POOF_ROW, paddingTop: LOGO_SPACE, gap: spacing.space3, paddingRight: 120, alignItems: 'flex-start', justifyContent: 'center' },
+  // Title and its streak chip 8 apart, so they read as one block; 12 from the chip to the lip.
+  poofRow: { minHeight: POOF_ROW, paddingTop: LOGO_SPACE, paddingBottom: spacing.space3, gap: spacing.space2, paddingRight: 112, alignItems: 'flex-start', justifyContent: 'center' },
   logoButton: { position: 'absolute', top: 0, left: 0 },
   logo: { width: Math.round(LOGO * 377 / 360), height: LOGO },
   logoPressed: { opacity: 0.6 },

@@ -168,6 +168,8 @@ test('a failed save closes the overlay, keeps every value, resets the slider, an
   const start = await thumbX(thumb);
   await page.getByRole('textbox', { name: 'Subscription name' }).fill('Canva');
   await page.getByRole('textbox', { name: 'Amount per billing' }).fill('9.50');
+  // The note opens on tap (2026-12-06 refinement).
+  await page.getByRole('button', { name: 'Add a note' }).click();
   await page.getByRole('textbox', { name: 'Notes (optional)' }).fill('Student plan');
   await swipe(page, 1.1);
 

@@ -127,13 +127,15 @@ test('an empty list leads to adding a first subscription, with validation and no
   expect(selects.filter((select) => select !== COLUMNS && select !== 'id,name,next_billing_date,is_active')).toEqual([]);
   await expect(page.getByTestId('subscriptions-summary')).toContainText('RM 15.90');
   await expect(page.getByTestId('subscriptions-summary')).toContainText('1 active subscription');
-  await expect(page.getByTestId('subscriptions-attention')).toContainText('Spotify');
-  await expect(page.getByTestId('subscriptions-attention')).toContainText('In 6 days');
+  // One list (2026-12-06): the due-soon plan carries its status on its row; the summary counts it.
+  await expect(page.getByTestId('subscriptions-active')).toContainText('Spotify');
+  await expect(page.getByTestId('subscriptions-active')).toContainText('In 6 days');
+  await expect(page.getByTestId('subscriptions-summary')).toContainText('1 needs attention');
   expect(expenseWrites, 'adding a subscription never creates an expense').toEqual([]);
 
   // The toast leaves by itself (4 s with a reminder line) and never comes back on a later visit.
   await expect(toast).toHaveCount(0, { timeout: 6000 });
-  await page.getByTestId('subscriptions-attention').getByRole('button').first().click();
+  await page.getByTestId('subscriptions-active').getByRole('button').first().click();
   await page.getByTestId('subscription-details').getByRole('button', { name: 'Edit Spotify' }).click();
   await expect(page.getByRole('textbox', { name: 'Subscription name' })).toHaveValue('Spotify');
   await page.getByRole('button', { name: 'Go back' }).filter({ visible: true }).click();
@@ -220,21 +222,22 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   await openSubscriptions(page);
   await expect(page.getByText('Subscriptions', { exact: true }).last()).toBeVisible();
   await expect(page.getByText(/divided by 3|52 weeks/)).toHaveCount(0);
-  await expect(page.getByTestId('subscriptions-summary')).toContainText('Monthly equivalent');
+  await expect(page.getByTestId('subscriptions-summary')).toContainText(/monthly equivalent/i);
   await expect(page.getByTestId('subscriptions-summary')).toContainText('5 active subscriptions');
 
-  // Attention: overdue, then today, then the soonest, up to five rows; the later plan (30 Nov) is left out.
-  const attention = page.getByTestId('subscriptions-attention').getByRole('button');
-  await expect(attention).toHaveCount(4);
-  await expect(attention.nth(3)).toContainText('Netflix');
-  await expect(page.getByTestId('view-all-attention')).toHaveCount(0);
+  // One list, soonest first: overdue, then today, then the soonest, each with its status on the row.
+  await expect(page.getByTestId('subscriptions-summary')).toContainText('4 need attention');
+  const activeList = page.getByTestId('subscriptions-active');
+  const attention = activeList.getByRole('button');
   await expect(attention.nth(0)).toContainText('Overdue');
   await expect(attention.nth(1)).toContainText('YouTube Premium');
   await expect(attention.nth(1)).toContainText('Renews today');
   await expect(attention.nth(2)).toContainText('Spotify');
   await expect(attention.nth(2)).toContainText('In 2 days');
-  // Active list: compact rows (one each), with the paused plan kept out.
-  const activeList = page.getByTestId('subscriptions-active');
+  await expect(attention.nth(3)).toContainText('Netflix');
+  await expect(attention.nth(4)).toContainText('Notion');
+  await expect(attention.nth(4)).not.toContainText(/Overdue|today|In \d/);
+  // Compact rows (one each), with the paused plan kept out.
   await expect(activeList.getByRole('button')).toHaveCount(5);
   await expect(page.getByTestId('view-all-active')).toHaveCount(0);
   await expect(activeList).not.toContainText('Old plan');
@@ -267,7 +270,7 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   expect(writes.map((write) => write.method)).toEqual(['DELETE']);
 });
 
-test('overview sections show at most five rows grouped by renewal date, and View all opens every plan', async ({ page }) => {
+test('the overview shows at most five rows in date order, and View all opens every plan', async ({ page }) => {
   const owner = await userId();
   const base = { user_id: owner, category: null, billing_frequency: 'monthly', reminder_days_before: 3, notifications_enabled: true, notes: null, is_active: true };
   const row = (n: number, name: string, next: string, amount = 10) => ({ ...base, id: `00000000-0000-4000-9000-0000000004${String(n).padStart(2, '0')}`, name, amount, next_billing_date: next });
@@ -280,22 +283,17 @@ test('overview sections show at most five rows grouped by renewal date, and View
   // Totals use every plan, not the preview.
   await expect(page.getByTestId('subscriptions-summary')).toContainText('8 active subscriptions');
 
-  // Needs attention: 6 plans, 5 shown in urgency (and so date) order, grouped by date with relative labels.
-  const attention = page.getByTestId('subscriptions-attention');
-  await expect(attention.getByRole('button')).toHaveCount(5);
-  await expect(page.getByTestId('view-all-attention')).toHaveText(/View all \(6\)/);
-  await expect(attention.getByRole('heading')).toHaveText([date('2026-10-09'), 'Today', 'Tomorrow', date('2026-10-14')]);
-  // Same date: name order, so Canva comes before Spotify.
-  await expect(attention.getByRole('button').nth(0)).toContainText('Overdue');
-  await expect(attention.getByRole('button').nth(1)).toContainText('Canva');
-  await expect(attention.getByRole('button').nth(2)).toContainText('Spotify');
-
-  // Active: by next billing date; 5 of 8 shown, with no day totals.
+  // 6 need attention (counted in the summary); one list by next billing date, 5 of 8 shown, no date headings.
+  await expect(page.getByTestId('subscriptions-summary')).toContainText('6 need attention');
   const active = page.getByTestId('subscriptions-active');
   await expect(active.getByRole('button')).toHaveCount(5);
   await expect(page.getByTestId('view-all-active')).toHaveText(/View all \(8\)/);
   await expect(active).not.toContainText('Zoom');
-  await expect(active.getByRole('heading').first()).toHaveText(date('2026-10-09'));
+  await expect(active.getByRole('heading')).toHaveCount(0);
+  // Same date: name order, so Canva comes before Spotify.
+  await expect(active.getByRole('button').nth(0)).toContainText('Overdue');
+  await expect(active.getByRole('button').nth(1)).toContainText('Canva');
+  await expect(active.getByRole('button').nth(2)).toContainText('Spotify');
 
   // One accent for every identity icon (mark and initial alike); status colours are untouched.
   const cyan = 'rgb(0, 102, 219)'; // the one accent blue (Light only since 2026-12-06)
@@ -332,21 +330,15 @@ test('overview sections show at most five rows grouped by renewal date, and View
   await expect(sheet).not.toContainText('Zoom');
   await sheet.getByTestId('all-subscriptions-close').click();
   expect(writes).toEqual([{ method: 'PATCH', body: { is_active: false } }]);
-
-  // The attention sheet holds all six.
-  await page.getByTestId('view-all-attention').click();
-  await expect(sheet).toContainText('All subscriptions needing attention');
-  await expect(sheet.getByTestId('all-subscriptions-count')).toHaveText('6 subscriptions');
-  await expect(sheet.getByRole('button', { name: /next billing/ })).toHaveCount(6);
 });
 
-test('one subscription shows one dated row and no View all', async ({ page }) => {
+test('one subscription shows one row and no View all', async ({ page }) => {
   const owner = await userId();
   await mockSubscriptions(page, [{ id: '00000000-0000-4000-9000-000000000501', user_id: owner, name: 'Notion', amount: 20, category: null, billing_frequency: 'yearly', next_billing_date: '2026-11-30', reminder_days_before: 3, notifications_enabled: true, notes: null, is_active: true }]);
   await openSubscriptions(page);
-  await expect(page.getByTestId('subscriptions-attention')).toHaveCount(0);
+  await expect(page.getByTestId('subscriptions-summary')).not.toContainText('attention');
   await expect(page.getByTestId('subscriptions-active').getByRole('button')).toHaveCount(1);
-  await expect(page.getByTestId('subscriptions-active').getByRole('heading')).toHaveText(date('2026-11-30'));
+  await expect(page.getByTestId('subscriptions-active')).toContainText('Notion');
   await expect(page.getByTestId('view-all-active')).toHaveCount(0);
 });
 

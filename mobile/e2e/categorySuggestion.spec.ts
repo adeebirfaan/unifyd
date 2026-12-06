@@ -57,15 +57,14 @@ test('a confident suggestion is optional: "Use" fills the category without savin
   await expect(card).toContainText('Based on similar expenses you saved before.');
   expect(calls).toEqual([{ body: { title: 'KFC Gambang' }, bearer: true }]);
   // The category stays empty until the student acts.
-  await expect(page.getByRole('button', { name: 'Category: Select a category' })).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
 
   await card.getByRole('button', { name: 'Use Food' }).click();
-  await expect(page.getByRole('button', { name: 'Category: Food' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Food' })).toBeChecked();
   await expect(page.getByTestId('category-suggestion')).toHaveCount(0);
-  // The student can still change it.
-  await page.getByRole('button', { name: 'Category: Food' }).click();
+  // The student can still change it, with one tap on another tile.
   await page.getByRole('radio', { name: 'Personal' }).click();
-  await expect(page.getByRole('button', { name: 'Category: Personal' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Personal' })).toBeChecked();
   expect(writes, 'using a suggestion never saves').toEqual([]);
 });
 
@@ -79,9 +78,8 @@ test('"Choose myself" dismisses the suggestion and manual choice works as before
   await page.getByRole('textbox', { name: 'Title' }).fill('Grab Food nasi');
   await page.waitForTimeout(900);
   await expect(page.getByTestId('category-suggestion'), 'stays dismissed for this form').toHaveCount(0);
-  await page.getByRole('button', { name: /^Category:/ }).click();
   await page.getByRole('radio', { name: 'Transport' }).click();
-  await expect(page.getByRole('button', { name: 'Category: Transport' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Transport' })).toBeChecked();
   expect(writes).toEqual([]);
 });
 
@@ -96,7 +94,7 @@ test('not enough data shows a helpful note, and low confidence shows nothing', a
   await page.waitForTimeout(1200);
   await expect(page.getByTestId('category-suggestion')).toHaveCount(0);
   await expect(page.getByTestId('category-suggestion-notEnoughData')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Category: Select a category' })).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
 });
 
 test('OCR review can show a suggestion from the draft title only, and saving stays explicit', async ({ page }) => {

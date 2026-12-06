@@ -31,12 +31,17 @@ export default function EditExpenseScreen() {
         .eq('user_id', session.user.id)
         .select('id')
         .maybeSingle();
-      if (error || !data) return false;
-      router.replace({ pathname: '/(tabs)/wallet', params: { updated: '1', budgetPeriod: budgetPeriod === 'weekly' ? 'weekly' : 'monthly' } });
-      return true;
+      return !error && !!data;
     } catch {
       return false;
     }
+  }
+
+  if (state === 'ready' && expense) {
+    return <ExpenseForm key={expense.id} heading={t('expense.edit')} onBack={() => router.back()}
+      initial={{ title: expense.title, amount: Number(expense.amount).toFixed(2), category: expense.category, expenseDate: expense.expense_date, notes: expense.notes ?? '' }}
+      onSave={save} onDone={() => router.replace({ pathname: '/(tabs)/wallet', params: { updated: '1', budgetPeriod: budgetPeriod === 'weekly' ? 'weekly' : 'monthly' } })}
+      submitKey="expense.editSave" savingKey="expense.editSaving" errorKey="expense.editError" successKey="expense.updatedTitle" />;
   }
 
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -44,18 +49,11 @@ export default function EditExpenseScreen() {
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
         <Text style={[styles.title, { color: tokens.screenText }]}>{t('expense.edit')}</Text>
-        {state === 'ready' && expense ? <ExpenseForm
-          key={expense.id}
-          initial={{ title: expense.title, amount: Number(expense.amount).toFixed(2), category: expense.category, expenseDate: expense.expense_date, notes: expense.notes ?? '' }}
-          onSave={save}
-          submitKey="expense.editSave"
-          savingKey="expense.editSaving"
-          errorKey="expense.editError"
-        /> : <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+        <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           {state === 'loading' && <ActivityIndicator size="large" color={tokens.brandCyan} />}
           <Text style={[styles.message, { color: tokens.cardMutedText }]}>{state === 'loading' ? t('expense.editLoading') : state === 'notFound' ? t('expense.notFound') : t('expense.detailError')}</Text>
           {state !== 'loading' && <PrimaryButton onPress={() => { void reload(); }}>{t('wallet.retry')}</PrimaryButton>}
-        </View>}
+        </View>
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;

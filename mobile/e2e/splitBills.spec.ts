@@ -130,6 +130,8 @@ function seededBill(owner: string) {
 test.beforeEach(async ({ page }) => {
   // Monday 12 October 2026, 08:00 in Kuala Lumpur.
   await page.clock.setFixedTime(new Date('2026-10-12T08:00:00+08:00'));
+  // A frozen clock also freezes animations, so the save overlay runs with Reduce Motion (as in the subscriptions specs).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
 test('an equal split includes You as settled, and marking people paid settles the bill', async ({ page }) => {
@@ -158,6 +160,11 @@ test('an equal split includes You as settled, and marking people paid settles th
   await expect(page.getByTestId('split-person-0')).toContainText('Paid. You paid the bill.');
   await expect(page.getByTestId('split-summary-line')).toHaveText('RM 20.00 each · 3 people');
   await page.getByRole('button', { name: 'Save split bill' }).click();
+  // Saving shows the shared blue overlay; its continue leaves the form.
+  await expect(page.getByTestId('split-overlay-success')).toContainText('Split bill saved');
+  await expect(page.getByTestId('split-overlay-success')).toContainText('RM 60.00');
+  await expect(page.getByTestId('split-overlay-success')).toContainText('You are owed RM 40.00');
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
 
   await expect(page.getByText('Split bill saved.')).toBeVisible();
   expect(writes[0]).toMatchObject({ table: 'split_bills', method: 'POST', body: { user_id: owner, title: 'Dinner at KFC', total_amount: 60, bill_date: '2026-10-12', category: null, notes: null } });
@@ -228,6 +235,7 @@ test('equal rounding is exact and custom amounts cannot save until they match th
   await page.getByRole('textbox', { name: 'Share for Sarah' }).fill('2.50');
   await expect(page.getByTestId('split-remaining')).toContainText('All of RM 10.00 is assigned.');
   await page.getByRole('button', { name: 'Save split bill' }).click();
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
   await expect(page.getByText('Split bill saved.')).toBeVisible();
   expect((writes[1].body as Row[]).map((row) => row.share_amount)).toEqual([5, 2.5, 2.5]);
   await expect(page.getByTestId('split-bills-summary')).toContainText('RM 5.00');
@@ -250,6 +258,7 @@ test('editing keeps paid status, deleting needs confirmation, and Wallet shows t
   await expect(page.getByRole('radio', { name: 'Equal split' })).toBeChecked();
   await page.getByRole('textbox', { name: 'Bill title' }).fill('Dinner at KFC Gambang');
   await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
   await expect(page.getByText('Split bill updated.')).toBeVisible();
   await expect(page.getByTestId('split-participant-Amir')).toContainText('Paid');
   expect(writes.filter((write) => write.method === 'PATCH' && write.table === 'split_bills').map((write) => write.body)).toEqual([
@@ -296,6 +305,7 @@ test('editing can remove a person and switch to custom shares that still match t
   await page.getByRole('textbox', { name: 'Share for You' }).fill('25.00');
   await page.getByRole('textbox', { name: 'Share for Amir' }).fill('35.00');
   await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
   await expect(page.getByText('Split bill updated.')).toBeVisible();
 
   const removed = writes.find((write) => write.table === 'split_bill_participants' && write.method === 'DELETE');

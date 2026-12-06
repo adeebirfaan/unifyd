@@ -210,9 +210,9 @@ async function addExpense(page: Page, title: string, amount: string, category: '
   await page.getByRole('button', { name: 'Add expense' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill(title);
   await page.getByRole('textbox', { name: 'Amount (RM)' }).fill(amount);
-  await page.getByRole('button', { name: /^Category:/ }).click();
   await page.getByRole('radio', { name: category }).click();
   await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
   await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toBeVisible();
 }
 
@@ -344,10 +344,14 @@ test('manual expense validation and complete CRUD without touching other rows', 
     await page.getByRole('button', { name: 'Save expense' }).click();
     await expect(page.getByText('Enter an amount above RM0 with up to two decimal places.')).toBeVisible();
     await amount.fill('12.50');
-    await page.getByRole('button', { name: /^Category:/ }).click();
     await page.getByRole('radio', { name: 'Food' }).click();
+    await page.getByRole('button', { name: 'Add a note' }).click();
     await page.getByRole('textbox', { name: 'Notes (optional)' }).fill('Automated test');
     await page.getByRole('button', { name: 'Save expense' }).click();
+    // The shared save overlay confirms, then continue returns to Finance.
+    await expect(page.getByTestId('expense-overlay-success')).toContainText('Expense saved');
+    await expect(page.getByTestId('expense-overlay-success')).toContainText('RM 12.50');
+    await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
     await expect(page.getByText('Expense saved.')).toBeVisible();
     await expect(page.getByText(food, { exact: true }).filter({ visible: true })).toBeVisible();
     await expectSpent(page, baseline + 12.5);
@@ -356,9 +360,9 @@ test('manual expense validation and complete CRUD without touching other rows', 
     await page.getByRole('button', { name: 'Add expense' }).click();
     await page.getByRole('textbox', { name: 'Title' }).fill(transport);
     await page.getByRole('textbox', { name: 'Amount (RM)' }).fill('5.00');
-    await page.getByRole('button', { name: /^Category:/ }).click();
     await page.getByRole('radio', { name: 'Transport' }).click();
     await page.getByRole('button', { name: 'Save expense' }).click();
+    await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
     await expect(page.getByText(food, { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByText(transport, { exact: true }).filter({ visible: true })).toBeVisible();
     await expectSpent(page, baseline + 17.5);
@@ -378,6 +382,8 @@ test('manual expense validation and complete CRUD without touching other rows', 
     await page.getByRole('textbox', { name: 'Title' }).fill(foodUpdated);
     await page.getByRole('textbox', { name: 'Amount (RM)' }).fill('15.00');
     await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByTestId('expense-overlay-success')).toContainText('Changes saved');
+    await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
     await expect(page.getByText('Expense updated.')).toBeVisible();
     await expect(page.getByText(foodUpdated, { exact: true }).filter({ visible: true })).toBeVisible();
     await expectSpent(page, baseline + 20);

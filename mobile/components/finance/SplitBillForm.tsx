@@ -1,16 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/AppButton';
 import { Text, TextInput } from '@/components/AppText';
 import { financeFontStyle } from '@/components/FinanceNumber';
+import { SaveSuccessOverlay } from '@/components/finance/SaveSuccessOverlay';
+import type { OverlayPhase } from '@/components/finance/SaveSuccessOverlay';
+import { SwipeToSave } from '@/components/finance/SwipeToSave';
+import type { SwipeOrigin } from '@/components/finance/SwipeToSave';
 import { ExpenseDatePicker } from '@/components/wallet/ExpenseDatePicker';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { EXPENSE_CATEGORIES, isValidISODate, localDateISO, parseExpenseAmount } from '@/lib/expenseForm';
 import type { ExpenseCategory } from '@/lib/expenseForm';
 import { formatRinggit } from '@/lib/expenseHistory';
@@ -22,6 +28,8 @@ import { useI18n } from '@/providers/LanguageProvider';
 // Split bill form (refined 2026-12-06, owner request: the old form was too long). A big amount and the title on top,
 // date, category and note as chips, one line per person (name typed in place, share on the right, remove that exact
 // person), quick-add chips from earlier bills, and a save bar fixed at the bottom with a one-line summary.
+// Saving is the app's slide to save (or "Or tap to save"), as on Add subscription and Manage budget: it validates first,
+// then the shared blue overlay shows saving, and success only after `onSave` confirms; `onDone` then leaves the screen.
 // The data written and every validation rule are unchanged.
 
 type Person = { key: string; id?: string; name: string; amountText: string; isSelf: boolean; isSettled: boolean; settledAt: string | null };
@@ -32,6 +40,8 @@ export type SplitBillInput = {
 };
 export type SplitSaveResult = 'saved' | 'error' | 'partial';
 type FieldErrors = Partial<Record<'title' | 'total' | 'date' | 'split', string>>;
+type Overlay = { phase: OverlayPhase; origin: SwipeOrigin | null } | null;
+type Saved = { totalCents: number; owedCents: number };
 // Stored for the self row; the app always shows the translated "You" instead.
 export const SELF_NAME = 'You';
 const cents = (text: string) => { const amount = parseExpenseAmount(text); return amount === null ? null : Math.round(amount * 100); };
@@ -45,12 +55,14 @@ function initialPeople(bill?: SplitBillRecord): Person[] {
   }));
 }
 
-export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
-  initial?: SplitBillRecord; onSave: (input: SplitBillInput) => Promise<SplitSaveResult>; header?: ReactNode; recentNames?: readonly string[];
+export function SplitBillForm({ initial, onSave, onDone, header, recentNames = [] }: {
+  initial?: SplitBillRecord; onSave: (input: SplitBillInput) => Promise<SplitSaveResult>; onDone: () => void; header?: ReactNode; recentNames?: readonly string[];
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const keyboardVisible = useKeyboardVisible();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [totalText, setTotalText] = useState(initial ? Number(initial.total_amount).toFixed(2) : '');
   const [billDate, setBillDate] = useState(initial?.bill_date ?? localDateISO());
@@ -62,9 +74,15 @@ export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
   const [method, setMethod] = useState<SplitMethod>(() => initial ? inferSplitMethod(toCents(initial.total_amount), initialPeople(initial).map((person) => cents(person.amountText) ?? 0)) : 'equal');
   const [showErrors, setShowErrors] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<SplitSaveResult | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [resetKey, setResetKey] = useState(0);
   const nextKey = useRef(people.length + 1);
+  const scroll = useRef<ScrollViewInstance>(null);
+  // Set from a valid submit until it fails; never cleared after a confirmed save, so a bill is never saved twice.
+  const submitting = useRef(false);
+  const busy = overlay !== null;
 
   const totalCents = cents(totalText);
   const equal = totalCents !== null ? equalShares(totalCents, people.length) : null;
@@ -109,8 +127,8 @@ export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
     setMethod(next);
   }
 
-  async function submit() {
-    if (saving) return;
+  function submit(origin: SwipeOrigin | null) {
+    if (submitting.current) return;
     const parsedTotal = parseExpenseAmount(totalText);
     const next: FieldErrors = {
       title: title.trim() ? undefined : t('split.titleRequired'),
@@ -122,17 +140,35 @@ export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
     setErrors(next);
     setShowErrors(true);
     setSaveResult(null);
-    if (Object.values(next).some(Boolean) || issues.length || parsedTotal === null) return;
-    setSaving(true);
-    try {
-      const result = await onSave({
-        bill: { title: title.trim(), total_amount: parsedTotal, bill_date: billDate, category, notes: notes.trim() || null },
-        people: people.map((person, index) => ({ id: person.id, name: person.isSelf ? SELF_NAME : person.name.trim(), shareCents: drafts[index].shareCents!, isSelf: person.isSelf, isSettled: person.isSelf || person.isSettled, settledAt: person.settledAt })),
-      });
-      if (result !== 'saved') setSaveResult(result);
-    } catch { setSaveResult('error'); }
-    finally { setSaving(false); }
+    if (Object.values(next).some(Boolean) || issues.length || parsedTotal === null) {
+      // The slider springs back and the form returns to the top, where most errors are.
+      setResetKey((key) => key + 1);
+      if (next.title || next.total || next.date) scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });
+      AccessibilityInfo.announceForAccessibility(t('split.fixErrors'));
+      return;
+    }
+    const input: SplitBillInput = {
+      bill: { title: title.trim(), total_amount: parsedTotal, bill_date: billDate, category, notes: notes.trim() || null },
+      people: people.map((person, index) => ({ id: person.id, name: person.isSelf ? SELF_NAME : person.name.trim(), shareCents: drafts[index].shareCents!, isSelf: person.isSelf, isSettled: person.isSelf || person.isSettled, settledAt: person.settledAt })),
+    };
+    submitting.current = true;
+    Keyboard.dismiss();
+    setOverlay({ phase: 'saving', origin });
+    void (async () => {
+      const result = await onSave(input).catch((): SplitSaveResult => 'error');
+      if (result === 'saved') {
+        setSaved({ totalCents: Math.round(parsedTotal * 100), owedCents: input.people.filter((person) => !person.isSettled).reduce((sum, person) => sum + person.shareCents, 0) });
+        setOverlay((current) => current && { ...current, phase: 'success' });
+      } else {
+        submitting.current = false;
+        setSaveResult(result);
+        setOverlay((current) => current && { ...current, phase: 'failed' });
+      }
+    })();
   }
+
+  // After a failed save the overlay has shrunk away: the form is back, unchanged, with the slider reset.
+  const restoreForm = useCallback(() => { setOverlay(null); setResetKey((key) => key + 1); }, []);
 
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   const chip = [styles.chip, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }];
@@ -141,7 +177,7 @@ export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
       : t('split.summaryCustom', { count: people.length });
 
   return <View style={styles.fill}>
-    <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         {header}
         {/* 1. The bill: big amount, title, then date / category / note as chips. */}
@@ -231,13 +267,26 @@ export function SplitBillForm({ initial, onSave, header, recentNames = [] }: {
       </View>
     </ScrollView>
 
-    {/* 3. The save bar stays at the bottom with a one-line summary. */}
-    <View style={[styles.footer, { backgroundColor: tokens.cardBackground, borderTopColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space3) + spacing.space2 }]}>
+    {/* 3. The save footer on the page background (as Manage budget): a quiet summary line, slide to save, and the tap-to-save link. Like Add subscription,
+        it stays behind the keyboard (hidden while it is open) instead of riding up over the fields. */}
+    <View testID="split-save-footer" style={[styles.footer, { backgroundColor: tokens.screenBackground, paddingBottom: Math.max(insets.bottom, spacing.space3) + spacing.space2 }, keyboardVisible && !busy && styles.hidden]}>
       <View style={[styles.inner, styles.footerInner]}>
-        <Text testID="split-summary-line" style={[styles.summary, { color: tokens.cardText }]} numberOfLines={2} accessibilityLiveRegion="polite">{saving ? t('split.saving') : summary}</Text>
-        <AppButton label={initial ? t('split.saveChanges') : t('split.save')} onPress={() => { void submit(); }} loading={saving} compact />
+        <Text testID="split-summary-line" style={[styles.summary, { color: tokens.mutedText }]} numberOfLines={1} accessibilityLiveRegion="polite">{summary}</Text>
+        <SwipeToSave testID="split-swipe" label={t('split.slideToSave')} disabled={busy} resetKey={resetKey} onComplete={submit} />
+        <Pressable accessibilityRole="button" accessibilityLabel={initial ? t('split.saveChanges') : t('split.save')} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => submit(null)} style={styles.tapSave}>
+          <Text style={[styles.tapSaveText, { color: tokens.pageAccent }]}>{t('split.tapToSave')}</Text>
+        </Pressable>
       </View>
     </View>
+
+    {overlay && <SaveSuccessOverlay testIDPrefix="split" phase={overlay.phase === 'success' && !saved ? 'saving' : overlay.phase} origin={overlay.origin} reduceMotion={reduceMotion}
+      savingLabel={t('split.saving')} title={initial ? t('split.updatedTitle') : t('split.savedTitle')} amount={saved ? formatRinggit(saved.totalCents / 100) : ''} continueLabel={t('split.tapToContinue')}
+      announcement={saved ? t('split.savedA11y', { title: initial ? t('split.updatedTitle') : t('split.savedTitle'), amount: formatRinggit(saved.totalCents / 100), owed: formatRinggit(saved.owedCents / 100) }) : t('split.savedTitle')}
+      onHidden={restoreForm} onContinue={onDone}
+      details={(ink) => saved && <>
+        <Text style={[styles.successLine, { color: ink }]} numberOfLines={1}>{title.trim()}</Text>
+        <Text style={[styles.successLine, { color: ink }]}>{saved.owedCents > 0 ? t('split.savedOwed', { amount: formatRinggit(saved.owedCents / 100) }) : t('split.savedAllPaid')}</Text>
+      </>} />}
 
     <Modal visible={categoryOpen} transparent animationType="slide" onRequestClose={() => setCategoryOpen(false)}>
       <View style={styles.sheetRoot}>
@@ -293,9 +342,12 @@ const styles = StyleSheet.create({
   hint: { ...typography.label, lineHeight: 19 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2, marginTop: spacing.space4 }, noteText: { flex: 1 },
   error: { ...typography.label, lineHeight: 20, marginTop: spacing.space2 },
-  footer: { borderTopWidth: 1, paddingTop: spacing.space3, paddingHorizontal: spacing.space6 },
-  footerInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
-  summary: { ...typography.body, fontWeight: '600', flex: 1 },
+  footer: { paddingTop: spacing.space3, paddingHorizontal: spacing.space6 },
+  footerInner: { gap: spacing.space1 },
+  summary: { ...typography.label, fontWeight: '600', textAlign: 'center' },
+  tapSave: { minHeight: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: spacing.space4 },
+  tapSaveText: { ...typography.label, fontSize: 14 }, hidden: { display: 'none' },
+  successLine: { ...typography.body, textAlign: 'center' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space1 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: spacing.space3 },

@@ -2,14 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
-import { AddSubscriptionForm } from '@/components/finance/AddSubscriptionForm';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
-import { SubscriptionForm } from '@/components/finance/SubscriptionForm';
+import { SubscriptionEntryForm } from '@/components/finance/SubscriptionEntryForm';
 import { radius, spacing, typography } from '@/constants/theme';
 import { createSubscription, retryReminder } from '@/lib/subscriptionCreate';
 import { refreshSubscriptionReminder } from '@/lib/subscriptionReminders';
@@ -23,7 +21,7 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 
-/** Add a subscription (`AddSubscriptionForm`), or edit/delete one when `id` is given (`SubscriptionForm`). */
+/** Add a subscription, or edit/delete one when `id` is given. Both use `SubscriptionEntryForm` (slide to save). */
 export default function SubscriptionEntryScreen() {
   const { id: idParam } = useLocalSearchParams<{ id?: string }>();
   const id = typeof idParam === 'string' && idParam ? idParam : undefined;
@@ -41,10 +39,10 @@ export default function SubscriptionEntryScreen() {
   const navigation = useNavigation();
 
   // On iOS 26 a rightward drag anywhere on the screen goes back (the native full-screen swipe), which took the
-  // Add form's slide-to-save gesture. Add keeps the edge swipe and the Back button; Edit has no slider.
+  // slide-to-save gesture. Add and Edit keep the edge swipe and the Back button.
   useLayoutEffect(() => {
-    if (!id) navigation.setOptions({ fullScreenGestureEnabled: false });
-  }, [id, navigation]);
+    navigation.setOptions({ fullScreenGestureEnabled: false });
+  }, [navigation]);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -67,16 +65,12 @@ export default function SubscriptionEntryScreen() {
     return () => { ++requestVersion.current; };
   }, [id, subscription, load]));
 
-  async function save(input: SubscriptionInput): Promise<boolean> {
+  // Edit: the update and the reminder are separate steps too, so a reminder failure never repeats the update.
+  async function update(input: SubscriptionInput): Promise<boolean> {
     if (!userId || !subscription) return false;
-    try {
-      const { data, error } = await supabase.from('subscriptions').update(input)
-        .eq('id', subscription.id).eq('user_id', userId).select('id').maybeSingle();
-      if (error || !data) return false;
-      const reminderIssue = await refreshSubscriptionReminder(userId, language, input);
-      router.dismissTo({ pathname: '/subscriptions', params: { updated: '1', reminderIssue } });
-      return true;
-    } catch { return false; }
+    const { data, error } = await supabase.from('subscriptions').update(input)
+      .eq('id', subscription.id).eq('user_id', userId).select('id').maybeSingle();
+    return !error && !!data;
   }
 
   // Add: the insert and the reminder are separate steps, so a reminder failure never leads to a second insert.
@@ -88,7 +82,7 @@ export default function SubscriptionEntryScreen() {
   const reminder = (input: SubscriptionInput): Promise<SubscriptionReminderIssue> => userId ? refreshSubscriptionReminder(userId, language, input) : Promise.resolve('error');
 
   if (!id) {
-    return <AddSubscriptionForm onBack={() => router.back()} onCreate={(input) => createSubscription(input, insert, reminder)} onRetryReminder={(input) => retryReminder(input, reminder)}
+    return <SubscriptionEntryForm onBack={() => router.back()} onSave={(input) => createSubscription(input, insert, reminder)} onRetryReminder={(input) => retryReminder(input, reminder)}
       onContinue={(reminderIssue) => router.dismissTo({ pathname: '/subscriptions', params: { saved: '1', reminderIssue } })} />;
   }
 
@@ -108,22 +102,22 @@ export default function SubscriptionEntryScreen() {
   }
 
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
-      <View style={styles.inner}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-        <Text style={[styles.title, { color: tokens.screenText }]}>{id ? t('subscription.edit') : t('subscription.add')}</Text>
-        {state === 'ready' && (!id || subscription) ? <>
-          <SubscriptionForm key={subscription?.id ?? 'new'} initial={subscription ?? undefined} onSave={save} />
-          {subscription && <Pressable accessibilityRole="button" onPress={() => { setDeleteError(false); setConfirming(true); }} style={[styles.deleteButton, buttonStyle('danger', tokens, true)]}>
-            <Ionicons name="trash-outline" size={20} color={buttonColors('danger', tokens, true).text} /><Text style={[styles.deleteText, { color: buttonColors('danger', tokens, true).text }]}>{t('subscription.delete')}</Text>
-          </Pressable>}
-        </> : <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-          {state === 'loading' && <ActivityIndicator size="large" color={tokens.brandCyan} />}
-          <Text style={[styles.message, { color: tokens.cardMutedText }]}>{state === 'loading' ? t('subscription.detailLoading') : state === 'notFound' ? t('subscription.notFound') : t('subscription.detailError')}</Text>
-          {state !== 'loading' && <PrimaryButton onPress={() => { void load(); }}>{t('subscription.retry')}</PrimaryButton>}
-        </View>}
-      </View>
-    </ScrollView>
+    {state === 'ready' && subscription
+      ? <SubscriptionEntryForm key={subscription.id} initial={subscription} onBack={() => router.back()}
+        onSave={(input) => createSubscription(input, update, reminder)} onRetryReminder={(input) => retryReminder(input, reminder)}
+        onContinue={(reminderIssue) => router.dismissTo({ pathname: '/subscriptions', params: { updated: '1', reminderIssue } })}
+        onDelete={() => { setDeleteError(false); setConfirming(true); }} />
+      : <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}>
+        <View style={styles.inner}>
+          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+          <Text style={[styles.title, { color: tokens.screenText }]}>{t('subscription.edit')}</Text>
+          <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+            {state === 'loading' && <ActivityIndicator size="large" color={tokens.brandCyan} />}
+            <Text style={[styles.message, { color: tokens.cardMutedText }]}>{state === 'loading' ? t('subscription.detailLoading') : state === 'notFound' ? t('subscription.notFound') : t('subscription.detailError')}</Text>
+            {state !== 'loading' && <PrimaryButton onPress={() => { void load(); }}>{t('subscription.retry')}</PrimaryButton>}
+          </View>
+        </View>
+      </ScrollView>}
     <ConfirmDialog testID="subscription-delete-dialog" visible={confirming} busy={deleting} destructive error={deleteError ? t('subscription.deleteError') : null}
       title={t('subscription.deleteTitle')} body={subscription ? t('subscription.deleteBody', { name: subscription.name }) : ''}
       confirmLabel={t('subscription.delete')} cancelLabel={t('subscription.cancel')}
@@ -136,6 +130,4 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space5 },
   title: { ...typography.screenTitle, marginBottom: spacing.space6 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space4 }, message: { ...typography.body, lineHeight: 23 },
-  deleteButton: { minHeight: 54, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4, marginTop: spacing.space4 },
-  deleteText: { ...typography.body, fontWeight: '700' },
 });

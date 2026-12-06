@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,12 @@ export default function SplitBillEntryScreen() {
   const [partial, setPartial] = useState(false);
   const [recentNames, setRecentNames] = useState<string[]>([]);
   const requestVersion = useRef(0);
+  // Where the success overlay's continue goes; set only by a confirmed save.
+  const after = useRef<(() => void) | null>(null);
+  const navigation = useNavigation();
+
+  // As on Add subscription: the iOS 26 full-screen back swipe would take the slide-to-save drag. The edge swipe stays.
+  useLayoutEffect(() => { navigation.setOptions({ fullScreenGestureEnabled: false }); }, [navigation]);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -80,7 +86,7 @@ export default function SplitBillEntryScreen() {
       await supabase.from('split_bills').delete().eq('id', data.id).eq('user_id', userId);
       return 'error';
     }
-    router.dismissTo({ pathname: '/split-bills', params: { saved: '1' } });
+    after.current = () => router.dismissTo({ pathname: '/split-bills', params: { saved: '1' } });
     return 'saved';
   }
 
@@ -115,7 +121,7 @@ export default function SplitBillEntryScreen() {
     }
     const { data, error } = await supabase.from('split_bills').update(input.bill).eq('id', existing.id).eq('user_id', userId).select('id').maybeSingle();
     if (error || !data) return changed ? 'partial' : 'error';
-    router.dismissTo({ pathname: '/split-bill', params: { id: existing.id, updated: '1' } });
+    after.current = () => router.dismissTo({ pathname: '/split-bill', params: { id: existing.id, updated: '1' } });
     return 'saved';
   }
 
@@ -135,7 +141,7 @@ export default function SplitBillEntryScreen() {
   </>;
 
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} header={header} recentNames={recentNames} />
+    {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} onDone={() => after.current?.()} header={header} recentNames={recentNames} />
       : <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}>
         <View style={styles.inner}>
           {header}

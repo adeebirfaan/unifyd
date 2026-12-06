@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { AnimatedMoneyAmount } from '@/components/AnimatedMoneyAmount';
+import { AppButton } from '@/components/AppButton';
 import { Screen } from '@/components/Screen';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { AllSubscriptionsSheet } from '@/components/finance/AllSubscriptionsSheet';
@@ -13,14 +15,13 @@ import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { SubscriptionDetailsSheet } from '@/components/finance/SubscriptionDetailsSheet';
 import type { SheetConfirm } from '@/components/finance/SubscriptionDetailsSheet';
-import { SubscriptionGroups } from '@/components/finance/SubscriptionDateHeader';
 import { SubscriptionListItem } from '@/components/finance/SubscriptionListItem';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { localDateISO } from '@/lib/expenseForm';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
 import { REMINDER_ISSUE_TEXT, isReminderIssue, refreshSubscriptionReminder } from '@/lib/subscriptionReminders';
 import type { SubscriptionReminderIssue } from '@/lib/subscriptionReminders';
-import { SUBSCRIPTION_COLUMNS, SUBSCRIPTION_PREVIEW_LIMIT, advanceBillingDate, attentionSubscriptions, groupSubscriptionsByDate, monthlyEquivalentCents, renewalStatus, sortSubscriptions } from '@/lib/subscriptions';
+import { SUBSCRIPTION_COLUMNS, SUBSCRIPTION_PREVIEW_LIMIT, advanceBillingDate, attentionSubscriptions, monthlyEquivalentCents, renewalStatus, sortSubscriptions } from '@/lib/subscriptions';
 import type { SubscriptionRecord } from '@/lib/subscriptions';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -206,13 +207,7 @@ export default function SubscriptionsScreen() {
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('subscription.refreshing')} />}>
     {/* 1. Compact header with an Add action. */}
     <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-    <View style={styles.titleRow}>
-      <Text style={[styles.title, { color: tokens.screenText }]}>{t('subscription.title')}</Text>
-      {state === 'ready' && subscriptions.length > 0 && <Pressable testID="subscription-add" accessibilityRole="button" accessibilityLabel={t('subscription.add')} onPress={addSubscription}
-        style={({ pressed }) => [styles.add, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
-        <Ionicons name="add" size={18} color={tokens.cardText} /><Text style={[styles.addText, { color: tokens.cardText }]}>{t('subscription.addShort')}</Text>
-      </Pressable>}
-    </View>
+    <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('subscription.title')}</Text>
     {feedback && <View style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={20} color={tokens.cardErrorText} />
       <Text style={[styles.noticeText, { color: tokens.cardText }]}>{feedback.text}</Text>
@@ -231,31 +226,25 @@ export default function SubscriptionsScreen() {
           <View style={styles.fullWidth}><PrimaryButton onPress={addSubscription}>{t('subscription.addFirst')}</PrimaryButton></View>
         </View>
           : <>
-            {/* 2. Compact monthly overview: the existing calculation, with no formula shown. */}
-            <View style={[styles.summary, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} testID="subscriptions-summary">
-              {monthlyCents !== null ? <>
-                <Text style={[styles.summaryLabel, { color: tokens.cardMutedText }]}>{t('subscription.monthlyEquivalentLabel')}</Text>
-                <AnimatedMoneyAmount testID="subscriptions-monthly" cents={monthlyCents} memoryKey={`subscriptions-monthly:${userId}`}
-                  accessibilityLabel={`${t('subscription.monthlyEquivalentLabel')}, ${formatRinggit(monthlyCents / 100)}`} style={[styles.total, { color: tokens.cardText }]} />
-                <Text style={[styles.count, { color: tokens.cardMutedText }]}>{active.length === 1 ? t('subscription.activeOne') : t('subscription.activeMany', { count: active.length })}</Text>
-              </> : <View style={styles.noActive}>
-                <Text style={[styles.count, { color: tokens.cardText }]}>{t('subscription.activeNone')}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('subscription.add')} onPress={addSubscription} style={styles.link}><Text style={[styles.linkText, { color: tokens.brandCyan }]}>{t('subscription.add')}</Text></Pressable>
-              </View>}
-            </View>
+            {/* 2. The monthly total on the brand gradient with Add (refined 2026-12-06, owner request: the list felt heavy
+                and cramped; same pattern as Split bills). The calculation is unchanged and no formula is shown. */}
+            <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary} testID="subscriptions-summary">
+              <Text style={styles.summaryEyebrow}>{t('subscription.monthlyEquivalentLabel').toLocaleUpperCase()}</Text>
+              {monthlyCents !== null ? <AnimatedMoneyAmount testID="subscriptions-monthly" cents={monthlyCents} memoryKey={`subscriptions-monthly:${userId}`}
+                accessibilityLabel={`${t('subscription.monthlyEquivalentLabel')}, ${formatRinggit(monthlyCents / 100)}`} style={styles.total} />
+                : <Text style={styles.total}>{formatRinggit(0)}</Text>}
+              <View style={styles.summaryRow}>
+                <Text style={styles.count}>{monthlyCents === null ? t('subscription.activeNone') : active.length === 1 ? t('subscription.activeOne') : t('subscription.activeMany', { count: active.length })}
+                  {attention.length > 0 ? ` · ${attention.length === 1 ? t('subscription.attentionOne') : t('subscription.attentionMany', { count: attention.length })}` : ''}</Text>
+                <AppButton testID="subscription-add" variant="onColor" compact icon="add" label={t('subscription.addShort')} accessibilityLabel={t('subscription.add')} onPress={addSubscription} />
+              </View>
+            </LinearGradient>
 
-            {/* 3. Needs attention (overdue → today → soon) and 4. Active (by next billing date): at most five rows each,
-                grouped by renewal date, with "View all (N)" for the full list. Totals above always use every plan. */}
-            {attention.length > 0 && <>
-              {sectionHeading(t('subscription.attentionTitle'), attention.length, 'attention')}
-              <SubscriptionGroups testID="subscriptions-attention" testIDPrefix="subscription-attention" todayISO={today} onOpen={openDetails}
-                groups={groupSubscriptionsByDate(attention.slice(0, SUBSCRIPTION_PREVIEW_LIMIT).map((entry) => entry.subscription))} />
-            </>}
-
+            {/* 3. Active plans in one compact card, soonest renewal first (overdue and due-soon plans therefore lead and
+                carry their status on the row). At most five, with "View all (N)" for the rest. */}
             {active.length > 0 && <>
-              {sectionHeading(t('subscription.active'), active.length, 'active')}
-              <SubscriptionGroups testID="subscriptions-active" todayISO={today} onOpen={openDetails}
-                groups={groupSubscriptionsByDate(active.slice(0, SUBSCRIPTION_PREVIEW_LIMIT))} />
+              {sectionHeading(t('subscription.upcoming'), active.length, 'active')}
+              <View testID="subscriptions-active">{rows(active.slice(0, SUBSCRIPTION_PREVIEW_LIMIT))}</View>
             </>}
 
             {/* Paused plans stay out of the active list, behind a compact expander. */}
@@ -289,24 +278,23 @@ export default function SubscriptionsScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3, marginBottom: spacing.space5 },
-  title: { ...typography.screenTitle, flexShrink: 1 },
-  add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull },
-  addText: { ...typography.body, fontWeight: '700' },
+  title: { ...typography.screenTitle, marginBottom: spacing.space5 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, padding: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1, marginBottom: spacing.space4 },
   noticeText: { ...typography.body, flex: 1, lineHeight: 22 },
   card: { alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2 },
   cardTitle: { ...typography.body, fontWeight: '700' }, muted: { ...typography.body, lineHeight: 22 }, fullWidth: { width: '100%', marginTop: spacing.space2 },
   link: { minHeight: 44, justifyContent: 'center' }, linkText: { ...typography.body, fontWeight: '600' },
-  summary: { borderWidth: 1, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space5, paddingVertical: spacing.space4, gap: spacing.space1 },
-  summaryLabel: { ...typography.label }, total: { ...typography.numeric, fontSize: 30 }, count: { ...typography.label },
-  noActive: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space6 },
-  sectionTitleInRow: { marginTop: 0, marginBottom: 0, flexShrink: 1 },
+  summary: { borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space1 },
+  summaryEyebrow: { ...typography.label, letterSpacing: 1.5, color: 'rgba(255,255,255,0.85)', fontWeight: '700' },
+  total: { ...typography.numeric, fontSize: 36, color: colors.white },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3, marginTop: spacing.space2 },
+  count: { ...typography.body, color: colors.white, flexShrink: 1 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space6, marginBottom: spacing.space3 },
+  sectionTitleInRow: { ...typography.sectionTitle, marginTop: 0, marginBottom: 0, flexShrink: 1 },
   viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
   viewAllText: { ...typography.label, fontWeight: '700' },
   sectionTitle: { ...typography.body, fontWeight: '700', marginTop: spacing.space6, marginBottom: spacing.space2 },
   pausedToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.space4 },
-  pausedTitle: { ...typography.body, fontWeight: '700' },
+  pausedTitle: { ...typography.sectionTitle },
   pressed: { opacity: 0.75 },
 });

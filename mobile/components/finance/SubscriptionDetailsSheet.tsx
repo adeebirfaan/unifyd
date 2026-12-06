@@ -48,13 +48,13 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
   const statusText = !shown.is_active ? t('subscription.pausedBadge') : status === 'later' ? t('subscription.onSchedule') : shortRenewalStatus(status, shown.next_billing_date, todayISO, t);
   const tone = status === 'overdue' ? tokens.cardErrorText : status === 'today' ? tokens.cardWarningText : status === 'soon' ? tokens.brandCyan : tokens.cardMutedText;
   const statusIcon: IconName = !shown.is_active ? 'pause-circle-outline' : status === 'later' ? 'checkmark-circle-outline' : statusIcons[status];
-  const action = (key: string, icon: IconName, label: string, a11y: string, onPress: () => void, variant: 'primary' | 'plain' | 'danger' = 'plain') => {
-    const kind = variant === 'plain' ? 'secondary' : variant;
-    const colour = buttonColors(kind, tokens).text;
+  // Secondary actions are round icon shortcuts with a word under each, like the module pages (refined 2026-12-06).
+  const shortcut = (key: string, icon: IconName, label: string, a11y: string, onPress: () => void, danger = false) => {
+    const colour = danger ? tokens.errorText : tokens.brandCyan;
     return <Pressable key={key} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
-      style={({ pressed }) => [styles.action, variant === 'primary' && styles.primaryAction, buttonStyle(kind, tokens), styles.actionFit, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={18} color={colour} />
-      <Text style={[styles.actionText, { color: colour }]} numberOfLines={1}>{label}</Text>
+      style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
+      <View style={[styles.shortcutIcon, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }]}><Ionicons name={icon} size={22} color={colour} /></View>
+      <Text style={[styles.shortcutText, { color: danger ? tokens.errorText : tokens.cardText }]} numberOfLines={1}>{label}</Text>
     </Pressable>;
   };
 
@@ -69,9 +69,10 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
             <SubscriptionBrandIcon name={shown.name} size={48} />
             <View style={styles.headerCopy}>
               <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]} numberOfLines={2}>{shown.name}</Text>
-              <Text style={[styles.subtitle, { color: tokens.cardMutedText }]}>
-                <FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(Number(shown.amount))}</FinanceNumber>{' · '}{t(`subscription.frequency.${shown.billing_frequency}`)}
-              </Text>
+              <View style={styles.amountRow}>
+                <FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(Number(shown.amount))}</FinanceNumber>
+                <Text style={[styles.subtitle, { color: tokens.cardMutedText }]}>{t(`subscription.frequency.${shown.billing_frequency}`)}</Text>
+              </View>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('subscription.closeDetails')} onPress={onClose}
               style={({ pressed }) => [styles.close, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
@@ -80,7 +81,7 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
           </View>
         </View>
 
-        <View style={[styles.facts, { borderColor: tokens.border }]}>
+        <View style={[styles.facts, { backgroundColor: tokens.cardElevated }]}>
           <View style={styles.fact}>
             <Text style={[styles.factLabel, { color: tokens.cardMutedText }]}>{t('subscription.nextDate')}</Text>
             <Text testID="subscription-details-date" style={[styles.factValue, { color: tokens.cardText }]}>{formatExpenseDateLong(shown.next_billing_date, language)}</Text>
@@ -114,13 +115,19 @@ export function SubscriptionDetailsSheet({ subscription, todayISO, busy, confirm
               {confirm.busy ? <ActivityIndicator color={buttonColors('primary', tokens).text} /> : <Text style={[styles.actionText, { color: buttonColors('primary', tokens).text }]}>{confirm.confirmLabel}</Text>}
             </Pressable>
           </View>
-        </View> : <View style={styles.actions}>
-          {shown.is_active && action('renew', 'refresh-circle-outline', t('subscription.markRenewed'), t('subscription.markRenewedLabel', { name: shown.name }), onRenew, 'primary')}
-          {action('edit', 'create-outline', t('subscription.editShort'), t('subscription.open', { name: shown.name }), onEdit)}
-          {action('toggle', shown.is_active ? 'pause-circle-outline' : 'play-circle-outline', t(shown.is_active ? 'subscription.pause' : 'subscription.resume'),
-            t(shown.is_active ? 'subscription.pauseLabel' : 'subscription.resumeLabel', { name: shown.name }), onToggleActive)}
-          {action('delete', 'trash-outline', t('subscription.deleteShort'), t('subscription.delete'), onDelete, 'danger')}
-        </View>}
+        </View> : <>
+          {shown.is_active && <Pressable accessibilityRole="button" accessibilityLabel={t('subscription.markRenewedLabel', { name: shown.name })} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onRenew}
+            style={({ pressed }) => [styles.renew, buttonStyle('primary', tokens), pressed && styles.pressed]}>
+            <Ionicons name="refresh-circle-outline" size={20} color={buttonColors('primary', tokens).text} />
+            <Text style={[styles.actionText, { color: buttonColors('primary', tokens).text }]} numberOfLines={1}>{t('subscription.markRenewed')}</Text>
+          </Pressable>}
+          <View style={styles.shortcuts}>
+            {shortcut('edit', 'create-outline', t('subscription.editShort'), t('subscription.open', { name: shown.name }), onEdit)}
+            {shortcut('toggle', shown.is_active ? 'pause-outline' : 'play-outline', t(shown.is_active ? 'subscription.pause' : 'subscription.resume'),
+              t(shown.is_active ? 'subscription.pauseLabel' : 'subscription.resumeLabel', { name: shown.name }), onToggleActive)}
+            {shortcut('delete', 'trash-outline', t('subscription.deleteShort'), t('subscription.delete'), onDelete, true)}
+          </View>
+        </>}
       </Animated.View>
     </View>
   </Modal>;
@@ -133,17 +140,21 @@ const styles = StyleSheet.create({
   handle: { width: 40, height: 4, borderRadius: radius.radiusFull, alignSelf: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
   headerCopy: { flex: 1, minWidth: 0, gap: 2 },
-  title: { ...typography.sectionTitle }, subtitle: { ...typography.label }, amount: { fontSize: 14 },
+  title: { ...typography.sectionTitle }, subtitle: { ...typography.label },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.space2, flexWrap: 'wrap' }, amount: { fontSize: 20 },
   close: { width: 44, height: 44, borderRadius: radius.radiusFull, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  facts: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: spacing.space3, gap: spacing.space3 },
+  facts: { borderRadius: radius.radiusMd, padding: spacing.space4, gap: spacing.space3 },
   fact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 },
   factLabel: { ...typography.label }, factValue: { ...typography.body, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, flexShrink: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
-  // The primary action takes a full row so its label never truncates; the others share rows below.
-  primaryAction: { flexBasis: '100%' },
   actionFit: { minHeight: 48, paddingHorizontal: spacing.space3, gap: spacing.space1 },
   action: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3 },
+  renew: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4 },
+  shortcuts: { flexDirection: 'row', justifyContent: 'space-around' },
+  shortcut: { minWidth: 72, alignItems: 'center', gap: spacing.space1 },
+  shortcutIcon: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  shortcutText: { ...typography.label, fontWeight: '600' },
   actionText: { ...typography.body, fontWeight: '600' },
   pressed: { opacity: 0.75 },
   confirm: { gap: spacing.space3 }, confirmTitle: { ...typography.body, fontWeight: '700' }, confirmBody: { ...typography.body, lineHeight: 22 },

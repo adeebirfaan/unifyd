@@ -124,7 +124,9 @@ test('an empty list leads to adding a first subscription, with validation and no
   } }]);
   expect(store).toHaveLength(1);
   // Wallet's finance summary reads only the dates it needs; the screens use the full column list.
-  expect(selects.filter((select) => select !== COLUMNS && select !== 'id,name,next_billing_date,is_active')).toEqual([]);
+  // Home's notification badge reads its own short column list (2026-12-06), which may or may not load first.
+  const otherReads = ['id,name,next_billing_date,is_active', 'id,name,next_billing_date,reminder_days_before,is_active'];
+  expect(selects.filter((select) => select !== COLUMNS && !otherReads.includes(select))).toEqual([]);
   await expect(page.getByTestId('subscriptions-summary')).toContainText('RM 15.90');
   await expect(page.getByTestId('subscriptions-summary')).toContainText('1 active subscription');
   // One list (2026-12-06): the due-soon plan carries its status on its row; the summary counts it.

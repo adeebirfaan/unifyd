@@ -44,9 +44,11 @@ export type DeckOptions = {
    * deck's left edge. Each card then simply takes the front place, like changing slides (Wallet's Finance deck).
    */
   stableFront?: boolean;
+  /** No cards stacked behind the front card (the module decks, owner decision 2026-12-06): the word tabs change cards. Home keeps its stack. */
+  flat?: boolean;
 };
 
-export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false }: { cards: DeckCard[] } & DeckOptions) {
+export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false, flat = false }: { cards: DeckCard[] } & DeckOptions) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
@@ -79,7 +81,8 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
     },
   });
 
-  const pageHeight = height + PEEK * STACK_DEPTH;
+  const peek = flat ? 0 : PEEK;
+  const pageHeight = height + peek * STACK_DEPTH;
   // On a narrow phone (320 pt) four words only fit with tighter tabs.
   const narrow = width > 0 && width < 340;
   return (
@@ -93,14 +96,16 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
               // p < 0: card is waiting behind the front; p = 0: front; p > 0: sliding out to the left.
               const p = Animated.subtract(Animated.divide(scrollX, width), position);
               const translateX = p.interpolate({ inputRange: [-(STACK_DEPTH + 1), 0, 1], outputRange: [-(STACK_DEPTH + 1) * width, 0, 0], extrapolate: 'clamp' });
-              const translateY = p.interpolate({ inputRange: [-STACK_DEPTH, 0, 1], outputRange: [-STACK_DEPTH * PEEK, 0, 0], extrapolate: 'clamp' });
-              const scale = p.interpolate({ inputRange: [-STACK_DEPTH, 0, 1], outputRange: [1 - STACK_DEPTH * 0.04, 1, stableFront ? 1 : 0.96], extrapolate: 'clamp' });
-              const opacity = p.interpolate({ inputRange: [-(STACK_DEPTH + 0.6), -STACK_DEPTH, 0, 0.75, 1], outputRange: [0, 1, 1, 1, stableFront ? 0 : 1], extrapolate: 'clamp' });
+              const translateY = p.interpolate({ inputRange: [-STACK_DEPTH, 0, 1], outputRange: [-STACK_DEPTH * peek, 0, 0], extrapolate: 'clamp' });
+              const scale = p.interpolate({ inputRange: [-STACK_DEPTH, 0, 1], outputRange: [flat ? 1 : 1 - STACK_DEPTH * 0.04, 1, stableFront ? 1 : 0.96], extrapolate: 'clamp' });
+              // Flat: only the next card waits (hidden exactly behind the front one) so a swipe reveals it; none show above.
+              const depth = flat ? 1 : STACK_DEPTH;
+              const opacity = p.interpolate({ inputRange: [-(depth + 0.6), -depth, 0, 0.75, 1], outputRange: [0, 1, 1, 1, stableFront ? 0 : 1], extrapolate: 'clamp' });
               const front = position === index;
-              const peeking = position > index && position <= index + STACK_DEPTH;
+              const peeking = !flat && position > index && position <= index + STACK_DEPTH;
               return (
                 // box-none: the transparent page lets taps reach the peeking edge of the card behind.
-                <View key={card.key} pointerEvents="box-none" style={[styles.page, webSnapPage, { width, height: pageHeight, zIndex: cards.length - position }]}>
+                <View key={card.key} pointerEvents="box-none" style={[styles.page, webSnapPage, { width, height: pageHeight, paddingTop: peek * STACK_DEPTH, zIndex: cards.length - position }]}>
                   <Animated.View testID={testID ? `${testID}-card-${card.key}` : `deck-card-${card.key}`} aria-hidden={!front} importantForAccessibility={front ? 'auto' : 'no-hide-descendants'}
                     accessibilityElementsHidden={!front} pointerEvents={front ? 'auto' : 'box-none'}
                     style={[styles.card, { height, opacity, transform: [{ translateX }, { translateY }, { scale }], transformOrigin: 'top' }]}>

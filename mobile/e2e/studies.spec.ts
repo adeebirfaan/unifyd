@@ -153,8 +153,11 @@ test('Academic focus leads the Studies deck on the brand gradient; cards change 
   const first = (await card('tasks').boundingBox())!;
   const layout = await below();
 
-  // A tap on the peeking edge brings Today forward in exactly the same place; nothing below moves.
-  await page.mouse.click(first.x + first.width / 2, first.y - 9);
+  // No cards are stacked above the front card (owner decision 2026-12-06): the Today card waits exactly behind it.
+  const waiting = (await card('today').boundingBox())!;
+  expect(Math.abs(waiting.y - first.y)).toBeLessThan(1);
+  // The Today tab brings Today forward in exactly the same place; nothing below moves.
+  await dot(page, 'Today').click();
   await frontCard(page, 'Today');
   await page.waitForTimeout(700);
   await expect(visible(page, 'planner-next-class')).toContainText('BCS3153 · SOFTWARE EVOLUTION & MAINTENANCE');

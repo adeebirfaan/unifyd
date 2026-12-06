@@ -69,11 +69,11 @@ export const STREAK_CHIP_HEIGHT = 32;
  * The folded streak (2026-12-06): a small pill under the greeting with the flame and the count, shown while Home's
  * sheet covers the strip. Tapping it opens the strip.
  */
-export function StreakChip({ days, onPress }: { days: number; onPress: () => void }) {
+export function StreakChip({ days, onPress, testID = 'home-streak-chip' }: { days: number; onPress: () => void; testID?: string }) {
   const { t } = useI18n();
   const title = days === 0 ? t('streak.start') : days === 1 ? t('streak.countOne') : t('streak.countMany', { count: days });
   return (
-    <Pressable testID="home-streak-chip" accessibilityRole="button" accessibilityLabel={t('streak.chipLabel', { streak: title })}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={t('streak.chipLabel', { streak: title })}
       hitSlop={6} onPress={onPress} style={({ pressed }) => [chip.pill, pressed && styles.pressed]}>
       <Ionicons name="flame" size={18} color={FLAME} />
       <Text style={chip.count}>{days}</Text>

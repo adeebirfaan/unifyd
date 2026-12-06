@@ -469,8 +469,8 @@ test('the Finance deck changes cards in one stable place, with a guide and no ba
   await swipe(-2);
   await frontCard(page, 'Overview');
 
-  // Tapping the peeking edge of the card behind brings it forward (screen readers use the named dots instead).
-  await page.mouse.click(overviewBox.x + overviewBox.width / 2, overviewBox.y - 9);
+  // No cards are stacked above the front card (owner decision 2026-12-06); the word tabs change cards.
+  await showDeckCard(page, 'Spending by category');
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
   await frontCard(page, 'Overview');

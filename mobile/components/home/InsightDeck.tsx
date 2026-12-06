@@ -57,6 +57,7 @@ export function InsightDeck({ cards, testID, dotLabel }: {
     height={height}
     dotLabel={dotLabel}
     stableFront
+    flat
     cards={cards.map((card) => ({
       key: card.key,
       name: card.name,

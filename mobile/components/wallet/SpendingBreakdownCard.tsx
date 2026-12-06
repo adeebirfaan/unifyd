@@ -1,135 +1,125 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
-import Svg, { Circle } from 'react-native-svg';
 
 import { FinanceNumber } from '@/components/FinanceNumber';
+import { STANDARD_DECK_CARD_HEIGHT } from '@/components/home/InsightDeck';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { categoryPalette, radius, spacing, typography } from '@/constants/theme';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { categoryPalette, categoryPaletteOnShade, radius, spacing, typography } from '@/constants/theme';
 import type { BudgetPeriodType } from '@/lib/budgetPeriod';
 import { formatPercentage } from '@/lib/budgetSummary';
-import type { CategorySpending } from '@/lib/budgetSummary';
 import { formatRinggit } from '@/lib/expenseHistory';
-import { donutSegments, topCategories } from '@/lib/walletOverview';
+import type { CategoryChange } from '@/lib/walletOverview';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-const SIZE = 100;
-const STROKE = 12;
-const GAP = 0.008;
-// The donut sweeps in once per app session. Later renders, refocuses, and period changes draw it complete.
-const revealed = new Set<string>();
-
-/** Real spending in the selected period by category: a donut of every category with the top three listed. */
-export function SpendingBreakdownCard({ period, spentCents, categories, hasBudget, hasOlderExpenses, onAddExpense, embedded = false, past = false }: {
-  period: BudgetPeriodType; spentCents: number; categories: readonly CategorySpending[];
+/**
+ * Where the money went in the selected period (2026-12-06 revamp): every category with spending as a ranked bar
+ * (lengths compare better than donut slices, and there are only five categories, so none is hidden), with the
+ * period total and the change against `compareWhen` (the same days of the period before, or the whole period before).
+ */
+export function SpendingBreakdownCard({ period, spentCents, categories, previousCents, compareWhen, hasBudget, hasOlderExpenses, onAddExpense, embedded = false, past = false }: {
+  period: BudgetPeriodType; spentCents: number;
+  /** From `categoryChanges`: largest first, each with its change (null when the comparison did not load). */
+  categories: readonly CategoryChange[];
+  /** Spent in the comparison window, or null when it did not load. */
+  previousCents: number | null;
+  /** The comparison window in words, e.g. "the same days last month". */
+  compareWhen: string;
   /** True when the student has expenses outside this period, so the empty state can say they are not counted. */
   hasOlderExpenses: boolean; hasBudget: boolean; onAddExpense: () => void;
-  /** Inside the Finance deck, whose card supplies the surface and border. */
+  /** Inside the Finance deck, whose card supplies the surface (a blue shade) and the full height. */
   embedded?: boolean;
   /** An earlier week or month: "By category", a plain empty line, and no Add expense action. */
   past?: boolean;
 }) {
-  const { tokens } = useAppearance();
+  const { tokens, onShade } = useAppearance();
   const { t } = useI18n();
-  const reduceMotion = useReducedMotion();
-  const [progress] = useState(() => new Animated.Value(revealed.has('chart') ? 1 : 0));
-  const [reveal, setReveal] = useState(revealed.has('chart') ? 1 : 0);
-  const hasSpending = spentCents > 0;
-
-  useEffect(() => {
-    const id = progress.addListener(({ value }) => setReveal(value));
-    return () => progress.removeListener(id);
-  }, [progress]);
-  useEffect(() => {
-    if (!hasSpending || revealed.has('chart')) return;
-    if (reduceMotion) { revealed.add('chart'); progress.setValue(1); return; }
-    const animation = Animated.timing(progress, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false });
-    animation.start(({ finished }) => { if (finished) revealed.add('chart'); });
-    return () => animation.stop();
-  }, [hasSpending, reduceMotion, progress]);
-
+  // Each category keeps its own colour for its icon and bar; on a blue shade the lighter tints keep their contrast.
+  const palette = onShade ? categoryPaletteOnShade : categoryPalette;
   const title = t(past ? 'wallet.breakdownPast' : period === 'monthly' ? 'wallet.breakdownMonthly' : 'wallet.breakdownWeekly');
   const card = embedded ? styles.embedded : [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
-  if (!hasSpending) {
-    return <View testID="spending-breakdown" style={card}>
+
+  if (spentCents <= 0) {
+    return <View testID="spending-breakdown" style={[card, styles.emptyCard]}>
       <Text style={[styles.title, { color: tokens.cardText }]}>{title}</Text>
       <View style={styles.empty}>
-        <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="pie-chart-outline" size={24} color={tokens.brandCyan} /></View>
+        <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="bar-chart-outline" size={24} color={tokens.brandCyan} /></View>
         <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{past ? t('wallet.breakdownEmptyPast') : hasBudget ? t('budget.budgetNoExpenses') : t(period === 'monthly' ? 'wallet.breakdownEmptyMonthly' : 'wallet.breakdownEmptyWeekly')}</Text>
+        {hasOlderExpenses && !past && <Text style={[styles.hint, styles.centred, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
       </View>
-      {hasOlderExpenses && !past && <Text style={[styles.hint, styles.centred, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
-      {!past && <Pressable accessibilityRole="button" onPress={onAddExpense} style={[styles.action, buttonStyle('secondary', tokens), styles.actionFit]}>
+      {!past ? <Pressable accessibilityRole="button" onPress={onAddExpense} style={[buttonStyle('secondary', tokens), styles.action]}>
         <Ionicons name="add" size={18} color={buttonColors('secondary', tokens).text} /><Text style={[styles.actionText, { color: buttonColors('secondary', tokens).text }]}>{t('wallet.addFirstPeriod')}</Text>
-      </Pressable>}
+      </Pressable> : <View />}
     </View>;
   }
 
-  const { top, restCount, restCents } = topCategories(categories);
-  const segments = donutSegments(categories);
-  const r = (SIZE - STROKE) / 2;
-  const circumference = 2 * Math.PI * r;
   const spent = formatRinggit(spentCents / 100);
-  const summary = [t('wallet.breakdownA11y', { title, amount: spent }),
-    ...top.map((entry) => `${t(`expense.category.${entry.category}`)} ${formatRinggit(entry.cents / 100)}, ${formatPercentage(entry.percentage)}`),
-    ...(restCount ? [t(restCount === 1 ? 'wallet.breakdownMoreOne' : 'wallet.breakdownMoreMany', { count: restCount, amount: formatRinggit(restCents / 100) })] : [])].join('. ');
+  const largest = categories[0]?.cents ?? 1;
+  const changeWords = (cents: number) => cents === 0 ? t('wallet.compareNoChange', { when: compareWhen })
+    : t(cents > 0 ? 'wallet.compareUp' : 'wallet.compareDown', { amount: formatRinggit(Math.abs(cents) / 100), when: compareWhen });
+  // The total's change only means something when the window had spending; otherwise the line is left out.
+  const totalChange = previousCents !== null && previousCents > 0 ? spentCents - previousCents : null;
 
   return <View testID="spending-breakdown" style={card}>
-    <Text style={[styles.title, { color: tokens.cardText }]}>{title}</Text>
-    <View style={styles.body}>
-      <View style={styles.donut} accessible accessibilityRole="image" accessibilityLabel={summary}>
-        <Svg width={SIZE} height={SIZE}>
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={r} stroke={tokens.cardElevated} strokeWidth={STROKE} fill="none" />
-          {segments.map((segment) => {
-            // The sweep reveals segments in order; a hairline gap separates neighbouring categories.
-            const visible = Math.max(0, Math.min(segment.length, reveal - segment.start) - (segments.length > 1 ? GAP : 0));
-            return visible > 0 ? <Circle key={segment.category} cx={SIZE / 2} cy={SIZE / 2} r={r} fill="none" stroke={categoryPalette[segment.category]} strokeWidth={STROKE}
-              strokeDasharray={`${visible * circumference} ${circumference}`} transform={`rotate(${segment.start * 360 - 90} ${SIZE / 2} ${SIZE / 2})`} /> : null;
-          })}
-        </Svg>
-        <View style={styles.center} pointerEvents="none">
-          <Text style={[styles.centerLabel, { color: tokens.cardMutedText }]}>{t('wallet.spentShort')}</Text>
-          <FinanceNumber fit testID="breakdown-spent" style={[styles.centerValue, { color: tokens.cardText }]}>{spent}</FinanceNumber>
-        </View>
+    <View style={styles.header}>
+      <View style={styles.headerRow}>
+        <Text accessibilityRole="header" style={[styles.title, styles.flex, { color: tokens.cardText }]}>{title}</Text>
+        <FinanceNumber testID="breakdown-spent" accessibilityLabel={t('wallet.breakdownA11y', { title, amount: spent })} style={[styles.total, { color: tokens.cardText }]}>{spent}</FinanceNumber>
       </View>
-      <View style={styles.legend}>
-        {top.map((entry) => <View key={entry.category} testID={`budget-category-${entry.category}`} style={styles.legendRow}>
-          <View style={[styles.legendIcon, { backgroundColor: tokens.cardElevated }]}>
-            <Ionicons name={categoryIcons[entry.category]} size={15} color={categoryPalette[entry.category]} />
-            <View style={[styles.dot, { backgroundColor: categoryPalette[entry.category], borderColor: tokens.cardBackground }]} />
+      {/* Short on screen (the arrow gives the direction); the full sentence is read aloud. */}
+      {totalChange !== null && <View testID="breakdown-compare" accessible accessibilityLabel={changeWords(totalChange)} style={styles.compare}>
+        <Ionicons name={totalChange > 0 ? 'arrow-up' : totalChange < 0 ? 'arrow-down' : 'remove'} size={13} color={tokens.cardMutedText} />
+        <Text numberOfLines={1} style={[styles.small, styles.flexShrink, { color: tokens.cardMutedText }]}>{totalChange === 0 ? t('wallet.compareNoChange', { when: compareWhen })
+          : t('wallet.compareVs', { amount: formatRinggit(Math.abs(totalChange) / 100), when: compareWhen })}</Text>
+      </View>}
+    </View>
+    <View style={styles.rows}>
+      {categories.map((entry) => {
+        const name = t(`expense.category.${entry.category}`);
+        const amount = formatRinggit(entry.cents / 100);
+        const share = formatPercentage(entry.percentage);
+        // Per-category change only when last period had any spending to compare with.
+        const change = entry.changeCents !== null && totalChange !== null ? entry.changeCents : null;
+        const label = [`${name} ${amount}`, share, ...(change !== null ? [changeWords(change)] : [])].join(', ');
+        // Only the name and amount are written; the share and change are in the accessible label (2026-12-06: fewer words).
+        return <View key={entry.category} testID={`budget-category-${entry.category}`} accessible accessibilityLabel={label} style={styles.row}>
+          <View style={styles.rowTop}>
+            <Ionicons name={categoryIcons[entry.category]} size={16} color={palette[entry.category]} />
+            <Text numberOfLines={1} style={[styles.name, styles.flex, { color: tokens.cardText }]}>{t(`expense.categoryShort.${entry.category}`)}</Text>
+            <FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{amount}</FinanceNumber>
           </View>
-          <View style={styles.legendCopy}>
-            <Text style={[styles.legendName, { color: tokens.cardText }]} numberOfLines={1}>{t(`expense.categoryShort.${entry.category}`)}</Text>
-            <Text style={[styles.legendValue, { color: tokens.cardMutedText }]}>{formatPercentage(entry.percentage)}</Text>
+          <View style={[styles.track, { backgroundColor: tokens.cardElevated }]}>
+            <View style={[styles.fill, { width: `${Math.max(3, entry.cents / largest * 100)}%`, backgroundColor: palette[entry.category] }]} />
           </View>
-          <FinanceNumber style={[styles.legendNumber, { color: tokens.cardText }]}>{formatRinggit(entry.cents / 100)}</FinanceNumber>
-        </View>)}
-        {restCount > 0 && <Text testID="breakdown-more" style={[styles.more, { color: tokens.cardMutedText }]}>{t(restCount === 1 ? 'wallet.breakdownMoreOne' : 'wallet.breakdownMoreMany', { count: restCount, amount: formatRinggit(restCents / 100) })}</Text>}
-      </View>
+        </View>;
+      })}
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space4, gap: spacing.space3 },
-  embedded: { padding: spacing.space4, gap: spacing.space3 },
-  title: { ...typography.body, fontWeight: '600' },
-  body: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4 },
-  donut: { width: SIZE, height: SIZE }, center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: STROKE + 4 },
-  centerLabel: { fontSize: 11 }, centerValue: { fontSize: 13 },
-  legend: { flex: 1, minWidth: 0, gap: spacing.space2 },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
-  legendIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
-  legendCopy: { flex: 1, minWidth: 0 }, legendName: { ...typography.label, fontWeight: '600' },
-  legendValue: { fontSize: 12, lineHeight: 16 }, legendNumber: { fontSize: 13 },
-  more: { fontSize: 12 }, hint: { ...typography.label, lineHeight: 18 },
-  empty: { alignItems: 'center', gap: spacing.space2, paddingTop: spacing.space2 }, muted: { ...typography.body, lineHeight: 22, textAlign: 'center' },
+  // In the deck the card fills the standard height and spreads its parts.
+  embedded: { padding: spacing.space4, gap: spacing.space3, minHeight: STANDARD_DECK_CARD_HEIGHT },
+  emptyCard: { justifyContent: 'space-between' },
+  header: { gap: 2 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  title: { ...typography.body, fontWeight: '600' }, total: { fontSize: 17 },
+  compare: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
+  flex: { flex: 1 }, flexShrink: { flexShrink: 1 }, small: { ...typography.label },
+  // The rows take the card's spare height and spread evenly, so there is no empty band between the total and the bars.
+  rows: { flexGrow: 1, justifyContent: 'space-evenly', gap: spacing.space3 },
+  row: { gap: 6 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  name: { ...typography.label, fontWeight: '600' },
+  amount: { fontSize: 14 },
+  track: { height: 8, borderRadius: radius.radiusFull, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: radius.radiusFull },
+  empty: { alignItems: 'center', gap: spacing.space2 }, muted: { ...typography.body, lineHeight: 22, textAlign: 'center' },
   emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, centred: { textAlign: 'center' },
-  actionFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
-  action: { minHeight: 44, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1 },
+  hint: { ...typography.label, lineHeight: 18 },
+  action: { minHeight: 44, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space4 },
   actionText: { ...typography.body, fontWeight: '600' },
 });

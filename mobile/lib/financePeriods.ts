@@ -24,6 +24,20 @@ export function budgetPeriodAt(type: BudgetPeriodType, offset: number, today = n
   return { start: iso(start), end: iso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12)) };
 }
 
+/**
+ * The window the Categories card compares with (2026-12-06). For the current period: the same number of days at the
+ * start of the period before (day 1–12 of last month on the 12th), so a part-month is never set against a whole one.
+ * For an earlier period: the whole period before it. `elapsedDays` counts today.
+ */
+export function comparisonWindow(type: BudgetPeriodType, offset: number, elapsedDays: number, today = new Date()): { start: string; end: string } {
+  const previous = budgetPeriodAt(type, offset - 1, today);
+  if (offset < 0) return previous;
+  const [y, m, d] = previous.start.split('-').map(Number);
+  const end = new Date(y, m - 1, d + Math.max(1, elapsedDays) - 1, 12);
+  const endIso = iso(end);
+  return { start: previous.start, end: endIso > previous.end ? previous.end : endIso };
+}
+
 /** Keeps an offset inside [-MAX_PERIODS_BACK, 0]: Finance never steps into the future. */
 export function clampPeriodOffset(type: BudgetPeriodType, offset: number): number {
   return Math.max(-MAX_PERIODS_BACK[type], Math.min(0, Math.trunc(offset)));

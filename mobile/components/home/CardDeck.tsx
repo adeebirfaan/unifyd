@@ -13,7 +13,11 @@ export type DeckControls = { goTo: (index: number) => void; front: boolean };
 /** `tab` is the short word shown in the deck's tab row (default: `name`). */
 export type DeckCard = { key: string; name: string; tab?: string; render: (controls: DeckControls) => ReactNode };
 
+/** Under the deck: a word per card (default), or dots whose accent pill slides with the swipe (Finance, 2026-12-06). */
+export type DeckIndicator = 'tabs' | 'dots';
+
 export const DECK_CARD_HEIGHT = 404;
+const DOT_STEP = 28; // each dot's tap target width; the accent pill moves one step per card
 const PEEK = 14; // visible strip of each card stacked behind the front card
 const STACK_DEPTH = 2;
 const isWeb = Platform.OS === 'web';
@@ -29,7 +33,7 @@ const webSnapPage = (isWeb ? { scrollSnapAlign: 'start', scrollSnapStop: 'always
  * Each card's position, peek, and scale follow the scroll offset: upcoming cards
  * sit stacked behind the front card, and the front card slides away as you swipe.
  * Swipe, tap a peeking edge, or tap a word in the tab row under the deck (it names every card, so nobody has to
- * guess that more cards sit behind; 2026-12-06, replacing dots). Only the front card is interactive
+ * guess that more cards sit behind; 2026-12-06), or, with `indicator="dots"`, a dot whose accent pill slides with the swipe. Only the front card is interactive
  * or visible to screen readers.
  */
 export type DeckOptions = {
@@ -46,14 +50,21 @@ export type DeckOptions = {
   stableFront?: boolean;
   /** No cards stacked behind the front card (the module decks, owner decision 2026-12-06): the word tabs change cards. Home keeps its stack. */
   flat?: boolean;
+  /** Word tabs (default) or sliding dots under the deck. */
+  indicator?: DeckIndicator;
+  /** Called when a different card reaches the front (swipe, tap, or dot). */
+  onIndexChange?: (index: number) => void;
 };
 
-export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false, flat = false }: { cards: DeckCard[] } & DeckOptions) {
+export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false, flat = false, indicator = 'tabs', onIndexChange }: { cards: DeckCard[] } & DeckOptions) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
+  // Tell the parent when a different card reaches the front (the effect event always calls the latest callback).
+  const reportIndex = useEffectEvent((front: number) => onIndexChange?.(front));
+  useEffect(() => { reportIndex(index); }, [index]);
   // Held in state (via a callback ref) so cards can be given goTo during render.
   const [scroller, setScroller] = useState<ScrollViewInstance | null>(null);
   const attachScroller = useCallback((node: ScrollViewInstance | null) => setScroller(node), []);
@@ -119,18 +130,36 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
           </Animated.ScrollView>
         )}
       </View>
-      <View style={styles.tabs}>
-        {cards.map((card, position) => {
-          const active = position === index;
-          return (
-            <Pressable key={card.key} accessibilityRole="button" accessibilityLabel={dotLabel ? dotLabel(card, position, cards.length) : t('home.showCard', { name: card.name })}
-              accessibilityState={{ selected: active }} aria-selected={active} onPress={() => goTo(position)} hitSlop={4}
-              style={({ pressed }) => [styles.tab, narrow && styles.tabNarrow, { borderColor: active ? tokens.pageAccent : 'transparent' }, pressed && styles.pressed]}>
-              <Text numberOfLines={1} style={[styles.tabText, narrow && styles.tabTextNarrow, { color: active ? tokens.pageAccent : tokens.mutedText }]}>{card.tab ?? card.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {indicator === 'dots' ? (
+        <View style={styles.dots}>
+          {cards.map((card, position) => {
+            const active = position === index;
+            return (
+              <Pressable key={card.key} accessibilityRole="button" accessibilityLabel={dotLabel ? dotLabel(card, position, cards.length) : t('home.showCard', { name: card.name })}
+                accessibilityState={{ selected: active }} aria-selected={active} onPress={() => goTo(position)} style={styles.dotTarget}>
+                <View style={[styles.dot, { backgroundColor: tokens.subtleText }]} />
+              </Pressable>
+            );
+          })}
+          {/* The accent pill follows the scroll offset itself, so it glides between dots as the cards are dragged. */}
+          {width > 0 && <Animated.View pointerEvents="none" style={[styles.dotActive, { backgroundColor: tokens.pageAccent, transform: [{
+            translateX: scrollX.interpolate({ inputRange: [0, Math.max(1, (cards.length - 1) * width)], outputRange: [0, (cards.length - 1) * DOT_STEP], extrapolate: 'clamp' }),
+          }] }]} />}
+        </View>
+      ) : (
+        <View style={styles.tabs}>
+          {cards.map((card, position) => {
+            const active = position === index;
+            return (
+              <Pressable key={card.key} accessibilityRole="button" accessibilityLabel={dotLabel ? dotLabel(card, position, cards.length) : t('home.showCard', { name: card.name })}
+                accessibilityState={{ selected: active }} aria-selected={active} onPress={() => goTo(position)} hitSlop={4}
+                style={({ pressed }) => [styles.tab, narrow && styles.tabNarrow, { borderColor: active ? tokens.pageAccent : 'transparent' }, pressed && styles.pressed]}>
+                <Text numberOfLines={1} style={[styles.tabText, narrow && styles.tabTextNarrow, { color: active ? tokens.pageAccent : tokens.mutedText }]}>{card.tab ?? card.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -148,4 +177,8 @@ const styles = StyleSheet.create({
   tabNarrow: { paddingHorizontal: spacing.space1 },
   tabTextNarrow: { fontSize: 12 },
   pressed: { opacity: 0.8 },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', alignSelf: 'center', marginTop: spacing.space1 },
+  dotTarget: { width: DOT_STEP, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: radius.radiusFull, opacity: 0.45 },
+  dotActive: { position: 'absolute', top: (44 - 8) / 2, left: (DOT_STEP - 22) / 2, width: 22, height: 8, borderRadius: radius.radiusFull },
 });

@@ -12,6 +12,7 @@ import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AllExpensesSheet } from '@/components/wallet/AllExpensesSheet';
 import { ExpenseDateHeader } from '@/components/wallet/ExpenseDateHeader';
 import { ExpenseHistoryRow } from '@/components/wallet/ExpenseHistoryRow';
+import { DeckSwipeHint } from '@/components/wallet/DeckSwipeHint';
 import { FinanceAttentionCard } from '@/components/wallet/FinanceAttentionCard';
 import { FinanceDeck } from '@/components/wallet/FinanceDeck';
 import { FinanceOverviewCard } from '@/components/wallet/FinanceOverviewCard';
@@ -20,15 +21,17 @@ import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFinancePlans } from '@/hooks/useFinancePlans';
 import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
+import { elapsedPeriodDays } from '@/lib/budgetPeriod';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { calculateBudgetSummary } from '@/lib/budgetSummary';
 import type { PeriodExpense } from '@/lib/budgetSummary';
+import { CARD_SHADES } from '@/lib/cardShades';
 import { groupExpensesByDate } from '@/lib/expenseGroups';
 import { expenseTotalCents, formatRinggit } from '@/lib/expenseHistory';
 import type { ExpenseRecord } from '@/lib/expenseHistory';
-import { MAX_PERIODS_BACK, budgetPeriodAt, clampPeriodOffset, periodLabel } from '@/lib/financePeriods';
+import { MAX_PERIODS_BACK, budgetPeriodAt, clampPeriodOffset, comparisonWindow, periodLabel } from '@/lib/financePeriods';
 import { supabase } from '@/lib/supabase';
-import { attentionItems } from '@/lib/walletOverview';
+import { attentionItems, calmItems, categoryChanges, periodDays, periodPace, previousTotalCents } from '@/lib/walletOverview';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -59,6 +62,8 @@ export default function WalletScreen() {
   const [periodState, setPeriodState] = useState<WalletState>('loading');
   const [budget, setBudget] = useState<BudgetRecord | null>(null);
   const [periodExpenses, setPeriodExpenses] = useState<PeriodExpense[]>([]);
+  // The Categories card's comparison window (same days of the period before, or the whole period before); null = not loaded.
+  const [previousExpenses, setPreviousExpenses] = useState<PeriodExpense[] | null>(null);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const requestVersion = useRef(0);
@@ -74,6 +79,7 @@ export default function WalletScreen() {
     setPeriodState('loading');
     setBudget(null);
     setPeriodExpenses([]);
+    setPreviousExpenses(null);
     if (!userId) { setPeriodState('error'); return; }
     const dates = budgetPeriodAt(selectedPeriod, periodOffset);
     try {
@@ -105,7 +111,28 @@ export default function WalletScreen() {
       setPeriodState('ready');
     } catch {
       if (version === periodRequestVersion.current) { setBudget(null); setPeriodExpenses([]); setPeriodState('error'); }
+      return;
     }
+    // One extra query for the comparison; if it fails, the card simply shows no changes.
+    try {
+      const compare = comparisonWindow(selectedPeriod, periodOffset, elapsedPeriodDays(dates.start, dates.end));
+      const before: PeriodExpense[] = [];
+      for (let offset = 0; ; offset += PAGE_SIZE) {
+        const { data, error } = await supabase.from('expenses')
+          .select('id,amount,category')
+          .eq('user_id', userId)
+          .gte('expense_date', compare.start)
+          .lte('expense_date', compare.end)
+          .order('id', { ascending: true })
+          .range(offset, offset + PAGE_SIZE - 1);
+        if (version !== periodRequestVersion.current) return;
+        if (error) throw error;
+        const page = (data ?? []) as PeriodExpense[];
+        before.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
+      setPreviousExpenses(before);
+    } catch { /* no comparison */ }
   }, [userId, selectedPeriod, periodOffset]);
 
   const loadWallet = useCallback(async (kind: 'initial' | 'refresh' = 'initial') => {
@@ -181,6 +208,11 @@ export default function WalletScreen() {
   const summary = calculateBudgetSummary(budget?.amount ?? null, periodExpenses, dates.start, dates.end);
   // Attention is about now (renewals, money owed, this period's budget), so an earlier period leaves it out.
   const attention = periodState === 'ready' && !past ? attentionItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents }) : [];
+  const calm = calmItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents });
+  const pace = periodPace(summary, periodDays(dates.start, dates.end), past);
+  const compareWhen = t(past ? (monthly ? 'wallet.whenPrevMonthly' : 'wallet.whenPrevWeekly') : (monthly ? 'wallet.whenSameDaysMonthly' : 'wallet.whenSameDaysWeekly'));
+  // The cards behind the overview, named in its swipe hint (always shown, owner decision 2026-12-06).
+  const behind = [...(periodState !== 'error' ? [t('wallet.tabCategories')] : []), ...(attention.length ? [t('wallet.tabAttention')] : [])];
   const openBudget = () => router.push({ pathname: '/set-budget', params: { period: selectedPeriod } });
   const addExpense = () => router.push({ pathname: '/add-expense', params: { budgetPeriod: selectedPeriod } });
 
@@ -201,14 +233,16 @@ export default function WalletScreen() {
       {/* 2. Insight deck (same stacked, swipeable deck as Home): overview first, then by category, then
           needs attention only when there is something to act on. */}
       <FinanceDeck cards={[
-        { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front) => <FinanceOverviewCard embedded play={front} past={past} period={selectedPeriod} summary={summary} state={periodState}
-          memoryKey={`wallet-overview:${userId}:${selectedPeriod}:${periodOffset}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget} /> },
+        { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front, goTo) => <FinanceOverviewCard embedded play={front} past={past} period={selectedPeriod} summary={summary} pace={pace} state={periodState}
+          memoryKey={`wallet-overview:${userId}:${selectedPeriod}:${periodOffset}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget}
+          hint={behind.length ? <DeckSwipeHint play={front} label={t('wallet.deckHint', { names: behind.join(' · ') })} onPress={() => goTo(1)} /> : null} /> },
         // While the period reloads (for example on returning to Wallet), the category card stays in the deck with
         // a loading state, so the deck keeps its place instead of collapsing and rebuilding.
-        ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), tab: t('wallet.tabCategories'), surface: 'plain' as const, render: () => periodState === 'ready'
-          ? <SpendingBreakdownCard embedded past={past} period={selectedPeriod} spentCents={summary.spentCents} categories={summary.categories} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
-          : <View testID="breakdown-loading" style={styles.deckLoading}><ActivityIndicator color={tokens.brandCyan} accessibilityLabel={t('budget.summaryLoading')} /></View> }] : []),
-        ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), tab: t('wallet.tabAttention'), surface: 'plain' as const, render: () => <FinanceAttentionCard embedded items={attention} period={selectedPeriod}
+        ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), tab: t('wallet.tabCategories'), surface: 'shade' as const, shade: CARD_SHADES.navy, render: () => periodState === 'ready'
+          ? <SpendingBreakdownCard embedded past={past} period={selectedPeriod} spentCents={summary.spentCents}
+            categories={categoryChanges(summary.categories, previousExpenses)} previousCents={previousTotalCents(previousExpenses)} compareWhen={compareWhen} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
+          : <View testID="breakdown-loading" style={styles.deckLoading}><ActivityIndicator color={colors.white} accessibilityLabel={t('budget.summaryLoading')} /></View> }] : []),
+        ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), tab: t('wallet.tabAttention'), surface: 'shade' as const, shade: CARD_SHADES.indigo, render: () => <FinanceAttentionCard embedded items={attention} calm={calm} period={selectedPeriod}
           onBudget={openBudget} onSubscriptions={() => router.push('/subscriptions')} onSplitBills={() => router.push('/split-bills')} /> }] : []),
       ]} />
       {/* 2b. The period the deck shows, right under it: date range and the Weekly/Monthly switch (moved from the header 2026-11-15). */}

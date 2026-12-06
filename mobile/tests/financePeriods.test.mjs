@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { budgetPeriodAt, clampPeriodOffset, filterExpenses, periodLabel } from '../lib/financePeriods.ts';
+import { budgetPeriodAt, clampPeriodOffset, comparisonWindow, filterExpenses, periodLabel } from '../lib/financePeriods.ts';
 
 const today = new Date(2026, 11, 6, 15); // Sunday 6 December 2026, local time
 
@@ -49,4 +49,15 @@ test('search matches every word in the title or notes, ignoring case and accents
   assert.deepEqual(ids(filterExpenses(rows, null, 'cafe')), ['c']);
   assert.deepEqual(ids(filterExpenses(rows, null, 'grab lemak')), ['d']);
   assert.deepEqual(ids(filterExpenses(rows, 'transport', 'tealive')), []);
+});
+
+test('comparison window: the same days of the period before now, the whole period before in the past', () => {
+  const today = new Date(2026, 11, 12, 15);
+  assert.deepEqual(comparisonWindow('monthly', 0, 12, today), { start: '2026-11-01', end: '2026-11-12' });
+  // 31 days of December against a 30-day November stops at November's end.
+  assert.deepEqual(comparisonWindow('monthly', 0, 31, new Date(2026, 11, 31, 9)), { start: '2026-11-01', end: '2026-11-30' });
+  assert.deepEqual(comparisonWindow('monthly', -1, 30, today), { start: '2026-10-01', end: '2026-10-31' });
+  // Saturday 12 December 2026 is day 6 of the week starting Monday 7 December.
+  assert.deepEqual(comparisonWindow('weekly', 0, 6, today), { start: '2026-11-30', end: '2026-12-05' });
+  assert.deepEqual(comparisonWindow('weekly', -2, 7, today), { start: '2026-11-16', end: '2026-11-22' });
 });

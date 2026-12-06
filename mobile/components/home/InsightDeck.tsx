@@ -5,18 +5,23 @@ import { StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 
 import { CardDeck } from '@/components/home/CardDeck';
-import type { DeckCard } from '@/components/home/CardDeck';
+import type { DeckCard, DeckIndicator } from '@/components/home/CardDeck';
 import { colors, radius } from '@/constants/theme';
-import { useAppearance } from '@/providers/AppearanceProvider';
+import { OnShadeAppearance, useAppearance } from '@/providers/AppearanceProvider';
 
 export type InsightDeckCard = {
   key: string;
   name: string;
   /** The short word in the deck's tab row (default: `name`). */
   tab?: string;
-  /** `hero` uses the Home overview card's brand gradient; `plain` the standard card surface. */
-  surface: 'hero' | 'plain';
-  render: (front: boolean) => ReactNode;
+  /**
+   * `hero` uses the Home overview card's brand gradient; `plain` the standard card surface; `shade` a solid blue
+   * module shade (`shade`, from `CARD_SHADES`) with white-on-blue tokens, like Home's module cards.
+   */
+  surface: 'hero' | 'plain' | 'shade';
+  shade?: string;
+  /** `goTo` brings another card to the front (for example a "swipe for more" hint); a single card gets a no-op. */
+  render: (front: boolean, goTo: (index: number) => void) => ReactNode;
 };
 
 // One card height for every module's deck (Wallet, Studies, Mind), so the pages look the same (owner request 2026-11-15).
@@ -32,8 +37,11 @@ export const STANDARD_DECK_CARD_HEIGHT = 272;
  * The tab row under the deck names every card, so the cards carry no swipe guide (2026-12-06).
  * A single card is shown as a normal card with no deck affordances.
  */
-export function InsightDeck({ cards, testID, dotLabel }: {
+export function InsightDeck({ cards, testID, dotLabel, indicator, onIndexChange }: {
   cards: InsightDeckCard[]; testID: string;
+  /** What sits under the deck: word tabs (default) or dots that slide with the swipe. */
+  indicator?: DeckIndicator;
+  onIndexChange?: (index: number) => void;
   /** Accessible name of each tab, the screen-reader alternative to swiping. */
   dotLabel: (card: DeckCard, position: number, total: number) => string;
 }) {
@@ -45,17 +53,21 @@ export function InsightDeck({ cards, testID, dotLabel }: {
   };
   const surface = (card: InsightDeckCard, children: ReactNode, fill: boolean) => card.surface === 'hero'
     ? <LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill ? StyleSheet.absoluteFill : styles.single}>{children}</LinearGradient>
-    : <View style={[fill ? StyleSheet.absoluteFill : styles.single, styles.plain, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>{children}</View>;
+    : card.surface === 'shade' && card.shade
+      ? <View style={[fill ? StyleSheet.absoluteFill : styles.single, styles.shade, { backgroundColor: card.shade }]}><OnShadeAppearance shade={card.shade}>{children}</OnShadeAppearance></View>
+      : <View style={[fill ? StyleSheet.absoluteFill : styles.single, styles.plain, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>{children}</View>;
 
   if (cards.length === 1) {
     const [only] = cards;
-    return <View testID={`${testID}-single`}>{surface(only, <View style={{ minHeight: STANDARD_DECK_CARD_HEIGHT }}>{only.render(true)}</View>, false)}</View>;
+    return <View testID={`${testID}-single`}>{surface(only, <View style={{ minHeight: STANDARD_DECK_CARD_HEIGHT }}>{only.render(true, () => undefined)}</View>, false)}</View>;
   }
   const height = Math.max(STANDARD_DECK_CARD_HEIGHT, ...cards.map((card) => heights[card.key] ?? 0));
   return <CardDeck
     testID={testID}
     height={height}
     dotLabel={dotLabel}
+    indicator={indicator}
+    onIndexChange={onIndexChange}
     stableFront
     flat
     cards={cards.map((card) => ({
@@ -65,8 +77,8 @@ export function InsightDeck({ cards, testID, dotLabel }: {
       // At least the deck's height, so every card fills the same space; a taller card grows the deck.
       // The card's own content is measured, not the stretched page: measuring the page (which has minHeight: height)
       // let one briefly tall card (for example a reload after saving) grow the deck for good (fixed 2026-12-06).
-      render: ({ front }) => surface(card, <View style={[styles.page, { minHeight: height }]}>
-        <View onLayout={measure(card.key)}>{card.render(front)}</View>
+      render: ({ front, goTo }) => surface(card, <View style={[styles.page, { minHeight: height }]}>
+        <View onLayout={measure(card.key)}>{card.render(front, goTo)}</View>
       </View>, true),
     }))}
   />;
@@ -75,5 +87,6 @@ export function InsightDeck({ cards, testID, dotLabel }: {
 const styles = StyleSheet.create({
   single: { borderRadius: radius.radiusLg, overflow: 'hidden' },
   plain: { borderWidth: 1, borderRadius: radius.radiusLg },
+  shade: { borderRadius: radius.radiusLg, overflow: 'hidden' },
   page: { justifyContent: 'space-between' },
 });

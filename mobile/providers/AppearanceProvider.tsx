@@ -7,10 +7,16 @@ import type { ThemePreference } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
+type AppearanceTokens = (typeof semanticThemes)['dark'] | (typeof semanticThemes)['light'];
+
 type AppearanceContextValue = {
   preference: ThemePreference;
   mode: 'light' | 'dark';
-  tokens: (typeof semanticThemes)['dark'] | (typeof semanticThemes)['light'];
+  tokens: AppearanceTokens;
+  /** The page's own tokens, even inside `OnShadeAppearance` (for white chips that keep the validated chart colours). */
+  baseTokens: AppearanceTokens;
+  /** True inside `OnShadeAppearance`: the card is a blue shade and `tokens` carry white text. */
+  onShade: boolean;
   savePreference: (value: ThemePreference) => Promise<string | null>;
 };
 
@@ -63,7 +69,7 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
     }
   }
 
-  const value = { preference, mode, tokens: semanticThemes[mode], savePreference };
+  const value = { preference, mode, tokens: semanticThemes[mode], baseTokens: semanticThemes[mode], onShade: false, savePreference };
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }
 
@@ -71,4 +77,21 @@ export function useAppearance() {
   const value = useContext(AppearanceContext);
   if (!value) throw new Error('useAppearance must be used inside AppearanceProvider.');
   return value;
+}
+
+// Card colours on a blue module shade (the Home deck's `ON_SHADE` values): white text, soft white secondary text,
+// translucent white chips and lines, and light status colours that keep about 4.5:1 on every shade.
+const ON_SHADE_TOKENS = {
+  cardText: '#FFFFFF', cardMutedText: 'rgba(255,255,255,0.82)', cardElevated: 'rgba(255,255,255,0.16)', border: 'rgba(255,255,255,0.22)',
+  cardErrorText: '#FFD5D0', cardWarningText: '#FFE08A', brandCyan: '#FFFFFF', pageAccent: '#FFFFFF',
+} as const;
+
+/**
+ * Children drawn on a blue module shade (the Finance deck's back cards, 2026-12-06) read white-on-blue tokens, so a
+ * card written for the white surface works unchanged. `cardBackground` becomes the shade itself (for cut-out borders).
+ */
+export function OnShadeAppearance({ shade, children }: PropsWithChildren<{ shade: string }>) {
+  const parent = useAppearance();
+  const value = { ...parent, onShade: true, tokens: { ...parent.tokens, ...ON_SHADE_TOKENS, cardBackground: shade } as unknown as AppearanceTokens };
+  return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }

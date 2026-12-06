@@ -28,6 +28,16 @@ export const categoryPalette = {
   other: '#92400E',
 } as const;
 
+// The same hues, lightened for blue module shades (the Finance deck's Categories card, 2026-12-06): each keeps about
+// 6:1 or more on Navy, where the darker brown and blue above would vanish. "Other" turns a neutral light slate.
+export const categoryPaletteOnShade = {
+  food: '#FDBA74',
+  transport: '#7CC4FF',
+  academic_materials: '#5EEAD4',
+  personal: '#F0ABFC',
+  other: '#CBD5E1',
+} as const;
+
 // The approved dark palette is preserved verbatim (unused while APPEARANCE_CHOICE is off).
 export const semanticThemes = {
   dark: {

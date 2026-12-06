@@ -15,6 +15,8 @@ import { radius, spacing, typography } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { currentBudgetPeriod } from '@/lib/budgetPeriod';
+import { calculateBudgetSummary } from '@/lib/budgetSummary';
+import type { PeriodExpense } from '@/lib/budgetSummary';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { parseExpenseAmount } from '@/lib/expenseForm';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
@@ -46,6 +48,8 @@ export default function SetBudgetScreen() {
   const [loading, setLoading] = useState<LoadState>('loading');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
+  // What is already spent in the shown period (Wallet's own figure), as a guide; null while loading or if it failed.
+  const [spentCents, setSpentCents] = useState<number | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const requestVersion = useRef(0);
   // Set from a valid submit until it fails; never cleared after a confirmed save. Blocks duplicate saves.
@@ -69,6 +73,7 @@ export default function SetBudgetScreen() {
     const version = ++requestVersion.current;
     setLoading('loading');
     setRecord(null);
+    setSpentCents(null);
     setAmount('');
     setAmountError(null);
     setSaveError(false);
@@ -89,7 +94,27 @@ export default function SetBudgetScreen() {
       setLoading('ready');
     } catch {
       if (version === requestVersion.current) setLoading('error');
+      return;
     }
+    // Spent so far: the same period query and sum as Wallet. Optional, so a failure just leaves the line out.
+    try {
+      const loaded: PeriodExpense[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from('expenses')
+          .select('id,amount,category')
+          .eq('user_id', userId)
+          .gte('expense_date', current.start)
+          .lte('expense_date', current.end)
+          .order('id', { ascending: true })
+          .range(offset, offset + 999);
+        if (version !== requestVersion.current) return;
+        if (error) return;
+        const page = (data ?? []) as PeriodExpense[];
+        loaded.push(...page);
+        if (page.length < 1000) break;
+      }
+      setSpentCents(calculateBudgetSummary(null, loaded, current.start, current.end).spentCents);
+    } catch { /* leave the guide out */ }
   }, [period, userId]);
 
   useEffect(() => {
@@ -204,6 +229,10 @@ export default function SetBudgetScreen() {
               {record && <View testID="budget-updating" style={styles.updating}>
                 <Ionicons name="create-outline" size={15} color={tokens.cardMutedText} />
                 <Text style={[styles.updatingText, { color: tokens.cardMutedText }]}>{t('budget.updatingExisting', { amount: formatRinggit(Number(record.amount)) })}</Text>
+              </View>}
+              {spentCents !== null && <View testID="budget-spent" style={styles.updating}>
+                <Ionicons name="wallet-outline" size={15} color={tokens.cardMutedText} />
+                <Text style={[styles.updatingText, { color: tokens.cardMutedText }]}>{t(period === 'weekly' ? 'budget.spentWeek' : 'budget.spentMonth', { amount: formatRinggit(spentCents / 100) })}</Text>
               </View>}
             </>}
       </View>

@@ -205,3 +205,19 @@ test('the keyboard-reachable tap-to-save works on a 320 px phone in Light mode',
   await expect(success).toContainText('12 Oct 2026 – 18 Oct 2026');
   expect(writes).toEqual([expect.objectContaining({ method: 'POST', body: expect.objectContaining({ amount: 75, period_type: 'weekly', period_start: '2026-10-12' }) })]);
 });
+
+test('Spent so far shows the period’s spending under the amount, and follows the Weekly/Monthly switch', async ({ page }) => {
+  await userId();
+  await mockBudgets(page);
+  // Period spending only (the same select Wallet uses). A week that does not start on the 1st gets one row, so the line visibly follows the switch.
+  await page.route('**/rest/v1/expenses?*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('select') !== 'id,amount,category') return route.continue();
+    const rows = [{ id: 'a', amount: '12.50', category: 'food' }, { id: 'b', amount: 7.25, category: 'transport' }];
+    return json(route, 200, url.searchParams.getAll('expense_date').some((value) => value.startsWith('gte.') && !value.endsWith('-01')) ? rows.slice(0, 1) : rows);
+  });
+  await openBudget(page);
+  await expect(page.getByTestId('budget-spent')).toContainText('Spent so far this month: RM 19.75');
+  await page.getByRole('radio', { name: 'Weekly' }).click();
+  await expect(page.getByTestId('budget-spent')).toContainText(/Spent so far this week: RM (12\.50|19\.75)$/);
+});

@@ -257,14 +257,15 @@ export default function HomeScreen() {
         <BrandBand backdrop>
           <View style={styles.brandRow}>
             <View style={styles.brandSide}>
-              <Image
-                testID="home-logo"
-                source={require("../../assets/brand/unifyd-logo-mark.png")}
-                style={[styles.logo, { tintColor: colors.white }]}
-                resizeMode="contain"
-                accessibilityRole="image"
-                accessibilityLabel="Unifyd"
-              />
+              {/* Tapping the logo replays the welcome tour (2026-12-06, as in Finnit). */}
+              <Pressable testID="home-logo-button" accessibilityRole="button" accessibilityLabel={t("welcome.openFromLogo")} onPress={() => router.push("/welcome")} hitSlop={8} style={({ pressed }) => pressed && styles.logoPressed}>
+                <Image
+                  testID="home-logo"
+                  source={require("../../assets/brand/unifyd-logo-mark.png")}
+                  style={[styles.logo, { tintColor: colors.white }]}
+                  resizeMode="contain"
+                />
+              </Pressable>
             </View>
             <PoofPill onPress={() => setPoofOpen(true)} />
             {/* The bell balances the logo, so the pill stays centred. */}
@@ -520,6 +521,7 @@ const styles = StyleSheet.create({
   brandSideEnd: { justifyContent: "flex-end" },
   // The trimmed mark (no transparent margin), so its left edge lines up with the greeting below.
   logo: { width: 25, height: 36 },
+  logoPressed: { opacity: 0.6 },
   greetingRow: {
     flexDirection: "row",
     alignItems: "center",

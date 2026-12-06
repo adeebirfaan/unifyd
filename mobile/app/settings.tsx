@@ -156,6 +156,13 @@ export default function SettingsScreen() {
         )}
       </View>
       <View style={[styles.card, styles.legalCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+        <Pressable testID="settings-welcome-tour" onPress={() => router.push('/welcome')} accessibilityRole="button" accessibilityLabel={t('welcome.settingsRow')} style={styles.legalRow}>
+          <Ionicons name="sparkles-outline" size={22} color={tokens.brandCyan} />
+          <Text style={[styles.legalLabel, { color: tokens.cardText }]}>{t('welcome.settingsRow')}</Text>
+          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
+        </Pressable>
+      </View>
+      <View style={[styles.card, styles.legalCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, styles.legalTitle, { color: tokens.cardText }]}>{t('legal.section')}</Text>
         <Pressable onPress={() => router.push('/privacy-policy')} accessibilityRole="button" accessibilityLabel={t('legal.privacyTitle')} style={styles.legalRow}>
           <Ionicons name="shield-checkmark-outline" size={22} color={tokens.brandCyan} />

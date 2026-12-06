@@ -2,16 +2,18 @@ import { DarkTheme, Stack, ThemeProvider, router } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { WelcomeTour } from '@/components/welcome/WelcomeTour';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
 import { clearFocusAlerts, observeFocusAlertTaps, refreshFocusAlerts } from '@/lib/focusNotifications';
 import { suspendFocusSession } from '@/lib/focusStorage';
 import { hasPendingFocusRounds, syncFocusRounds } from '@/lib/focusSync';
 import { clearSubscriptionReminders, observeSubscriptionReminderTaps, syncSubscriptionReminders } from '@/lib/subscriptionReminders';
 import { clearTaskReminders, observeTaskReminderTaps, syncTaskReminders } from '@/lib/taskReminders';
+import { markWelcomeSeen, readWelcomeSeen } from '@/lib/welcomeTour';
 import { AppearanceProvider, useAppearance } from '@/providers/AppearanceProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { LanguageProvider, useI18n } from '@/providers/LanguageProvider';
@@ -21,6 +23,14 @@ function RootNavigator() {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  // The welcome tour shows once per phone before the first sign-in (2026-12-06). Not on web, where the e2e tests sign in.
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean | null>(Platform.OS === 'web' ? true : null);
+  useEffect(() => {
+    if (welcomeSeen !== null) return;
+    let active = true;
+    void readWelcomeSeen().then((seen) => { if (active) setWelcomeSeen(seen); });
+    return () => { active = false; };
+  }, [welcomeSeen]);
   // The bundled fonts load before any screen shows, so text never flashes in another font.
   // If they fail to load, the app continues in the system font.
   const [fontsLoaded, fontError] = useFonts({
@@ -31,13 +41,17 @@ function RootNavigator() {
     [fonts.bold]: require('../assets/fonts/Geist-Bold.ttf'),
   });
 
-  if (gate === 'loading' || (!fontsLoaded && !fontError)) {
+  if (gate === 'loading' || (!fontsLoaded && !fontError) || (gate === 'signedOut' && welcomeSeen === null)) {
     return (
       <View style={[styles.center, { backgroundColor: tokens.screenBackground }]}>
         <ActivityIndicator size="large" color={tokens.brandCyan} />
         <Text style={[styles.message, { color: tokens.mutedText }]}>{t('gate.opening')}</Text>
       </View>
     );
+  }
+
+  if (gate === 'signedOut' && welcomeSeen === false) {
+    return <WelcomeTour mode="first" onFinish={() => { setWelcomeSeen(true); void markWelcomeSeen(); }} />;
   }
 
   if (gate === 'error') {
@@ -96,6 +110,7 @@ function RootNavigator() {
         <Stack.Screen name="mood-history" />
         <Stack.Screen name="privacy-policy" />
         <Stack.Screen name="terms-of-use" />
+        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       </Stack.Protected>
     </Stack>
   );

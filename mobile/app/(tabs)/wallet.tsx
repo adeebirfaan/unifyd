@@ -20,13 +20,13 @@ import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFinancePlans } from '@/hooks/useFinancePlans';
 import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
-import { currentBudgetPeriod } from '@/lib/budgetPeriod';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { calculateBudgetSummary } from '@/lib/budgetSummary';
 import type { PeriodExpense } from '@/lib/budgetSummary';
 import { groupExpensesByDate } from '@/lib/expenseGroups';
-import { expenseTotalCents, formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
+import { expenseTotalCents, formatRinggit } from '@/lib/expenseHistory';
 import type { ExpenseRecord } from '@/lib/expenseHistory';
+import { MAX_PERIODS_BACK, budgetPeriodAt, clampPeriodOffset, periodLabel } from '@/lib/financePeriods';
 import { supabase } from '@/lib/supabase';
 import { attentionItems } from '@/lib/walletOverview';
 import { useAuth } from '@/providers/AuthProvider';
@@ -50,6 +50,11 @@ export default function WalletScreen() {
   const { saved, updated, deleted, budgetSaved, budgetPeriod } = useLocalSearchParams<{ saved?: string; updated?: string; deleted?: string; budgetSaved?: string; budgetPeriod?: string }>();
   const userId = session?.user.id;
   const selectedPeriod: BudgetPeriodType = budgetPeriod === 'weekly' ? 'weekly' : 'monthly';
+  // How many weeks or months back Finance shows (0 = the current one). Kept with its period type, so switching
+  // Weekly/Monthly starts again at the current period without an effect.
+  const [back, setBack] = useState<{ period: BudgetPeriodType; offset: number }>({ period: selectedPeriod, offset: 0 });
+  const periodOffset = back.period === selectedPeriod ? back.offset : 0;
+  const past = periodOffset < 0;
   const [state, setState] = useState<WalletState>('loading');
   const [periodState, setPeriodState] = useState<WalletState>('loading');
   const [budget, setBudget] = useState<BudgetRecord | null>(null);
@@ -70,7 +75,7 @@ export default function WalletScreen() {
     setBudget(null);
     setPeriodExpenses([]);
     if (!userId) { setPeriodState('error'); return; }
-    const dates = currentBudgetPeriod(selectedPeriod);
+    const dates = budgetPeriodAt(selectedPeriod, periodOffset);
     try {
       const budgetResult = await supabase.from('budgets')
         .select('id,amount,period_type,period_start')
@@ -101,7 +106,7 @@ export default function WalletScreen() {
     } catch {
       if (version === periodRequestVersion.current) { setBudget(null); setPeriodExpenses([]); setPeriodState('error'); }
     }
-  }, [userId, selectedPeriod]);
+  }, [userId, selectedPeriod, periodOffset]);
 
   const loadWallet = useCallback(async (kind: 'initial' | 'refresh' = 'initial') => {
     const version = ++requestVersion.current;
@@ -168,9 +173,14 @@ export default function WalletScreen() {
   const openExpense = (expense: ExpenseRecord) => router.push({ pathname: '/expense-detail', params: { id: expense.id, budgetPeriod: selectedPeriod } });
   const totalCents = expenseTotalCents(expenses);
   const total = formatRinggit(totalCents / 100);
-  const dates = currentBudgetPeriod(selectedPeriod);
+  const dates = budgetPeriodAt(selectedPeriod, periodOffset);
+  const monthly = selectedPeriod === 'monthly';
+  const label = periodLabel(selectedPeriod, dates.start, dates.end, language);
+  const atLimit = periodOffset <= -MAX_PERIODS_BACK[selectedPeriod];
+  const step = (by: number) => setBack({ period: selectedPeriod, offset: clampPeriodOffset(selectedPeriod, periodOffset + by) });
   const summary = calculateBudgetSummary(budget?.amount ?? null, periodExpenses, dates.start, dates.end);
-  const attention = periodState === 'ready' ? attentionItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents }) : [];
+  // Attention is about now (renewals, money owed, this period's budget), so an earlier period leaves it out.
+  const attention = periodState === 'ready' && !past ? attentionItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents }) : [];
   const openBudget = () => router.push({ pathname: '/set-budget', params: { period: selectedPeriod } });
   const addExpense = () => router.push({ pathname: '/add-expense', params: { budgetPeriod: selectedPeriod } });
 
@@ -191,26 +201,40 @@ export default function WalletScreen() {
       {/* 2. Insight deck (same stacked, swipeable deck as Home): overview first, then by category, then
           needs attention only when there is something to act on. */}
       <FinanceDeck cards={[
-        { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front) => <FinanceOverviewCard embedded play={front} period={selectedPeriod} summary={summary} state={periodState}
-          memoryKey={`wallet-overview:${userId}:${selectedPeriod}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget} /> },
+        { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front) => <FinanceOverviewCard embedded play={front} past={past} period={selectedPeriod} summary={summary} state={periodState}
+          memoryKey={`wallet-overview:${userId}:${selectedPeriod}:${periodOffset}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget} /> },
         // While the period reloads (for example on returning to Wallet), the category card stays in the deck with
         // a loading state, so the deck keeps its place instead of collapsing and rebuilding.
         ...(periodState !== 'error' ? [{ key: 'categories', name: t('wallet.deckCategories'), tab: t('wallet.tabCategories'), surface: 'plain' as const, render: () => periodState === 'ready'
-          ? <SpendingBreakdownCard embedded period={selectedPeriod} spentCents={summary.spentCents} categories={summary.categories} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
+          ? <SpendingBreakdownCard embedded past={past} period={selectedPeriod} spentCents={summary.spentCents} categories={summary.categories} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
           : <View testID="breakdown-loading" style={styles.deckLoading}><ActivityIndicator color={tokens.brandCyan} accessibilityLabel={t('budget.summaryLoading')} /></View> }] : []),
         ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), tab: t('wallet.tabAttention'), surface: 'plain' as const, render: () => <FinanceAttentionCard embedded items={attention} period={selectedPeriod}
           onBudget={openBudget} onSubscriptions={() => router.push('/subscriptions')} onSplitBills={() => router.push('/split-bills')} /> }] : []),
       ]} />
       {/* 2b. The period the deck shows, right under it: date range and the Weekly/Monthly switch (moved from the header 2026-11-15). */}
+      {/* Arrows step back through earlier weeks or months (2026-12-06, owner request); the label returns to now when tapped. */}
       <View style={styles.periodRow}>
-        <Text testID="wallet-period-range" style={[styles.range, { color: tokens.mutedText }]}>{formatExpenseDate(dates.start, language)} – {formatExpenseDate(dates.end, language)}</Text>
+        <View style={styles.periodNav}>
+          <Pressable testID="wallet-period-prev" accessibilityRole="button" accessibilityLabel={t(monthly ? 'wallet.previousMonth' : 'wallet.previousWeek')} accessibilityState={{ disabled: atLimit }}
+            disabled={atLimit} hitSlop={4} onPress={() => step(-1)} style={({ pressed }) => [styles.periodArrow, pressed && styles.pressed]}>
+            <Ionicons name="chevron-back" size={20} color={atLimit ? tokens.border : tokens.screenText} />
+          </Pressable>
+          <Pressable testID="wallet-period-current" disabled={!past} accessibilityRole={past ? 'button' : 'text'}
+            accessibilityLabel={past ? `${label}. ${t(monthly ? 'wallet.backToThisMonth' : 'wallet.backToThisWeek')}` : label} onPress={() => step(-periodOffset)} style={styles.periodLabel}>
+            <Text testID="wallet-period-range" numberOfLines={1} style={[styles.range, { color: past ? tokens.pageAccent : tokens.screenText }]}>{label}</Text>
+          </Pressable>
+          <Pressable testID="wallet-period-next" accessibilityRole="button" accessibilityLabel={t(monthly ? 'wallet.nextMonth' : 'wallet.nextWeek')} accessibilityState={{ disabled: !past }}
+            disabled={!past} hitSlop={4} onPress={() => step(1)} style={({ pressed }) => [styles.periodArrow, pressed && styles.pressed]}>
+            <Ionicons name="chevron-forward" size={20} color={past ? tokens.screenText : tokens.border} />
+          </Pressable>
+        </View>
         <View style={[styles.periodSwitch, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           {(['weekly', 'monthly'] as const).map((choice) => {
             const selected = selectedPeriod === choice;
             return <Pressable key={choice} accessibilityRole="button" accessibilityLabel={t(`budget.${choice}`)} accessibilityState={{ selected }}
               onPress={() => { if (!selected) router.setParams({ budgetPeriod: choice }); }}
               style={[styles.periodButton, selected && { backgroundColor: tokens.cardElevated }]}>
-              <Text style={[styles.periodText, { color: selected ? tokens.cardText : tokens.cardMutedText }]}>{t(`budget.${choice}`)}</Text>
+              <Text style={[styles.periodText, { color: selected ? tokens.cardText : tokens.cardMutedText }]}>{t(choice === 'weekly' ? 'wallet.weekShort' : 'wallet.monthShort')}</Text>
             </Pressable>;
           })}
         </View>
@@ -263,11 +287,14 @@ const styles = StyleSheet.create({
   header: { gap: spacing.space3, marginBottom: spacing.space3 },
   // Same rhythm as Studies and Mind: eyebrow, 12 pt, title with 8 pt below, 12 pt, deck.
   title: { ...typography.screenTitle },
-  periodRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3 },
+  periodRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.space2, rowGap: spacing.space1 },
+  periodNav: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginLeft: -spacing.space2 },
+  periodArrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  periodLabel: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
   periodSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: 3 },
   periodButton: { minHeight: 38, minWidth: 44, paddingHorizontal: spacing.space3, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   periodText: { ...typography.label, fontWeight: '600' },
-  range: { ...typography.label, flexShrink: 1 },
+  range: { ...typography.label, fontSize: 14, fontWeight: '600' },
   // A pill, like every other short status in the app (owner report 2026-12-06).
   recentHeader: { gap: spacing.space1, marginTop: spacing.space2 },
   recentTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 },

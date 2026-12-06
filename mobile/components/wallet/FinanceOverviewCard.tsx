@@ -24,12 +24,14 @@ const STROKE = 8;
  * The card is static; only the primary amount rolls (AnimatedMoneyAmount, reduced-motion aware).
  * Every value comes from `calculateBudgetSummary`; nothing is recalculated here.
  */
-export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry, onSetBudget, embedded = false, play = true }: {
+export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry, onSetBudget, embedded = false, play = true, past = false }: {
   period: BudgetPeriodType; summary: Summary; state: 'loading' | 'ready' | 'error'; memoryKey: string; onRetry: () => void; onSetBudget: () => void;
   /** Inside the Finance deck, on the Home overview's brand gradient: no own surface, white text. */
   embedded?: boolean;
   /** Whether the primary amount may roll (false while the card waits behind the deck's front card). */
   play?: boolean;
+  /** An earlier week or month (2026-12-06): "this period" wording, and no Set budget action (budgets are set for the current period only). */
+  past?: boolean;
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
@@ -64,17 +66,17 @@ export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry
 
   if (status === 'noBudget') {
     return <View testID="budget-summary" style={card}>
-      <Text style={[styles.label, { color: c.muted }]}>{t(monthly ? 'wallet.spentMonthly' : 'wallet.spentWeekly')}</Text>
-      <AnimatedMoneyAmount testID="budget-spent" play={play} cents={summary.spentCents} memoryKey={`${memoryKey}:spent`} accessibilityLabel={`${t(monthly ? 'wallet.spentMonthly' : 'wallet.spentWeekly')}, ${spent}`} style={[styles.primary, { color: c.text }]} />
+      <Text style={[styles.label, { color: c.muted }]}>{t(past ? 'wallet.spentPast' : monthly ? 'wallet.spentMonthly' : 'wallet.spentWeekly')}</Text>
+      <AnimatedMoneyAmount testID="budget-spent" play={play} cents={summary.spentCents} memoryKey={`${memoryKey}:spent`} accessibilityLabel={`${t(past ? 'wallet.spentPast' : monthly ? 'wallet.spentMonthly' : 'wallet.spentWeekly')}, ${spent}`} style={[styles.primary, { color: c.text }]} />
       <View style={styles.noBudget}>
         <Ionicons name="flag-outline" size={18} color={c.muted} />
-        <Text style={[styles.muted, styles.flex, { color: c.muted }]}>{t('budget.noBudget')}</Text>
+        <Text style={[styles.muted, styles.flex, { color: c.muted }]}>{t(past ? 'budget.noBudgetPast' : 'budget.noBudget')}</Text>
       </View>
       <View style={styles.footer}>
         {daily}
-        <Pressable accessibilityRole="button" onPress={onSetBudget} style={[styles.setBudget, buttonStyle(embedded ? 'onColor' : 'secondary', tokens), styles.setBudgetFit]}>
+        {!past && <Pressable accessibilityRole="button" onPress={onSetBudget} style={[styles.setBudget, buttonStyle(embedded ? 'onColor' : 'secondary', tokens), styles.setBudgetFit]}>
           <Ionicons name="add" size={18} color={buttonColors(embedded ? 'onColor' : 'secondary', tokens).text} /><Text style={[styles.linkText, { color: buttonColors(embedded ? 'onColor' : 'secondary', tokens).text }]}>{t('wallet.setBudgetAction')}</Text>
-        </Pressable>
+        </Pressable>}
       </View>
     </View>;
   }
@@ -82,7 +84,7 @@ export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry
   const over = status === 'over';
   const tone = over ? c.error : status === 'near' ? c.warning : c.accent;
   const balance = formatRinggit(Math.abs(summary.balanceCents ?? 0) / 100);
-  const label = over ? t('budget.overBudget') : t(monthly ? 'wallet.availableMonthly' : 'wallet.availableWeekly');
+  const label = over ? t('budget.overBudget') : t(past ? 'wallet.availablePast' : monthly ? 'wallet.availableMonthly' : 'wallet.availableWeekly');
   const fraction = usageFraction(summary) ?? 0;
   const circumference = Math.PI * (RING - STROKE);
   const percent = formatPercentage(summary.percentageUsed ?? 0);
@@ -101,7 +103,7 @@ export function FinanceOverviewCard({ period, summary, state, memoryKey, onRetry
         </View>}
       </View>
       {/* Usage ring: the percentage is always written inside it, so colour is never the only cue. */}
-      <View style={styles.ring} accessible accessibilityRole="text" accessibilityLabel={t(monthly ? 'wallet.usedMonthlyA11y' : 'wallet.usedWeeklyA11y', { percent })}>
+      <View style={styles.ring} accessible accessibilityRole="text" accessibilityLabel={t(past ? 'wallet.usedPastA11y' : monthly ? 'wallet.usedMonthlyA11y' : 'wallet.usedWeeklyA11y', { percent })}>
         <Svg width={RING} height={RING}>
           <Circle cx={RING / 2} cy={RING / 2} r={(RING - STROKE) / 2} stroke={c.track} strokeWidth={STROKE} fill="none" />
           <Circle cx={RING / 2} cy={RING / 2} r={(RING - STROKE) / 2} stroke={tone} strokeWidth={STROKE} fill="none" strokeLinecap="round"

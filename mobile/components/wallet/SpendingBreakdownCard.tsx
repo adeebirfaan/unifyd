@@ -24,12 +24,14 @@ const GAP = 0.008;
 const revealed = new Set<string>();
 
 /** Real spending in the selected period by category: a donut of every category with the top three listed. */
-export function SpendingBreakdownCard({ period, spentCents, categories, hasBudget, hasOlderExpenses, onAddExpense, embedded = false }: {
+export function SpendingBreakdownCard({ period, spentCents, categories, hasBudget, hasOlderExpenses, onAddExpense, embedded = false, past = false }: {
   period: BudgetPeriodType; spentCents: number; categories: readonly CategorySpending[];
   /** True when the student has expenses outside this period, so the empty state can say they are not counted. */
   hasOlderExpenses: boolean; hasBudget: boolean; onAddExpense: () => void;
   /** Inside the Finance deck, whose card supplies the surface and border. */
   embedded?: boolean;
+  /** An earlier week or month: "By category", a plain empty line, and no Add expense action. */
+  past?: boolean;
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
@@ -50,19 +52,19 @@ export function SpendingBreakdownCard({ period, spentCents, categories, hasBudge
     return () => animation.stop();
   }, [hasSpending, reduceMotion, progress]);
 
-  const title = t(period === 'monthly' ? 'wallet.breakdownMonthly' : 'wallet.breakdownWeekly');
+  const title = t(past ? 'wallet.breakdownPast' : period === 'monthly' ? 'wallet.breakdownMonthly' : 'wallet.breakdownWeekly');
   const card = embedded ? styles.embedded : [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   if (!hasSpending) {
     return <View testID="spending-breakdown" style={card}>
       <Text style={[styles.title, { color: tokens.cardText }]}>{title}</Text>
       <View style={styles.empty}>
         <Ionicons name="pie-chart-outline" size={22} color={tokens.cardMutedText} />
-        <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{hasBudget ? t('budget.budgetNoExpenses') : t(period === 'monthly' ? 'wallet.breakdownEmptyMonthly' : 'wallet.breakdownEmptyWeekly')}</Text>
+        <Text style={[styles.muted, { color: tokens.cardMutedText }]}>{past ? t('wallet.breakdownEmptyPast') : hasBudget ? t('budget.budgetNoExpenses') : t(period === 'monthly' ? 'wallet.breakdownEmptyMonthly' : 'wallet.breakdownEmptyWeekly')}</Text>
       </View>
-      {hasOlderExpenses && <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
-      <Pressable accessibilityRole="button" onPress={onAddExpense} style={[styles.action, buttonStyle('secondary', tokens), styles.actionFit]}>
+      {hasOlderExpenses && !past && <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('budget.periodNoExpenses')}</Text>}
+      {!past && <Pressable accessibilityRole="button" onPress={onAddExpense} style={[styles.action, buttonStyle('secondary', tokens), styles.actionFit]}>
         <Ionicons name="add" size={18} color={buttonColors('secondary', tokens).text} /><Text style={[styles.actionText, { color: buttonColors('secondary', tokens).text }]}>{t('wallet.addFirstPeriod')}</Text>
-      </Pressable>
+      </Pressable>}
     </View>;
   }
 

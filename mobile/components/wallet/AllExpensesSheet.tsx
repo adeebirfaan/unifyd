@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/AppText';
+import { Text, TextInput } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExpenseDateHeader } from '@/components/wallet/ExpenseDateHeader';
@@ -13,6 +13,7 @@ import type { ExpenseCategory } from '@/lib/expenseForm';
 import { groupExpensesByDate } from '@/lib/expenseGroups';
 import { expenseTotalCents, formatRinggit } from '@/lib/expenseHistory';
 import type { ExpenseRecord } from '@/lib/expenseHistory';
+import { filterExpenses } from '@/lib/financePeriods';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -25,7 +26,8 @@ import { useI18n } from '@/providers/LanguageProvider';
  * The close button, the backdrop, and Android back also close it.
  *
  * Category chips (2026-12-06) narrow the list to one category; only categories that have expenses are offered, and the
- * subtitle then shows that category's count and total. The filter starts at All each time the sheet opens.
+ * subtitle then shows that category's count and total. A search box (2026-12-06) narrows by words in the title or note,
+ * together with the chip (`filterExpenses`). Both start empty each time the sheet opens.
  */
 
 export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: {
@@ -37,8 +39,10 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
   const { height } = useWindowDimensions();
   const { opening, offset, reduceMotion, headerHandlers, listHandlers, onListScroll } = useSheetDrag(visible, onClose);
   const [filter, setFilter] = useState<ExpenseCategory | null>(null);
+  const [query, setQuery] = useState('');
+  const searching = query.trim().length > 0;
   const used = EXPENSE_CATEGORIES.filter((id) => expenses.some((expense) => expense.category === id));
-  const shown = useMemo(() => filter ? expenses.filter((expense) => expense.category === filter) : expenses, [expenses, filter]);
+  const shown = useMemo(() => filterExpenses(expenses, filter, query), [expenses, filter, query]);
   const count = shown.length;
   // Every loaded expense (or the chosen category's), grouped by day; rows from later pages merge into the same day's group.
   const sections = useMemo(() => groupExpensesByDate(shown).map((group) => ({ ...group, key: group.date, data: group.expenses })), [shown]);
@@ -51,7 +55,7 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
     </Pressable>;
   };
 
-  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} onShow={() => setFilter(null)}>
+  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} onShow={() => { setFilter(null); setQuery(''); }}>
     <View style={styles.root}>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('wallet.closeHistory')} onPress={onClose} />
       <Animated.View key={opening} testID="all-expenses-sheet" accessibilityViewIsModal aria-modal
@@ -61,13 +65,22 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
           <View style={styles.headerRow}>
             <View style={styles.headerCopy}>
               <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('wallet.allExpenses')}</Text>
-              <Text testID="all-expenses-count" style={[styles.subtitle, { color: tokens.cardMutedText }]}>{count === 1 ? t('wallet.oneRecorded') : t('wallet.manyRecorded', { count })}{filter ? ` · ${formatRinggit(expenseTotalCents(shown) / 100)}` : ''}</Text>
+              <Text testID="all-expenses-count" style={[styles.subtitle, { color: tokens.cardMutedText }]}>{count === 1 ? t('wallet.oneRecorded') : t('wallet.manyRecorded', { count })}{filter || searching ? ` · ${formatRinggit(expenseTotalCents(shown) / 100)}` : ''}</Text>
             </View>
             <Pressable testID="all-expenses-close" accessibilityRole="button" accessibilityLabel={t('wallet.closeHistory')} onPress={onClose}
               style={({ pressed }) => [styles.close, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
               <Ionicons name="close" size={22} color={tokens.cardText} />
             </Pressable>
           </View>
+          {expenses.length > 0 && <View style={[styles.search, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }]}>
+            <Ionicons name="search" size={18} color={tokens.cardMutedText} />
+            <TextInput testID="all-expenses-search" value={query} onChangeText={setQuery} placeholder={t('wallet.searchPlaceholder')} placeholderTextColor={tokens.cardMutedText}
+              accessibilityLabel={t('wallet.searchLabel')} returnKeyType="search" autoCorrect={false} autoCapitalize="none" selectionColor={tokens.brandCyan}
+              style={[styles.searchInput, { color: tokens.cardText }]} />
+            {searching && <Pressable testID="all-expenses-search-clear" accessibilityRole="button" accessibilityLabel={t('wallet.searchClear')} hitSlop={8} onPress={() => setQuery('')} style={styles.clear}>
+              <Ionicons name="close-circle" size={18} color={tokens.cardMutedText} />
+            </Pressable>}
+          </View>}
           {used.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} role="radiogroup" accessibilityLabel={t('wallet.filterLabel')} contentContainerStyle={styles.chips}>
             {chip(null)}{used.map(chip)}
           </ScrollView>}
@@ -85,7 +98,9 @@ export function AllExpensesSheet({ visible, expenses, onClose, onOpenExpense }: 
           initialNumToRender={20}
           scrollEventThrottle={16}
           onScroll={onListScroll}
-          ListEmptyComponent={<Text testID="all-expenses-empty" style={[styles.subtitle, styles.empty, { color: tokens.cardMutedText }]}>{t('wallet.emptyTitle')}</Text>}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ListEmptyComponent={<Text testID="all-expenses-empty" style={[styles.subtitle, styles.empty, { color: tokens.cardMutedText }]}>{searching ? t('wallet.searchEmpty', { query: query.trim() }) : t('wallet.emptyTitle')}</Text>}
         />
         </View>
       </Animated.View>
@@ -104,6 +119,9 @@ const styles = StyleSheet.create({
   title: { ...typography.sectionTitle }, subtitle: { ...typography.label },
   close: { width: 44, height: 44, borderRadius: radius.radiusFull, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
+  search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
+  searchInput: { ...typography.body, flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 0 },
+  clear: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   chips: { gap: spacing.space2, paddingRight: spacing.space2 },
   chip: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
   chipText: { ...typography.label, fontWeight: '600' },

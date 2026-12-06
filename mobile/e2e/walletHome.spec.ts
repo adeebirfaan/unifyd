@@ -303,7 +303,15 @@ test('more than five expenses: the home shows five and "View all (8)" opens the 
   await sheet.getByRole('radio', { name: 'Transport' }).click();
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(4);
   await expect(sheet.getByTestId('all-expenses-count')).toHaveText('4 expenses recorded · RM 56.00');
+  // Search narrows by title, together with the chip; no match says so; clearing brings every row back.
+  const search = sheet.getByRole('textbox', { name: 'Search expenses by title or note' });
+  await search.fill('recent 3');
+  await expect(sheet.getByTestId('all-expenses-empty')).toHaveText('No expenses match “recent 3”.');
   await sheet.getByRole('radio', { name: 'All' }).click();
+  await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(1);
+  await expect(sheet.getByTestId('all-expenses-count')).toHaveText('1 expense recorded · RM 12.00');
+  await sheet.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toHaveValue('');
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(8);
   expect(page.url()).toBe(url);
   await expect(sheet.getByRole('button', { name: 'Close expense history' })).toBeVisible();
@@ -502,4 +510,39 @@ test('a single available card is shown plainly, with no deck dots, guide, or bac
   await expect(deckDots(page)).toHaveCount(0);
   await expect(page.getByTestId('finance-deck-hint')).toHaveCount(0);
   await expect(page.getByText('Back to overview', { exact: true })).toHaveCount(0);
+});
+
+test('the period arrows step back to an earlier month, with past wording, no Set budget and no attention, and the label returns to now', async ({ page }) => {
+  await mockWallet(page, { ...sample, budget: null });
+  // Period reads follow the requested dates here, so each month shows only its own spending.
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 10, 12);
+  const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const rows = [{ id: 'p1', amount: 30, category: 'food', expense_date: iso(0) }, { id: 'p2', amount: 12.5, category: 'transport', expense_date: isoOf(lastMonth) }];
+  await page.route('**/rest/v1/expenses?*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('select') !== SELECTS.period) return route.fallback();
+    const filters = url.searchParams.getAll('expense_date');
+    const from = filters.find((value) => value.startsWith('gte.'))!.slice(4);
+    const to = filters.find((value) => value.startsWith('lte.'))!.slice(4);
+    return json(route, rows.filter((row) => row.expense_date >= from && row.expense_date <= to).map(({ id, amount, category }) => ({ id, amount, category })));
+  });
+  await openWallet(page);
+  const month = (d: Date) => new Intl.DateTimeFormat('en-MY', { month: 'long', year: 'numeric' }).format(d);
+  await expect(visible(page, 'wallet-period-range')).toHaveText(month(now));
+  await expect(visible(page, 'wallet-period-next')).toBeDisabled();
+  await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent this month, RM 30.00');
+  await expect(deckDots(page).filter({ hasText: 'Attention' })).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Previous month' }).filter({ visible: true }).click();
+  await expect(visible(page, 'wallet-period-range')).toHaveText(month(lastMonth));
+  await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent in this period, RM 12.50');
+  await expect(visible(page, 'budget-summary')).toContainText('No budget was set for this period.');
+  await expect(visible(page, 'budget-summary').getByRole('button', { name: 'Set a budget' })).toHaveCount(0);
+  await expect(deckDots(page).filter({ hasText: 'Attention' })).toHaveCount(0);
+  await expect(visible(page, 'wallet-period-next')).toBeEnabled();
+
+  await page.getByRole('button', { name: `${month(lastMonth)}. Back to this month` }).filter({ visible: true }).click();
+  await expect(visible(page, 'wallet-period-range')).toHaveText(month(now));
+  await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent this month, RM 30.00');
 });

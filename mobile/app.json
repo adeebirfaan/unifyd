@@ -49,9 +49,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/brand/unifyd-logo.png",
+          "image": "./assets/brand/splash-logo-white.png",
+          "imageWidth": 130,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F6FA"
+          "backgroundColor": "#007AFB"
         }
       ],
       "expo-status-bar"

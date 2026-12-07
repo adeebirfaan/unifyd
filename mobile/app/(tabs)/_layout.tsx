@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PillTabBar, pillBarHeight } from '@/components/PillTabBar';
 import { QuickActionsSheet } from '@/components/QuickActions';
 import { colors } from '@/constants/theme';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { DEFAULT_QUICK_ACTIONS, parseQuickActions, quickActionsStorageKey, sortQuickActions } from '@/lib/quickActions';
 import type { QuickActionId } from '@/lib/quickActions';
 import { useAuth } from '@/providers/AuthProvider';
@@ -18,8 +19,8 @@ import { useI18n } from '@/providers/LanguageProvider';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 function tabIcon(outline: IconName, filled: IconName) {
-  return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    return <Ionicons name={focused ? filled : outline} size={24} color={typeof color === 'string' ? color : colors.brandCyan} />;
+  return function TabIcon({ color, focused, size }: { color: ColorValue; focused: boolean; size: number }) {
+    return <Ionicons name={focused ? filled : outline} size={size} color={typeof color === 'string' ? color : colors.brandCyan} />;
   };
 }
 
@@ -27,6 +28,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { tokens } = useAppearance();
   const { t } = useI18n();
+  const reduceMotion = useReducedMotion();
   const [quickOpen, setQuickOpen] = useState(false);
   // The sheet stays mounted only while open or closing, so hidden actions never
   // remain on screen for touch, screen readers, or tests.
@@ -82,8 +84,13 @@ export default function TabLayout() {
 
   return (
     <View style={[styles.shell, { backgroundColor: tokens.screenBackground }]}>
-      <Tabs screenListeners={{ tabPress: () => { if (quickOpen) setQuick(false); } }} screenOptions={{ headerShown: false }}
-        tabBar={(props) => <PillTabBar {...props} quickOpen={quickOpen} progress={progress} onQuickPress={() => setQuick(!quickOpen)} />}>
+      <Tabs screenListeners={{ tabPress: () => { if (quickOpen) setQuick(false); } }} screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade' }}
+        tabBar={(props) => (
+          <View pointerEvents="box-none" style={styles.navigation}>
+            {sheetMounted && <QuickActionsSheet open={quickOpen} progress={progress} bottom={barHeight} actions={actions} onClose={() => setQuick(false)} onSelect={selectAction} onSave={saveActions} />}
+            <PillTabBar {...props} quickOpen={quickOpen} progress={progress} reduceMotion={reduceMotion} onQuickPress={() => setQuick(!quickOpen)} />
+          </View>
+        )}>
         <Tabs.Screen name="index" options={{ title: t('tab.home'), tabBarAccessibilityLabel: t('tab.home'), tabBarIcon: tabIcon('home-outline', 'home') }} />
         <Tabs.Screen name="wallet" options={{ title: t('tab.wallet'), tabBarAccessibilityLabel: t('tab.wallet'), tabBarIcon: tabIcon('wallet-outline', 'wallet') }} />
         {/* The + sits at the right end of the bar (PillTabBar); this route only redirects a direct visit Home. */}
@@ -94,11 +101,11 @@ export default function TabLayout() {
             SDK 58 a hidden tab redirects to Home, so Profile would be unreachable. */}
         <Tabs.Screen name="profile" options={{ title: t('tab.profile') }} />
       </Tabs>
-      {sheetMounted && <QuickActionsSheet open={quickOpen} progress={progress} bottom={barHeight} actions={actions} onClose={() => setQuick(false)} onSelect={selectAction} onSave={saveActions} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: colors.background },
+  navigation: { ...StyleSheet.absoluteFill, zIndex: 1 },
 });

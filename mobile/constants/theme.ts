@@ -56,7 +56,7 @@ export const categoryPaletteOnShade = {
   other: '#CBD5E1',
 } as const;
 
-// The approved dark palette is preserved verbatim (unused while APPEARANCE_CHOICE is off).
+// The approved dark palette is preserved verbatim (unused while APPEARANCE_CHOICE is off); later tokens get dark values too.
 export const semanticThemes = {
   dark: {
     screenBackground: colors.background,
@@ -76,6 +76,12 @@ export const semanticThemes = {
     modalScrim: 'rgba(0,0,0,0.7)',
     border: colors.border,
     navigationBackground: colors.surface,
+    // Floating tab bar (2026-12-07): dark equivalents of the light navigation tokens.
+    navigationBorder: colors.border,
+    navigationInactive: colors.textSecondary,
+    navigationActiveText: colors.brandCyan,
+    navigationHighlight: 'rgba(52,193,252,0.18)',
+    navigationFocusRing: colors.white,
     primaryButtonBorder: colors.white,
     primaryButtonBorderWidth: 0,
     actionInk: colors.background,
@@ -120,7 +126,13 @@ export const semanticThemes = {
     cardWarningText: '#B54708',
     modalScrim: 'rgba(16,24,40,0.45)',
     border: '#E4E7EC',
-    navigationBackground: colors.white,
+    // Floating tab bar (2026-12-07): translucent blue-white pill, sliding blue selection.
+    navigationBackground: 'rgba(242,247,255,0.88)',
+    navigationBorder: '#C8D9EF',
+    navigationInactive: '#354B65',
+    navigationActiveText: '#004A9F',
+    navigationHighlight: 'rgba(0,102,219,0.18)',
+    navigationFocusRing: '#123B72',
     primaryButtonBorder: '#E4E7EC',
     primaryButtonBorderWidth: 1,
     // Icons drawn on a filled blue or green badge.

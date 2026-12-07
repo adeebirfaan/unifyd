@@ -39,9 +39,12 @@ test('switching to another tab puts the page back at its top; opening a screen o
   await expect.poll(() => pageScroll(page)).toBe(0);
 
   // A screen opened on top (Add task) keeps the place when it closes.
-  const kept = await pageScroll(page, 300);
+  await pageScroll(page, 300);
+  const addTask = page.getByTestId('planner-quick-add').filter({ visible: true });
+  await addTask.scrollIntoViewIfNeeded();
+  const kept = await pageScroll(page);
   expect(kept).toBeGreaterThan(100);
-  await page.getByTestId('planner-quick-add').filter({ visible: true }).click();
+  await addTask.click();
   await expect(page).toHaveURL(/\/add-task/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Studies', exact: true })).toBeVisible();

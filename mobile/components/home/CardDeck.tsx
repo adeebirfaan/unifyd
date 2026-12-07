@@ -86,8 +86,10 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
     useNativeDriver: useNative,
     listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (!width) return;
-      const page = Math.max(0, Math.min(cards.length - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
+      const { contentOffset, layoutMeasurement } = event.nativeEvent;
+      // A hidden web scroller can report offset zero before its layout updates.
+      if (!layoutMeasurement.width) return;
+      const page = Math.max(0, Math.min(cards.length - 1, Math.round(contentOffset.x / layoutMeasurement.width)));
       setIndex((current) => (current === page ? current : page));
     },
   });

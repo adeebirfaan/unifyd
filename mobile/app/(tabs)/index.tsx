@@ -20,6 +20,7 @@ import { Avatar } from "@/components/Avatar";
 import { PrimaryButton } from "@/components/auth/PrimaryButton";
 import { CardDeck } from "@/components/home/CardDeck";
 import { HomeInviteCard } from "@/components/home/HomeInviteCard";
+import { pillBarHeight } from "@/components/PillTabBar";
 import {
   MoneyCard,
   OverviewCard,
@@ -330,7 +331,7 @@ export default function HomeScreen() {
         </BrandBand>
         </Animated.View>
 
-        <Animated.View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, ...(fold > 0 && !released ? { height: sheetMinHeight } : { minHeight: sheetMinHeight }) }]}>
+        <Animated.View testID="home-sheet" style={[styles.sheet, { backgroundColor: tokens.screenBackground, paddingBottom: pillBarHeight(insets.bottom) + spacing.space4, ...(fold > 0 && !released ? { height: sheetMinHeight } : { minHeight: sheetMinHeight }) }]}>
           {/* The grey handle says the sheet moves; tapping it does the same as dragging, for screen readers too. */}
           <Pressable testID="home-sheet-handle" accessibilityRole="button" disabled={fold <= 0}
             accessibilityLabel={t(stripOpen ? "home.sheetHideStreak" : "home.sheetShowStreak")} onPress={() => showStrip(!stripOpen)} style={[styles.handleArea, { backgroundColor: tokens.screenBackground }]}>
@@ -510,7 +511,7 @@ const styles = StyleSheet.create({
   bandLayer: { zIndex: 0 },
   chipLayer: { position: "absolute", top: 0, left: 0 },
   // Bottom padding is small: the tab bar sits below the page (not over it), so content that fits stays locked.
-  sheet: { zIndex: 1, overflow: "hidden", borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, paddingHorizontal: spacing.space6, paddingBottom: spacing.space6 },
+  sheet: { zIndex: 1, overflow: "hidden", borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg, paddingHorizontal: spacing.space6 },
   // The handle area stays above (and hides) the content scrolling under the sheet's held edge.
   handleArea: { height: 28, alignItems: "center", justifyContent: "center", zIndex: 1 },
   handle: { width: 40, height: 5, borderRadius: radius.radiusFull },

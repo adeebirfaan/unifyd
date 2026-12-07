@@ -113,15 +113,15 @@ test('Breathing break offers patterns and lengths, guides with pauses, stops, an
   await expect(page.getByTestId('breathing-start')).toHaveText('Start');
   await expect(page.getByTestId('breathing-pattern')).toBeVisible();
 
-  // Fake clock for a whole Calm minute: 3 s lead-in + 4 cycles of 14 s.
+  // Jump to each elapsed-time checkpoint without replaying every animation frame.
   await page.clock.install();
   await page.getByTestId('breathing-start').click();
   await expect(page.getByTestId('breathing-phase')).toHaveText('Get ready');
-  await page.clock.runFor(4_000);
+  await page.clock.fastForward(4_000);
   await expect(page.getByTestId('breathing-phase')).toHaveText('Breathe in');
-  await page.clock.runFor(12_000); // 16 s: 13 s of breathing = in 4, hold 2, out 6, then rest
+  await page.clock.fastForward(12_000); // 16 s: 13 s of breathing = in 4, hold 2, out 6, then rest
   await expect(page.getByTestId('breathing-phase')).toHaveText('Rest');
-  await page.clock.runFor(44_000); // past 59 s
+  await page.clock.fastForward(44_000); // past the 3 s lead-in and four 14 s cycles
   await expect(page.getByTestId('breathing-phase')).toHaveText('Done');
   await expect(page.getByText('Notice how you feel.')).toBeVisible();
   await expect(page.getByTestId('breathing-start')).toHaveText('Again');
@@ -191,8 +191,11 @@ test('Home invites a daily check-in once per day and never after a check-in', as
   let checkedInToday = false;
   await page.route('**/rest/v1/mood_entries*', async (route) => {
     const url = new URL(route.request().url());
-    if (route.request().method() === 'GET' && url.searchParams.get('select') === 'id') {
+    const select = url.searchParams.get('select');
+    if (route.request().method() === 'GET' && select === 'id') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkedInToday ? [{ id: '00000000-0000-4000-8000-00000000e2e4' }] : []) });
+    } else if (route.request().method() === 'GET' && select === 'mood_level,stress_level,recorded_at') {
+      await route.fulfill({ json: [] });
     } else await route.continue();
   });
   const clearInvite = () => page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('unifyd:checkin-invite:')) localStorage.removeItem(key); });
@@ -212,8 +215,11 @@ test('Home invites a daily check-in once per day and never after a check-in', as
   await page.getByTestId('home-checkin-invite-dismiss').click();
   await expect(invite).toHaveCount(0);
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page).toHaveURL(/\/mind$/);
   await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
+  await expect(invite).toHaveCount(0);
   await page.reload();
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
   await page.waitForTimeout(1500);

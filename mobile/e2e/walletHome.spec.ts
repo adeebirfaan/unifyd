@@ -96,6 +96,8 @@ test('sections appear in priority order with real figures, and recent expenses s
   await expect(visible(page, 'budget-category-food')).toHaveAttribute('aria-label', /^Food RM 30\.00, /);
 
   // Attention: the next renewal by name and money owed, both real and tracked separately from spending.
+  await showDeckCard(page, 'Needs attention');
+  await frontCard(page, 'Needs attention');
   await expect(visible(page, 'attention-renewals-text')).toHaveText('Spotify renews in 2 days');
   await expect(visible(page, 'attention-renewals')).toHaveAccessibleName('Spotify renews in 2 days. 1 renewal in the next 7 days');
   await expect(visible(page, 'attention-owed-text')).toHaveText('You are owed RM 40.00');
@@ -194,6 +196,8 @@ test('near and over budget are written out, with the over state first in attenti
   await mockWallet(page, { budget: 100, expenses: [{ amount: 85, category: 'food' }] });
   await openWallet(page);
   await expect(visible(page, 'budget-status')).toContainText('Close to your budget');
+  await showDeckCard(page, 'Needs attention');
+  await frontCard(page, 'Needs attention');
   await expect(visible(page, 'attention-nearBudget-text')).toHaveText('Close to your budget');
   await expect(visible(page, 'attention-nearBudget')).toHaveAccessibleName('Close to your budget. You have used 85% of this month’s budget.');
 
@@ -474,6 +478,8 @@ test('the Finance deck changes cards in one stable place, with a swipe hint, dot
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
   await frontCard(page, 'Overview');
+  // The selected dot updates during the scroll. Measure after the overview snaps into place.
+  await expect.poll(() => deck.evaluate((node) => Math.abs(node.scrollLeft))).toBeLessThan(1);
   const overviewBox = (await card('overview').boundingBox())!;
   const layoutBefore = await actions();
 

@@ -195,8 +195,8 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
   await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Good, average 3.7 out of 5. Stress Moderate, average 3.0 out of 5. 3 check-ins on 2 of 7 days.');
   await expect(page.getByTestId('mind-week-mood')).toHaveText('Good');
-  await expect(page.getByTestId('mind-week-stress')).toHaveText('Stress: Moderate');
-  await expect(page.getByTestId('mind-week-count')).toHaveText('3 check-ins · 2 of 7 days');
+  await expect(page.getByTestId('mind-week-stress').getByText('Stress: Moderate', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('mind-week-count').getByText('3 check-ins · 2 of 7 days', { exact: true })).toBeVisible();
   await expect(page.getByTestId('mind-week-comparison')).toHaveText('Mood is higher. Stress is lower.');
   await expect(daily.getByTestId('mind-trend-day-6')).toHaveAttribute('aria-label', /average mood 3\.0 out of 5; average stress 4\.0 out of 5/);
   await expect(daily.getByTestId('mind-trend-day-5')).toHaveAttribute('aria-label', /no check-ins/);

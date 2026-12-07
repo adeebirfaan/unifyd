@@ -14,6 +14,7 @@ import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AfterCheckInCard } from '@/components/mind/AfterCheckInCard';
 import { LevelChoices } from '@/components/mind/LevelChoices';
+import { Moments } from '@/components/mind/Moments';
 import { MOOD_ICONS, STRESS_ICONS } from '@/components/mind/levelIcons';
 import { DailyDeckCard, IdeasDeckCard, WeekDeckCard } from '@/components/mind/MindCards';
 import type { TrendLoad } from '@/components/mind/MindCards';
@@ -134,7 +135,10 @@ export default function MindScreen() {
     <ScrollView ref={scrollRef} style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWeek(true); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}>
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
-      <BrandBand poof="wellbeing"><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text></BrandBand>
+      <BrandBand poof="wellbeing">
+        <Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.mind')}</Text>
+        {userId && <Moments key={userId} userId={userId} />}
+      </BrandBand>
 
       {/* 2. Mind deck, as Wallet's and Studies' decks: This week on the brand gradient, then Each day and Ideas. */}
       {/* Wellbeing polish (2026-12-07): dots and an always-shown hint, back cards on blue shades, as Finance and Studies. */}

@@ -196,17 +196,50 @@ test('the + button opens quick actions, and the avatar opens Profile', async ({ 
   await expect(page.getByRole('tab', { name: 'Home' })).toBeVisible();
   // The pill shows the four tabs in order, each with its word, and the + sits to the right of the pill.
   const fab = (await page.getByTestId('quick-fab').boundingBox())!;
+  const home = (await page.getByTestId('home-scroll').boundingBox())!;
+  expect(home.y + home.height).toBeGreaterThan(fab.y + fab.height);
   const boxes = await Promise.all(['Home', 'Finance', 'Studies', 'Wellbeing'].map(async (name) => (await page.getByRole('tab', { name }).boundingBox())!));
   for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x);
   expect(fab.x).toBeGreaterThanOrEqual(boxes[3].x + boxes[3].width - 1);
   for (const name of ['Home', 'Finance', 'Studies', 'Wellbeing']) await expect(page.getByRole('tab', { name })).toContainText(name);
-  await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  const homeTab = page.getByRole('tab', { name: 'Home' });
+  const financeTab = page.getByRole('tab', { name: 'Finance' });
+  const tabList = page.getByRole('tablist');
+  const selection = tabList.getByTestId('navigation-selection');
+  const selectionAt = (tab: typeof homeTab) => expect.poll(async () => {
+    const [selectedBox, tabBox] = await Promise.all([selection.boundingBox(), tab.boundingBox()]);
+    return selectedBox && tabBox ? Math.abs(selectedBox.x - tabBox.x) : Infinity;
+  }).toBeLessThan(1);
+  await expect(tabList).toHaveCSS('background-color', 'rgba(242, 247, 255, 0.88)');
+  await expect(tabList).toHaveCSS('backdrop-filter', /blur\(16px\)/);
+  await expect(tabList).toHaveCSS('height', '62px');
+  await expect(homeTab).toHaveAttribute('aria-selected', 'true');
+  await selectionAt(homeTab);
+  const financeFeedback = financeTab.getByTestId('navigation-feedback');
+  await expect(financeFeedback).toHaveCSS('opacity', '0');
+  await financeTab.hover();
+  await expect(financeFeedback).toHaveCSS('opacity', '0.4');
+  await selectionAt(homeTab);
+  await page.mouse.move(0, 0);
+  await expect(financeFeedback).toHaveCSS('opacity', '0');
+  await financeTab.focus();
+  await expect(financeTab).toHaveCSS('border-top-color', 'rgb(18, 59, 114)');
+  await financeTab.press('Enter');
+  await expect(financeTab).toHaveAttribute('aria-selected', 'true');
+  await selectionAt(financeTab);
+  await homeTab.click();
+  await expect(homeTab).toHaveAttribute('aria-selected', 'true');
 
   const sheet = page.getByTestId('quick-actions-sheet');
   const open = page.getByRole('button', { name: 'Open quick actions' });
   await open.click();
   await expect(page.getByTestId('quick-fab')).toHaveAttribute('aria-label', 'Close quick actions');
   for (const name of ['Add expense', 'Scan receipt', 'Add task', 'Log mood']) await expect(sheet.getByRole('button', { name })).toBeVisible();
+  const lastShortcut = sheet.getByRole('button', { name: 'Log mood' });
+  await expect.poll(async () => {
+    const box = (await lastShortcut.boundingBox())!;
+    return box.y + box.height;
+  }).toBeLessThan(fab.y);
 
   // The × on the + closes it again.
   await page.getByTestId('quick-fab').click();

@@ -24,7 +24,7 @@ const ACTIONS: Record<QuickActionId, QuickAction> = {
   logMood: { icon: 'heart-outline', title: 'quick.logMood', description: 'quick.logMoodHint' },
 };
 
-export const FAB_SIZE = 58;
+const FAB_SIZE = 56;
 
 /**
  * The round + at the right end of the tab bar. It stays above the quick-actions list, so its ×
@@ -36,7 +36,7 @@ export function QuickActionsButton({ open, progress, onPress }: { open: boolean;
   return (
     <Pressable testID="quick-fab" accessibilityRole="button" accessibilityLabel={t(open ? 'quick.close' : 'quick.open')} accessibilityState={{ expanded: open }}
       onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <Animated.View style={{ transform: [{ rotate }] }}><Ionicons name="add" size={30} color={colors.white} /></Animated.View>
+      <Animated.View style={{ transform: [{ rotate }] }}><Ionicons name="add" size={26} color={colors.white} /></Animated.View>
     </Pressable>
   );
 }
@@ -64,13 +64,13 @@ export function QuickActionsSheet({ open, progress, bottom, actions, onClose, on
   }
 
   return (
-    <View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { bottom }]}>
+    <View pointerEvents={open ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim, opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('quick.close')} onPress={onClose} />
       </Animated.View>
 
       {!draft ? (
-        <Animated.View testID="quick-actions-sheet" accessibilityLabel={t('quick.title')} style={[styles.menu, { opacity: progress, transform: [{ translateY }] }]}>
+        <Animated.View testID="quick-actions-sheet" accessibilityLabel={t('quick.title')} style={[styles.menu, { bottom: bottom + spacing.space3, opacity: progress, transform: [{ translateY }] }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('quick.editShortcuts')} onPress={() => { setDraft([...actions]); setNotice(null); }}
             style={({ pressed }) => [styles.editChip, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
             <Ionicons name="options-outline" size={18} color={tokens.brandCyan} />
@@ -81,43 +81,45 @@ export function QuickActionsSheet({ open, progress, bottom, actions, onClose, on
               onPress={() => onSelect(id)}
               style={({ pressed }) => [styles.menuRow, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
               <Text style={[styles.menuLabel, { color: tokens.cardText }]}>{t(ACTIONS[id].title)}</Text>
-              <View style={[styles.menuIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name={ACTIONS[id].icon} size={22} color={tokens.brandCyan} /></View>
+              <View style={[styles.menuIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name={ACTIONS[id].icon} size={19} color={tokens.brandCyan} /></View>
             </Pressable>
           ))}
         </Animated.View>
       ) : (
-        <Animated.View testID="quick-actions-sheet" style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, opacity: progress, transform: [{ translateY }] }]}>
-          <View style={[styles.handle, { backgroundColor: tokens.border }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: tokens.cardText }]}>{t('quick.editTitle')}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('quick.done')} onPress={() => { onSave(draft); setDraft(null); setNotice(null); }} style={styles.textButton}>
-              <Text style={[styles.textButtonLabel, { color: tokens.brandCyan }]}>{t('quick.done')}</Text>
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { bottom }]}>
+          <Animated.View testID="quick-actions-sheet" style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, opacity: progress, transform: [{ translateY }] }]}>
+            <View style={[styles.handle, { backgroundColor: tokens.border }]} />
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: tokens.cardText }]}>{t('quick.editTitle')}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('quick.done')} onPress={() => { onSave(draft); setDraft(null); setNotice(null); }} style={styles.textButton}>
+                <Text style={[styles.textButtonLabel, { color: tokens.brandCyan }]}>{t('quick.done')}</Text>
+              </Pressable>
+            </View>
+            <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('quick.editHint', { max: MAX_QUICK_ACTIONS })}</Text>
+            <Text style={[styles.count, { color: tokens.cardText }]}>{t('quick.selectedCount', { count: draft.length, max: MAX_QUICK_ACTIONS })}</Text>
+            {notice && <Text style={[styles.notice, { color: tokens.cardWarningText }]} accessibilityRole="alert">{t(notice === 'limit' ? 'quick.limit' : 'quick.minimum')}</Text>}
+            <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+              {QUICK_ACTION_IDS.map((id) => {
+                const checked = draft.includes(id);
+                return (
+                  <Pressable key={id} accessibilityRole="checkbox" accessibilityLabel={t(ACTIONS[id].title)} accessibilityState={{ checked }} aria-checked={checked}
+                    onPress={() => toggle(id)}
+                    style={({ pressed }) => [styles.row, { backgroundColor: tokens.cardElevated, borderColor: checked ? tokens.brandCyan : tokens.border }, pressed && styles.pressed]}>
+                    <Ionicons name={ACTIONS[id].icon} size={22} color={tokens.brandCyan} />
+                    <View style={styles.rowCopy}>
+                      <Text style={[styles.rowTitle, { color: tokens.cardText }]}>{t(ACTIONS[id].title)}</Text>
+                      <Text style={[styles.rowHint, { color: tokens.cardMutedText }]}>{t(ACTIONS[id].description)}</Text>
+                    </View>
+                    <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={24} color={checked ? tokens.brandCyan : tokens.cardMutedText} />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Pressable accessibilityRole="button" onPress={() => { setDraft([...DEFAULT_QUICK_ACTIONS]); setNotice(null); }} style={styles.textButton}>
+              <Text style={[styles.textButtonLabel, { color: tokens.cardMutedText }]}>{t('quick.reset')}</Text>
             </Pressable>
-          </View>
-          <Text style={[styles.hint, { color: tokens.cardMutedText }]}>{t('quick.editHint', { max: MAX_QUICK_ACTIONS })}</Text>
-          <Text style={[styles.count, { color: tokens.cardText }]}>{t('quick.selectedCount', { count: draft.length, max: MAX_QUICK_ACTIONS })}</Text>
-          {notice && <Text style={[styles.notice, { color: tokens.cardWarningText }]} accessibilityRole="alert">{t(notice === 'limit' ? 'quick.limit' : 'quick.minimum')}</Text>}
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {QUICK_ACTION_IDS.map((id) => {
-              const checked = draft.includes(id);
-              return (
-                <Pressable key={id} accessibilityRole="checkbox" accessibilityLabel={t(ACTIONS[id].title)} accessibilityState={{ checked }} aria-checked={checked}
-                  onPress={() => toggle(id)}
-                  style={({ pressed }) => [styles.row, { backgroundColor: tokens.cardElevated, borderColor: checked ? tokens.brandCyan : tokens.border }, pressed && styles.pressed]}>
-                  <Ionicons name={ACTIONS[id].icon} size={22} color={tokens.brandCyan} />
-                  <View style={styles.rowCopy}>
-                    <Text style={[styles.rowTitle, { color: tokens.cardText }]}>{t(ACTIONS[id].title)}</Text>
-                    <Text style={[styles.rowHint, { color: tokens.cardMutedText }]}>{t(ACTIONS[id].description)}</Text>
-                  </View>
-                  <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={24} color={checked ? tokens.brandCyan : tokens.cardMutedText} />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          <Pressable accessibilityRole="button" onPress={() => { setDraft([...DEFAULT_QUICK_ACTIONS]); setNotice(null); }} style={styles.textButton}>
-            <Text style={[styles.textButtonLabel, { color: tokens.cardMutedText }]}>{t('quick.reset')}</Text>
-          </Pressable>
-        </Animated.View>
+          </Animated.View>
+        </View>
       )}
     </View>
   );
@@ -130,11 +132,11 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85 },
   // The list sits above the +, right-aligned with it, so the thumb that opened it reaches every row.
-  menu: { position: 'absolute', right: spacing.space4, bottom: spacing.space3, alignItems: 'flex-end', gap: spacing.space2, maxWidth: '86%' },
-  menuRow: { minHeight: 56, borderRadius: radius.radiusFull, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingLeft: spacing.space5, paddingRight: spacing.space2 },
-  menuLabel: { ...typography.body, fontWeight: '600', flexShrink: 1 },
-  menuIcon: { width: 40, height: 40, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
-  editChip: { minHeight: 44, borderRadius: radius.radiusFull, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4, marginBottom: spacing.space1 },
+  menu: { position: 'absolute', right: spacing.space4, alignItems: 'flex-end', gap: spacing.space2, maxWidth: '86%' },
+  menuRow: { minHeight: 48, borderRadius: radius.radiusFull, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingLeft: spacing.space4, paddingRight: spacing.space2 },
+  menuLabel: { ...typography.body, fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  menuIcon: { width: 32, height: 32, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  editChip: { minHeight: 44, borderRadius: radius.radiusFull, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space3 },
   editChipLabel: { ...typography.label },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', maxWidth: 568, maxHeight: '92%', alignSelf: 'center',

@@ -173,7 +173,7 @@ test('a partial import is valid: confirmed classes save while wrong and incomple
   await expect(page.getByTestId('timetable-clashes')).toHaveCount(0);
   // Day is the default view and starts on today (Wednesday): a calm empty day; Thursday's pill shows its class.
   await expect(page.getByTestId('timetable-view-day')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('timetable-day-empty')).toHaveText('No classes on Wednesday.');
+  await expect(page.getByTestId('timetable-day-empty').getByText('No classes on Wednesday.', { exact: true })).toBeVisible();
   await page.getByTestId('timetable-day-4').click();
   await expect(page.getByTestId('timetable-day-class')).toHaveCount(1);
   await expect(page.getByTestId('timetable-day-class')).toContainText('SOFTWARE EVOLUTION & MAINTENANCE');

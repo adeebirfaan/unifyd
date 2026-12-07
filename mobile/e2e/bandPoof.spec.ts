@@ -34,14 +34,20 @@ test('Finance, Studies and Wellbeing show a still, tilted Poof peeking in at the
     expect(box.x + box.width).toBeGreaterThan(bandBox.x + bandBox.width);
     expect(box.y).toBeGreaterThan(bandBox.y);
     expect(await band.evaluate((node) => getComputedStyle(node).overflow)).toBe('hidden');
-    // The white Unifyd mark sits at the band's top left, above and left of the title (2026-12-06).
+    // The white Unifyd mark sits above the title on the same left edge.
     const logo = (await band.getByTestId('band-logo').boundingBox())!;
-    expect(logo.x).toBeLessThan(title.x);
+    expect(Math.abs(logo.x - title.x)).toBeLessThanOrEqual(1);
     expect(logo.y + logo.height).toBeLessThanOrEqual(title.y + 1);
     expect(await poof.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
-    // The streak chip (count only) sits under the title on Finance and Studies; never on Wellbeing. The band is one height on every page.
-    if (tab === 'Wellbeing') await expect(band.getByTestId('band-streak-chip')).toHaveCount(0);
-    else {
+    const moments = band.getByTestId('band-moments-chip');
+    if (tab === 'Wellbeing') {
+      await expect(band.getByTestId('band-streak-chip')).toHaveCount(0);
+      await expect(moments).toHaveAccessibleName('Moments');
+      const chip = (await moments.boundingBox())!;
+      expect(chip.y).toBeGreaterThan(title.y + title.height);
+      expect(chip.x + chip.width).toBeLessThan(box.x);
+    } else {
+      await expect(moments).toHaveCount(0);
       await expect(band.getByTestId('band-streak-chip')).toBeVisible();
       expect((await band.getByTestId('band-streak-chip').boundingBox())!.x).toBeLessThan(box.x);
     }
@@ -62,4 +68,68 @@ test('Finance, Studies and Wellbeing show a still, tilted Poof peeking in at the
   await expect(page.getByTestId('poof-assistant').filter({ visible: true })).toBeVisible();
   await page.getByTestId('poof-close').filter({ visible: true }).click();
   await expect(page.getByTestId('poof-assistant').filter({ visible: true })).toHaveCount(0);
+});
+
+test('Wellbeing Moments rotate the quote daily, save once per local day, and preserve older hearts', async ({ page }) => {
+  await page.clock.setFixedTime(new Date());
+  await signIn(page);
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page).toHaveURL(/\/mind$/);
+  const chip = page.getByRole('button', { name: 'Moments', exact: true });
+  const sheet = page.getByTestId('moments-sheet');
+  const quote = sheet.getByTestId('moments-quote');
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/rest/v1/') && request.method() !== 'GET') writes.push(request.method());
+  });
+
+  await chip.click();
+  await expect(quote).toBeVisible();
+  const firstQuote = await quote.innerText();
+  expect(firstQuote).not.toBe('');
+  await expect(sheet.getByText('Your first heart goes here.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close Moments' }).click();
+  await expect(sheet).toBeHidden();
+
+  await chip.click();
+  await expect(sheet.getByText('Your first heart goes here.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save moment' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Moment saved.');
+  await expect(sheet.getByText('1 moment for yourself')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.reload();
+  await chip.click();
+  await expect(quote).toHaveText(firstQuote);
+  await expect(sheet.getByText('1 moment for yourself')).toBeVisible();
+  await expect(sheet.getByText('You’ve saved a moment today.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Save moment' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+
+  const tomorrow = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    return date.getTime();
+  });
+  await page.clock.setFixedTime(tomorrow);
+  await chip.click();
+  await expect(quote).toBeVisible();
+  await expect(quote).not.toHaveText(firstQuote);
+  await sheet.getByRole('button', { name: 'Save moment' }).click();
+  await expect(sheet.getByText('2 moments for yourself')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+
+  // Older versions kept just a total, with no dates to reconcile.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((item) => /^unifyd:wellbeing-moments:.+:\d{4}-\d{2}-\d{2}$/.test(item));
+    if (!key) throw new Error('Saved Moments key is missing');
+    localStorage.setItem(key.slice(0, key.lastIndexOf(':')), '3');
+  });
+  await chip.click();
+  await expect(sheet.getByText('5 moments for yourself')).toBeVisible();
+  await expect(chip).toHaveText(/Moments$/);
+  expect(writes).toEqual([]);
 });

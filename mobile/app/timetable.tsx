@@ -18,6 +18,7 @@ import type { Semester } from '@/lib/semesterCourses';
 import { entrySlot, findClashes, isoWeekday } from '@/lib/timetable';
 import type { TimetableEntry } from '@/lib/timetable';
 import { loadTimetableEntries } from '@/lib/timetableEntries';
+import { hasCourseCatalogue } from '@/constants/universities';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -25,8 +26,9 @@ import { useI18n } from '@/providers/LanguageProvider';
 type LoadState = 'loading' | 'ready' | 'error';
 
 export default function TimetableScreen() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id;
+  const catalogue = hasCourseCatalogue(profile?.university, profile?.faculty);
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -48,7 +50,8 @@ export default function TimetableScreen() {
     if (!userId) return;
     let active = true;
     // The session list is a convenience; a failure falls back to typing the session.
-    void Promise.all([loadCatalogSessions().catch(() => [] as string[]), readSemesterChoice(userId)]).then(([available, choice]) => {
+    // Only UMPSA Faculty of Computing has catalogue sessions; others type the session (2026-12-09).
+    void Promise.all([catalogue ? loadCatalogSessions().catch(() => [] as string[]) : Promise.resolve([] as string[]), readSemesterChoice(userId)]).then(([available, choice]) => {
       if (!active) return;
       setSessions(available);
       setAcademicSession(choice?.academicSession ?? (available.length === 1 ? available[0]! : ''));
@@ -56,7 +59,7 @@ export default function TimetableScreen() {
       setInitialized(true);
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, catalogue]);
 
   const load = useCallback(async (pull = false) => {
     if (!initialized) return;

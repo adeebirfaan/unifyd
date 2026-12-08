@@ -56,6 +56,23 @@ export const categoryPaletteOnShade = {
   other: '#CBD5E1',
 } as const;
 
+// Home deck data marks (2026-12-08 revamp, owner request: a bit of colour on each card). The cards stay blue; only
+// the rings, bars and day dots are coloured, as light tints that keep about 3:1 or more on the blue shades and the
+// gradient. Every mark also has its number or word beside it, so colour is never the only signal.
+export const homeDeckPalette = {
+  budget: '#FFD166', budgetOver: '#FFB4A8', tasks: '#86EFAC', checkIns: '#F9A8D4',
+  done: '#86EFAC', overdue: '#FFB4A8', today: '#FFE08A', focus: '#A5B4FC',
+  // Day dots by the day's mood level 1–5: warm for low, green for high (the face icon inside says the same).
+  mood: ['#FDA4AF', '#FDBA74', '#FDE68A', '#BEF264', '#86EFAC'],
+} as const;
+
+// Profile row icons (2026-12-08 refinement, owner request: a bit of colour). Each row has its own hue on a soft tint
+// of itself; the label and value are always written, so colour is decoration only. Icons keep about 3:1 on the tint.
+export const profileAccents = {
+  university: '#0066DB', faculty: '#0D9488', programme: '#7C3AED',
+  language: '#15803D', settings: '#475467', tour: '#0E7490', legal: '#BE185D',
+} as const;
+
 // The approved dark palette is preserved verbatim (unused while APPEARANCE_CHOICE is off); later tokens get dark values too.
 export const semanticThemes = {
   dark: {

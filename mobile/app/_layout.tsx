@@ -3,6 +3,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '@/components/AppText';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
@@ -107,7 +108,8 @@ function RootNavigator() {
         <Stack.Screen name="get-help" />
         <Stack.Screen name="breathing" />
         <Stack.Screen name="how-have-you-been" />
-        <Stack.Screen name="mood-history" />
+        <Stack.Screen name="journal" />
+        <Stack.Screen name="journal-entry" />
         <Stack.Screen name="privacy-policy" />
         <Stack.Screen name="terms-of-use" />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
@@ -118,7 +120,8 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider><LanguageProvider><AppearanceProvider><AppTheme /></AppearanceProvider></LanguageProvider></AuthProvider>
+    // The gesture root lets the Journal page move stickers and text with drag, pinch and twist (2026-12-08).
+    <GestureHandlerRootView style={styles.gestureRoot}><AuthProvider><LanguageProvider><AppearanceProvider><AppTheme /></AppearanceProvider></LanguageProvider></AuthProvider></GestureHandlerRootView>
   );
 }
 
@@ -183,6 +186,7 @@ function TaskReminderCoordinator() {
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.space4, padding: spacing.space6, backgroundColor: colors.background },
   heading: { ...typography.screenTitle, color: colors.textPrimary, textAlign: 'center' },
   message: { ...typography.body, color: colors.textSecondary, textAlign: 'center', lineHeight: 23 },

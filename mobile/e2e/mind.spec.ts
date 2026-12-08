@@ -53,6 +53,10 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await page.getByRole('button', { name: 'Save check-in' }).click();
     await expect(page.getByText('Choose a stress level.')).toBeVisible();
     await page.getByRole('radio', { name: 'Stress: Moderate' }).click();
+    await expect(page.getByTestId('mind-stress-choices-chosen')).toContainText('Moderate');
+    const stressChoices = page.getByTestId('mind-stress-choices');
+    await expect(stressChoices.getByText('Very light', { exact: true })).toBeVisible();
+    await expect(stressChoices.getByText('Very heavy', { exact: true })).toBeVisible();
     // The note is tucked behind Add a note (Mind revamp).
     await page.getByTestId('mind-add-note').click();
     await page.getByRole('textbox', { name: 'Private note (optional)' }).fill(`  ${prefix} first  `);
@@ -72,8 +76,9 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     // Wellbeing polish: a toast confirms, and the card shows "Checked in at …" with the follow-up until Check in again.
     await expect(page.getByTestId('mind-toast')).toContainText('Check-in saved.');
     await expect(page.getByTestId('mind-checked-in')).toContainText('Checked in at');
-    // History has its own page, opened from the History shortcut (Mind revamp).
-    await page.getByTestId('mind-history').click();
+    // Journal owns the page; the former check-in history is now its Check-ins tab.
+    await page.getByTestId('mind-journal').click();
+    await page.getByTestId('journal-tab-checkins').click();
     await expect(page.getByText(`${prefix} first`)).toBeVisible();
     await expect.poll(() => createdIds.size).toBe(1);
     const firstId = [...createdIds][0];
@@ -89,15 +94,16 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await page.getByTestId('mind-checkin-again').click();
     await expect(page.getByTestId('mind-add-note')).toBeVisible();
     await page.getByRole('radio', { name: 'Mood: Very good' }).click();
-    await page.getByRole('radio', { name: 'Stress: Low' }).click();
+    await page.getByRole('radio', { name: 'Stress: Light' }).click();
     await page.getByRole('button', { name: 'Save check-in' }).click();
     await expect.poll(() => createdIds.size).toBe(2);
-    await page.getByTestId('mind-history').click();
+    await page.getByTestId('mind-journal').click();
+    await page.getByTestId('journal-tab-checkins').click();
     const secondId = [...createdIds][1];
     const secondRow = page.locator(`[data-testid="mind-entry-${secondId}"]`);
     await expect(secondRow).toBeVisible();
     await expect(page.locator('[data-testid^="mind-entry-"]').first()).toHaveAttribute('data-testid', `mind-entry-${secondId}`);
-    await expect(secondRow).toHaveAttribute('aria-label', /mood Very good, stress Low\. Edit check-in$/);
+    await expect(secondRow).toHaveAttribute('aria-label', /mood Very good, stress Light\. Edit check-in$/);
     const secondClient = await testClient();
     try {
       const second = await secondClient.client.from('mood_entries').select('mood_level,stress_level,note')
@@ -186,7 +192,7 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await page.getByRole('tab', { name: 'Finance' }).click();
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
   // The week shows words; the averages are read aloud only (Wellbeing polish).
-  await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Low, average 2.0 out of 5. Stress Very high, average 5.0 out of 5. 1 check-in on 1 of 7 days.');
+  await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Low, average 2.0 out of 5. Stress Very heavy, average 5.0 out of 5. 1 check-in on 1 of 7 days.');
   await expect(page.getByTestId('mind-week-mood')).toHaveText('Low');
   await expect(page.getByTestId('mind-week-comparison')).toHaveCount(0);
 
@@ -196,6 +202,8 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Good, average 3.7 out of 5. Stress Moderate, average 3.0 out of 5. 3 check-ins on 2 of 7 days.');
   await expect(page.getByTestId('mind-week-mood')).toHaveText('Good');
   await expect(page.getByTestId('mind-week-stress').getByText('Stress: Moderate', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('mind-daily-legend')).toContainText('Mood');
+  await expect(page.getByTestId('mind-daily-legend')).toContainText('Stress (taller = heavier)');
   await expect(page.getByTestId('mind-week-count').getByText('3 check-ins · 2 of 7 days', { exact: true })).toBeVisible();
   await expect(page.getByTestId('mind-week-comparison')).toHaveText('Mood is higher. Stress is lower.');
   await expect(daily.getByTestId('mind-trend-day-6')).toHaveAttribute('aria-label', /average mood 3\.0 out of 5; average stress 4\.0 out of 5/);
@@ -204,15 +212,22 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await expect(ideas).toContainText('Consider talking with someone you trust.');
   await expect(page.getByTestId('mind-deck')).not.toContainText(privateNote);
 
-  // History: the note appears only in the check-in list; the 30-day trend is one switch away.
-  await page.getByTestId('mind-history').click();
+  // The note appears only in the Check-ins list; the 30-day trend is one switch away.
+  await page.getByTestId('mind-journal').click();
+  await page.getByTestId('journal-tab-checkins').click();
   await expect(page.getByText(privateNote)).toBeVisible();
   await page.getByTestId('mind-view-trends').click();
+  await expect(page.getByTestId('mind-chart-legend')).toBeVisible();
+  await expect(page.getByTestId('mind-chart-legend')).toContainText('Mood (taller = better)');
+  await expect(page.getByTestId('mind-chart-legend')).toContainText('Stress (taller = heavier)');
   const trendCard = page.getByTestId('mind-trend-card');
   await expect(trendCard.getByText('3 check-ins', { exact: true })).toBeVisible();
   await expect(trendCard.getByText(privateNote)).toHaveCount(0);
   await trendCard.getByRole('button', { name: '30 days' }).click();
   await expect(trendCard.getByText('5 check-ins', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('mind-trend-lines')).toBeVisible();
+  await expect(page.getByTestId('mind-chart-legend')).toContainText('Mood (higher = better)');
+  await expect(page.getByTestId('mind-chart-legend')).toContainText('Stress (higher = heavier)');
   expect(trendQueries.length).toBeGreaterThan(0);
   for (const url of trendQueries) {
     expect(url.searchParams.get('user_id')).toBe(`eq.${userId}`);
@@ -246,7 +261,8 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     await page.getByRole('textbox', { name: 'Password' }).fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('tab', { name: 'Wellbeing' }).click();
-    await page.getByTestId('mind-history').click();
+    await page.getByTestId('mind-journal').click();
+    await page.getByTestId('journal-tab-checkins').click();
     const row = page.locator(`[data-testid="mind-entry-${entryId}"]`);
     await expect(row.getByText(`${prefix} edit original`)).toBeVisible();
 
@@ -255,7 +271,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     await row.click();
     const sheet = page.getByTestId('mind-edit-sheet');
     await expect(sheet.getByRole('radio', { name: 'Mood: Low' })).toHaveAttribute('aria-checked', 'true');
-    await expect(sheet.getByRole('radio', { name: 'Stress: High' })).toHaveAttribute('aria-checked', 'true');
+    await expect(sheet.getByRole('radio', { name: 'Stress: Heavy' })).toHaveAttribute('aria-checked', 'true');
     await expect(sheet.getByRole('textbox', { name: 'Private note (optional)' })).toHaveValue(`${prefix} edit original`);
     await sheet.getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet).toHaveCount(0);
@@ -264,7 +280,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
     // A failed save keeps the sheet and the student's changes.
     await row.click();
     await sheet.getByRole('radio', { name: 'Mood: Good' }).click();
-    await sheet.getByRole('radio', { name: 'Stress: Low' }).click();
+    await sheet.getByRole('radio', { name: 'Stress: Light' }).click();
     await sheet.getByRole('textbox', { name: 'Private note (optional)' }).fill(`  ${prefix} edit updated  `);
     const failUpdate = async (route: Route) => {
       if (route.request().method() === 'PATCH') await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
@@ -278,7 +294,7 @@ test('a check-in can be edited without changing its recorded time or owner', asy
 
     await sheet.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByTestId('mind-history-toast')).toContainText('Check-in updated.');
-    await expect(row).toHaveAttribute('aria-label', /mood Good, stress Low\. Edit check-in$/);
+    await expect(row).toHaveAttribute('aria-label', /mood Good, stress Light\. Edit check-in$/);
     await expect(row.getByText(`${prefix} edit updated`)).toBeVisible();
 
     const check = await testClient();

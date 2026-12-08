@@ -19,7 +19,9 @@ import { BrandBand } from "@/components/BrandBand";
 import { Avatar } from "@/components/Avatar";
 import { PrimaryButton } from "@/components/auth/PrimaryButton";
 import { CardDeck } from "@/components/home/CardDeck";
+import { DeckSwipeHint } from "@/components/home/DeckSwipeHint";
 import { HomeInviteCard } from "@/components/home/HomeInviteCard";
+import { PoofNudgeCard } from "@/components/mind/PoofNudgeCard";
 import { pillBarHeight } from "@/components/PillTabBar";
 import {
   MoneyCard,
@@ -38,6 +40,8 @@ import { useNotificationBadge } from "@/hooks/useNotificationBadge";
 import { useStreak } from "@/hooks/useStreak";
 import { useScrollTopOnLeave } from "@/hooks/useScrollTopOnLeave";
 import { useReflectionInvite } from "@/hooks/useReflectionInvite";
+import { useNudgeSnooze } from "@/hooks/useNudgeSnooze";
+import { nudgeFor } from "@/lib/wellbeingNudges";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
   CARD_SHADES,
@@ -50,7 +54,8 @@ import type {
   CardShadeChoice,
   ModuleCardKey,
 } from "@/lib/cardShades";
-import { loadDashboardFacts } from "@/lib/dashboardData";
+import { loadHomeDashboard } from "@/lib/dashboardData";
+import type { HomeCards } from "@/lib/homeCards";
 import { greetingKey } from "@/lib/greeting";
 import { localDateKey, shouldInviteReflection } from "@/lib/wellbeing";
 import type { DashboardFacts } from "@/lib/dashboardFacts";
@@ -61,7 +66,7 @@ import { useI18n } from "@/providers/LanguageProvider";
 type FactsState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; facts: DashboardFacts };
+  | { status: "ready"; facts: DashboardFacts; cards: HomeCards };
 
 export default function HomeScreen() {
   const { profile, session } = useAuth();
@@ -148,6 +153,7 @@ export default function HomeScreen() {
   const [bandHeight, setBandHeight] = useState(0);
   const sheetMinHeight = viewportHeight && bandHeight ? Math.max(0, viewportHeight + fold - bandHeight) : windowHeight;
   const [reflectNotNow, snoozeReflect] = useReflectionInvite(userId);
+  const [nudgeNotNow, snoozeNudge] = useNudgeSnooze(userId);
   // Re-read on each visit so the greeting stays right if the app stays open across periods.
   const [hour, setHour] = useState(() => new Date().getHours());
   const factsRequest = useRef(0);
@@ -161,9 +167,9 @@ export default function HomeScreen() {
           current.status === "ready" ? current : { status: "loading" },
         );
       try {
-        const facts = await loadDashboardFacts(userId);
+        const { facts, cards } = await loadHomeDashboard(userId);
         if (request === factsRequest.current)
-          setFactsState({ status: "ready", facts });
+          setFactsState({ status: "ready", facts, cards });
       } catch {
         if (request === factsRequest.current)
           setFactsState({ status: "error" });
@@ -212,6 +218,9 @@ export default function HomeScreen() {
   }
 
   const facts = factsState.status === "ready" ? factsState.facts : null;
+  const cards = factsState.status === "ready" ? factsState.cards : null;
+  // Poof's heads-up (Studies, Finance and Wellbeing side by side); hidden for the day after Not now.
+  const nudge = facts && nudgeNotNow !== undefined && nudgeNotNow !== localDateKey(new Date()) ? nudgeFor(facts) : null;
   const reflectInvite =
     !!facts &&
     reflectNotNow !== undefined &&
@@ -381,17 +390,22 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {facts && (
+        {facts && cards && (
+          // Dots under the deck, as Finance, Studies and Wellbeing (owner request 2026-12-08); the hint names the cards.
           <CardDeck
+            indicator="dots"
             cards={[
               {
                 key: "overview",
                 name: t("home.cardOverview"),
-                render: ({ front }) => (
+                render: ({ front, goTo }) => (
                   <OverviewCard
                     facts={facts}
+                    cards={cards}
                     front={front}
                     memoryKey={`home-overview:${userId}`}
+                    // The same swipe hint as the Finance, Studies and Wellbeing decks (owner request 2026-12-08).
+                    hint={<DeckSwipeHint testID="home-deck-hint" play={front} label={t("home.deckHint", { names: `${t("home.panelMoney")} · ${t("home.panelStudies")} · ${t("home.panelWellbeing")}` })} onPress={() => goTo(1)} />}
                   />
                 ),
               },
@@ -402,6 +416,7 @@ export default function HomeScreen() {
                 render: ({ goTo, front }) => (
                   <MoneyCard
                     facts={facts}
+                    cards={cards}
                     front={front}
                     memoryKey={`home-money:${userId}`}
                     shade={CARD_SHADES[shades.money]}
@@ -418,6 +433,7 @@ export default function HomeScreen() {
                 render: ({ goTo }) => (
                   <StudiesCard
                     facts={facts}
+                    cards={cards}
                     shade={CARD_SHADES[shades.studies]}
                     onCustomise={() => setPicking("studies")}
                     onOverview={() => goTo(0)}
@@ -432,6 +448,7 @@ export default function HomeScreen() {
                 render: ({ goTo }) => (
                   <WellbeingCard
                     facts={facts}
+                    cards={cards}
                     shade={CARD_SHADES[shades.wellbeing]}
                     onCustomise={() => setPicking("wellbeing")}
                     onOverview={() => goTo(0)}
@@ -461,7 +478,7 @@ export default function HomeScreen() {
             }}
           />
         ) : (
-          invite && (
+          invite ? (
             <HomeInviteCard
               testID="home-checkin-invite"
               icon="heart-outline"
@@ -473,6 +490,13 @@ export default function HomeScreen() {
                 open("/(tabs)/mind");
               }}
             />
+          ) : (
+            // Poof's heads-up comes last: only when neither invite is showing (2026-12-08).
+            nudge && (
+              <View style={{ marginTop: spacing.space4 }}>
+                <PoofNudgeCard testID="home-nudge" nudge={nudge} onDismiss={snoozeNudge} />
+              </View>
+            )
           )
         )}
 

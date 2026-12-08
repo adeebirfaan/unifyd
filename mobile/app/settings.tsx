@@ -1,28 +1,40 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Constants from 'expo-constants';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { LANGUAGE_OPTIONS } from '@/constants/i18n';
 import type { LanguagePreference, TranslationKey } from '@/constants/i18n';
-import { APPEARANCE_CHOICE, radius, spacing, typography } from '@/constants/theme';
+import { APPEARANCE_CHOICE, colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
 import type { ThemePreference } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-const appearanceOptions: ThemePreference[] = ['system', 'light', 'dark'];
+type IconName = ComponentProps<typeof Ionicons>['name'];
+type Expandable = 'appearance' | 'language';
 
+const appearanceOptions: ThemePreference[] = ['system', 'light', 'dark'];
+const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+
+/**
+ * Settings (refined 2026-12-08, owner request: it looked dull). Matches the coloured Profile: a small blue Unifyd card
+ * with the logo and version, then labelled white cards whose rows each have a coloured icon tile. Language (and
+ * Appearance, hidden while Light only) open in place to choose; a ticked row is the current choice.
+ */
 export default function SettingsScreen() {
   const { preference, savePreference, tokens } = useAppearance();
   const { language, saveLanguage, t } = useI18n();
-  const [expandedSection, setExpandedSection] = useState<'appearance' | 'language' | null>(null);
-  const [saving, setSaving] = useState<'appearance' | 'language' | null>(null);
+  const [expandedSection, setExpandedSection] = useState<Expandable | null>(null);
+  const [saving, setSaving] = useState<Expandable | null>(null);
   const [message, setMessage] = useState<TranslationKey | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
-  function toggle(section: 'appearance' | 'language') {
+  function toggle(section: Expandable) {
     if (saving) return;
     setExpandedSection((current) => current === section ? null : section);
     setError(null);
@@ -84,120 +96,120 @@ export default function SettingsScreen() {
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
       </Pressable>
       <Text style={[styles.title, { color: tokens.screenText }]}>{t('settings.title')}</Text>
-      <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+
+      <LinearGradient testID="settings-about" colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.about}>
+        <View style={styles.logoTile}>
+          <Image source={require('../assets/brand/unifyd-logo-mark.png')} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
+        </View>
+        <View style={styles.aboutCopy}>
+          <Text style={styles.aboutName}>Unifyd</Text>
+          <Text style={styles.aboutLine}>{t('settings.version', { version: appVersion })}</Text>
+          <Text style={styles.aboutLine}>{t('settings.aboutLine')}</Text>
+        </View>
+      </LinearGradient>
+
+      <Section title={t('settings.preferences')}>
         {/* Hidden while the app is Light only (APPEARANCE_CHOICE, 2026-12 colour revamp). */}
-        {APPEARANCE_CHOICE && <>
-        <Pressable
-          onPress={() => toggle('appearance')}
-          disabled={saving !== null}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('settings.appearance')}: ${appearanceLabel}`}
-          accessibilityState={{ expanded: expandedSection === 'appearance', disabled: saving !== null }}
-          style={styles.sectionHeader}
-        >
-          <View style={styles.optionCopy}>
-            <Text style={[styles.sectionTitle, { color: tokens.cardText }]}>{t('settings.appearance')}</Text>
-            <Text style={[styles.currentValue, { color: tokens.cardMutedText }]}>{appearanceLabel}</Text>
-          </View>
-          {saving === 'appearance' ? <ActivityIndicator color={tokens.brandCyan} /> : <Ionicons name={expandedSection === 'appearance' ? 'chevron-up' : 'chevron-down'} size={21} color={tokens.cardMutedText} />}
-        </Pressable>
-        {expandedSection === 'appearance' && (
-          <View>
-        {appearanceOptions.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => { void chooseAppearance(option); }}
-            disabled={saving !== null}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: preference === option, disabled: saving !== null }}
-            style={[styles.option, { borderTopColor: tokens.border }]}
-          >
-            <View style={styles.optionCopy}>
-              <Text style={[styles.optionLabel, { color: tokens.cardText }]}>{t(`settings.${option}`)}</Text>
-              <Text style={[styles.optionDescription, { color: tokens.cardMutedText }]}>{t(`settings.${option}Description`)}</Text>
-            </View>
-            <Ionicons name={preference === option ? 'radio-button-on' : 'radio-button-off'} size={22} color={preference === option ? tokens.brandCyan : tokens.subtleText} />
-          </Pressable>
-        ))}
-          </View>
-        )}
-        <View style={[styles.divider, { backgroundColor: tokens.border }]} />
-        </>}
-        <Pressable
-          onPress={() => toggle('language')}
-          disabled={saving !== null}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('language.label')}: ${languageLabel}`}
-          accessibilityState={{ expanded: expandedSection === 'language', disabled: saving !== null }}
-          style={styles.sectionHeader}
-        >
-          <View style={styles.optionCopy}>
-            <Text style={[styles.sectionTitle, { color: tokens.cardText }]}>{t('language.label')}</Text>
-            <Text style={[styles.currentValue, { color: tokens.cardMutedText }]}>{languageLabel}</Text>
-          </View>
-          {saving === 'language' ? <ActivityIndicator color={tokens.brandCyan} /> : <Ionicons name={expandedSection === 'language' ? 'chevron-up' : 'chevron-down'} size={21} color={tokens.cardMutedText} />}
-        </Pressable>
-        {expandedSection === 'language' && (
-          <View>
-        {LANGUAGE_OPTIONS.map((option) => (
-          <Pressable
-            key={option.id}
-            onPress={() => { void chooseLanguage(option.id); }}
-            disabled={saving !== null}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: language === option.id, disabled: saving !== null }}
-            style={[styles.option, { borderTopColor: tokens.border }]}
-          >
-            <Text style={[styles.optionLabel, { color: tokens.cardText, flex: 1 }]}>{option.label}</Text>
-            <Ionicons name={language === option.id ? 'radio-button-on' : 'radio-button-off'} size={22} color={language === option.id ? tokens.brandCyan : tokens.subtleText} />
-          </Pressable>
-        ))}
-          </View>
-        )}
-      </View>
-      <View style={[styles.card, styles.legalCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <Pressable testID="settings-welcome-tour" onPress={() => router.push('/welcome')} accessibilityRole="button" accessibilityLabel={t('welcome.settingsRow')} style={styles.legalRow}>
-          <Ionicons name="sparkles-outline" size={22} color={tokens.brandCyan} />
-          <Text style={[styles.legalLabel, { color: tokens.cardText }]}>{t('welcome.settingsRow')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
-        </Pressable>
-      </View>
-      <View style={[styles.card, styles.legalCard, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, styles.legalTitle, { color: tokens.cardText }]}>{t('legal.section')}</Text>
-        <Pressable onPress={() => router.push('/privacy-policy')} accessibilityRole="button" accessibilityLabel={t('legal.privacyTitle')} style={styles.legalRow}>
-          <Ionicons name="shield-checkmark-outline" size={22} color={tokens.brandCyan} />
-          <Text style={[styles.legalLabel, { color: tokens.cardText }]}>{t('legal.privacyTitle')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
-        </Pressable>
-        <View style={[styles.divider, { backgroundColor: tokens.border }]} />
-        <Pressable onPress={() => router.push('/terms-of-use')} accessibilityRole="button" accessibilityLabel={t('legal.termsTitle')} style={styles.legalRow}>
-          <Ionicons name="document-text-outline" size={22} color={tokens.brandCyan} />
-          <Text style={[styles.legalLabel, { color: tokens.cardText }]}>{t('legal.termsTitle')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
-        </Pressable>
-      </View>
-      {message && <Text style={[styles.success, { color: tokens.successText }]} accessibilityRole="alert">{t(message)}</Text>}
-      {error && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{t(error)}</Text>}
+        {APPEARANCE_CHOICE && <Choice
+          icon="contrast-outline" accent={profileAccents.settings} title={t('settings.appearance')} value={appearanceLabel}
+          expanded={expandedSection === 'appearance'} saving={saving === 'appearance'} disabled={saving !== null} onToggle={() => toggle('appearance')}
+          options={appearanceOptions.map((option) => ({ id: option, label: t(`settings.${option}`), description: t(`settings.${option}Description`) }))}
+          selected={preference} onChoose={(id) => { void chooseAppearance(id as ThemePreference); }} />}
+        <Choice
+          icon="language-outline" accent={profileAccents.language} title={t('language.label')} value={languageLabel} last
+          expanded={expandedSection === 'language'} saving={saving === 'language'} disabled={saving !== null} onToggle={() => toggle('language')}
+          options={LANGUAGE_OPTIONS.map((option) => ({ id: option.id, label: option.label }))}
+          selected={language} onChoose={(id) => { void chooseLanguage(id as LanguagePreference); }} />
+      </Section>
+      {message && <View style={styles.status}><Ionicons name="checkmark-circle" size={18} color={tokens.successText} /><Text style={[styles.statusText, { color: tokens.successText }]} accessibilityRole="alert">{t(message)}</Text></View>}
+      {error && <View style={styles.status}><Ionicons name="alert-circle" size={18} color={tokens.errorText} /><Text style={[styles.statusText, { color: tokens.errorText }]} accessibilityRole="alert">{t(error)}</Text></View>}
+
+      <Section title={t('settings.help')}>
+        <LinkRow testID="settings-welcome-tour" icon="sparkles-outline" accent={profileAccents.tour} label={t('welcome.settingsRow')} onPress={() => router.push('/welcome')} last />
+      </Section>
+
+      <Section title={t('legal.section')}>
+        <LinkRow icon="shield-checkmark-outline" accent={profileAccents.legal} label={t('legal.privacyTitle')} onPress={() => router.push('/privacy-policy')} />
+        <LinkRow icon="document-text-outline" accent={profileAccents.programme} label={t('legal.termsTitle')} onPress={() => router.push('/terms-of-use')} last />
+      </Section>
     </Screen>
   );
 }
 
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { tokens } = useAppearance();
+  return <View style={styles.section}>
+    <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.mutedText }]}>{title}</Text>
+    <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>{children}</View>
+  </View>;
+}
+
+function Tile({ icon, accent }: { icon: IconName; accent: string }) {
+  return <View style={[styles.tile, { backgroundColor: `${accent}1A` }]}><Ionicons name={icon} size={19} color={accent} /></View>;
+}
+
+function LinkRow({ icon, accent, label, onPress, last = false, testID }: { icon: IconName; accent: string; label: string; onPress: () => void; last?: boolean; testID?: string }) {
+  const { tokens } = useAppearance();
+  return <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+    style={({ pressed }) => [styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tokens.border }, pressed && styles.pressed]}>
+    <Tile icon={icon} accent={accent} />
+    <Text style={[styles.rowLabel, { color: tokens.cardText }]}>{label}</Text>
+    <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
+  </Pressable>;
+}
+
+/** A row that opens in place to a list of choices; the current one is ticked. */
+function Choice({ icon, accent, title, value, expanded, saving, disabled, onToggle, options, selected, onChoose, last = false }: {
+  icon: IconName; accent: string; title: string; value: string; expanded: boolean; saving: boolean; disabled: boolean; onToggle: () => void;
+  options: readonly { id: string; label: string; description?: string }[]; selected: string; onChoose: (id: string) => void; last?: boolean;
+}) {
+  const { tokens } = useAppearance();
+  return <View style={!last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tokens.border }}>
+    <Pressable onPress={onToggle} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${title}: ${value}`}
+      accessibilityState={{ expanded, disabled }} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Tile icon={icon} accent={accent} />
+      <Text style={[styles.rowLabel, { color: tokens.cardText }]}>{title}</Text>
+      <Text style={[styles.rowValue, { color: tokens.cardMutedText }]} numberOfLines={1}>{value}</Text>
+      {saving ? <ActivityIndicator color={accent} /> : <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={tokens.cardMutedText} />}
+    </Pressable>
+    {expanded && <View style={styles.options}>
+      {options.map((option) => {
+        const on = option.id === selected;
+        return <Pressable key={option.id} onPress={() => onChoose(option.id)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected: on, disabled }}
+          style={({ pressed }) => [styles.option, { backgroundColor: on ? `${accent}14` : tokens.cardElevated, borderColor: on ? accent : 'transparent' }, pressed && styles.pressed]}>
+          <View style={styles.optionCopy}>
+            <Text style={[styles.optionLabel, { color: tokens.cardText }]}>{option.label}</Text>
+            {option.description && <Text style={[styles.optionDescription, { color: tokens.cardMutedText }]}>{option.description}</Text>}
+          </View>
+          <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? accent : tokens.subtleText} />
+        </Pressable>;
+      })}
+    </View>}
+  </View>;
+}
+
 const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
-  card: { padding: spacing.space4, borderRadius: radius.radiusLg, borderWidth: 1 },
-  legalCard: { marginTop: spacing.space4 },
-  legalTitle: { marginBottom: spacing.space2 },
-  legalRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3 },
-  legalLabel: { ...typography.body, fontWeight: '600', flex: 1 },
-  sectionHeader: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3 },
-  sectionTitle: { ...typography.sectionTitle },
-  currentValue: { ...typography.label },
-  divider: { height: 1 },
-  option: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3, borderTopWidth: 1 },
-  optionCopy: { flex: 1, gap: spacing.space1 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space4 },
+  about: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4, borderRadius: radius.radiusLg, padding: spacing.space4 },
+  logoTile: { width: 52, height: 52, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
+  logo: { width: 22, height: 32, tintColor: colors.white },
+  aboutCopy: { flex: 1, gap: 2 },
+  aboutName: { ...typography.sectionTitle, color: colors.white },
+  aboutLine: { ...typography.label, color: 'rgba(255,255,255,0.86)' },
+  section: { marginTop: spacing.space5, gap: spacing.space2 },
+  sectionTitle: { ...typography.label, fontWeight: '600', marginLeft: spacing.space1 },
+  card: { borderRadius: radius.radiusLg, borderWidth: 1, paddingHorizontal: spacing.space4 },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3 },
+  pressed: { opacity: 0.7 },
+  tile: { width: 36, height: 36, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { ...typography.body, fontWeight: '500', flex: 1 },
+  rowValue: { ...typography.label, maxWidth: '45%' },
+  options: { gap: spacing.space2, paddingBottom: spacing.space4 },
+  option: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, borderRadius: radius.radiusMd, borderWidth: 1.5 },
+  optionCopy: { flex: 1, gap: 2 },
   optionLabel: { ...typography.body, fontWeight: '600' },
   optionDescription: { ...typography.label },
-  success: { ...typography.label, marginTop: spacing.space4 },
-  error: { ...typography.label, marginTop: spacing.space4 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginTop: spacing.space3, marginLeft: spacing.space1 },
+  statusText: { ...typography.label, flex: 1 },
 });

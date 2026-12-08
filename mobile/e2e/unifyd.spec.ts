@@ -259,6 +259,27 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await expect(page.getByRole('textbox', { name: 'Full name' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Faculty or centre:/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Study year:/ })).toBeVisible();
+    await page.getByTestId('academic-university').click();
+    await page.getByTestId('academic-university-search').fill('Malaya');
+    await page.getByRole('radio', { name: 'Universiti Malaya (UM)' }).click();
+    await expect(page.getByTestId('academic-faculty-text')).toBeVisible();
+    await expect(page.getByTestId('academic-programme-text')).toBeVisible();
+    await page.getByTestId('academic-university').click();
+    await page.getByTestId('academic-university-search').fill('Other university');
+    await page.getByRole('radio', { name: 'Other university' }).click();
+    await expect(page.getByTestId('academic-university-name')).toBeVisible();
+    await page.getByTestId('academic-university').click();
+    await page.getByTestId('academic-university-search').fill('UMPSA');
+    await page.getByRole('radio', { name: /UMPSA/ }).click();
+    await expect(page.getByTestId('academic-university-name')).toHaveCount(0);
+    await expect(page.getByTestId('academic-faculty-text')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Faculty or centre:/ })).toBeVisible();
+    // Years 1 to 5, then "Other" for anything after (owner decision 2026-12-08). Not saved: the test goes back.
+    await page.getByRole('button', { name: /^Study year:/ }).click();
+    await expect(page.getByRole('radio', { name: 'Year 5' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Other', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Year 6' })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Year 1' }).click();
     await expect(page.getByRole('button', { name: /^Default reminder:/ })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Select Turban girl avatar' })).toBeVisible();
     await page.getByRole('button', { name: /^Faculty or centre:/ }).click();
@@ -267,14 +288,17 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await page.getByRole('button', { name: 'Back to profile' }).click();
 
     await page.getByRole('button', { name: 'Profile settings' }).click();
+    // Profile also shows "Settings" and "Language"; wait until it is hidden behind Settings.
+    await expect(page.getByRole('button', { name: /^Language:/ })).toBeVisible();
+    await expect(page.getByTestId('profile-hero')).toBeHidden();
     // Light only since 2026-12-06: no Appearance row; the page is light grey and cards are white.
     await expect(page.getByRole('button', { name: /^Appearance:/ })).toHaveCount(0);
-    const pageColor = await page.getByText('Settings', { exact: true }).evaluate((element) => {
+    const pageColor = await page.getByText('Settings', { exact: true }).locator('visible=true').first().evaluate((element) => {
       let node: Element | null = element;
       while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
       return node ? getComputedStyle(node).backgroundColor : '';
     });
-    const cardColor = await page.getByText('Language', { exact: true }).evaluate((element) => {
+    const cardColor = await page.getByText('Language', { exact: true }).locator('visible=true').first().evaluate((element) => {
       let node: Element | null = element;
       while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
       return node ? getComputedStyle(node).backgroundColor : '';
@@ -291,17 +315,25 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await expect(page.getByRole('radio', { name: 'Bahasa Melayu' })).toHaveCount(0);
     await language.click();
     await page.getByRole('radio', { name: 'Bahasa Melayu' }).click();
-    await expect(page.getByText('Tetapan', { exact: true })).toBeVisible();
+    await expect(page.getByText('Tetapan', { exact: true }).locator('visible=true').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bahasa: Bahasa Melayu' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'English' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Bahasa: Bahasa Melayu' }).click();
     await page.getByRole('radio', { name: 'English' }).click();
-    await expect(page.getByText('Settings', { exact: true })).toBeVisible();
+    await expect(page.getByText('Settings', { exact: true }).locator('visible=true').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Privacy Policy' }).click();
     await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
-    await expect(page.getByText('Last updated: October 2026')).toBeVisible();
+    await expect(page.getByText('Last updated: December 2026')).toBeVisible();
+    await expect(page.getByTestId('legal-glance')).toContainText('Only you can see your records');
     await expect(page.getByRole('heading', { name: 'Purpose' })).toBeVisible();
+    // Topics are folded: the text opens on tap and closes again.
+    const purpose = page.getByRole('button', { name: 'Purpose' });
+    await expect(page.getByText(/Final Year Project at UMPSA/)).toHaveCount(0);
+    await purpose.click();
+    await expect(page.getByText(/Final Year Project at UMPSA/)).toBeVisible();
+    await purpose.click();
+    await expect(page.getByText(/Final Year Project at UMPSA/)).toHaveCount(0);
     const privacyEnd = page.getByRole('heading', { name: 'Prototype limitation' });
     await privacyEnd.scrollIntoViewIfNeeded();
     await expect(privacyEnd).toBeInViewport();
@@ -313,7 +345,7 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await termsEnd.scrollIntoViewIfNeeded();
     await expect(termsEnd).toBeInViewport();
     await page.getByRole('button', { name: 'Go back' }).click();
-    await expect(page.getByText('Settings', { exact: true })).toBeVisible();
+    await expect(page.getByText('Settings', { exact: true }).locator('visible=true').first()).toBeVisible();
   } finally {
     await restorePreferences();
   }

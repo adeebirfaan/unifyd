@@ -11,22 +11,24 @@ async function signIn(page: Page) {
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
 }
 
-test('the Home logo replays the six-page welcome tour, ending with Poof; Done returns Home and Skip closes it', async ({ page }) => {
+test('the Home logo replays the four-page welcome tour, ending with Poof; Done returns Home and Skip closes it', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.getByRole('button', { name: 'Unifyd, open the welcome tour' }).click();
   const tour = page.getByTestId('welcome-tour');
   await expect(tour).toBeVisible();
-  const titles = ['Your student life,', 'Money without', 'Studies', 'Check in', 'Private', 'Meet Poof,'];
-  const buttons = ['Get started', 'Next', 'Next', 'Next', 'Next', 'Done'];
+  // Four pages since 2026-12-08: Studies and Wellbeing share one; privacy is a line on Poof's page.
+  const titles = ['Your student life,', 'Money without', 'Study well,', 'Meet Poof,'];
+  const buttons = ['Get started', 'Next', 'Next', 'Done'];
   for (let index = 0; index < titles.length; index++) {
-    await expect(tour.getByLabel(`Page ${index + 1} of 6`)).toBeVisible();
+    await expect(tour.getByLabel(`Page ${index + 1} of 4`)).toBeVisible();
     await expect(tour.getByRole('heading', { name: new RegExp(`^${titles[index]}`) })).toBeVisible();
     await expect(page.getByTestId('welcome-next')).toHaveAccessibleName(buttons[index]!);
     if (index < titles.length - 1) await page.getByTestId('welcome-next').click();
   }
   await expect(page.getByText("Hi, I'm Poof!")).toBeVisible();
+  await expect(page.getByTestId('welcome-page-poof')).toContainText('only you can see them');
   await expect(page.getByTestId('welcome-skip')).toHaveCount(0);
   await page.getByTestId('welcome-next').click();
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();

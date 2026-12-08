@@ -5,7 +5,7 @@ import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { STANDARD_DECK_CARD_HEIGHT } from '@/components/home/InsightDeck';
-import { MOOD_ICONS } from '@/components/mind/levelIcons';
+import { MOOD_ICONS, STRESS_SHADES_ON_DARK, stressShade } from '@/components/mind/levelIcons';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { moodLabelKey, stressLabelKey } from '@/lib/moodEntries';
@@ -23,7 +23,10 @@ export type TrendLoad = { state: 'loading' } | { state: 'error' } | { state: 're
 const onBlue = { text: colors.white, muted: 'rgba(255,255,255,0.85)', tile: 'rgba(255,255,255,0.18)' };
 const moodKeys = { higher: 'mind.moodHigher', lower: 'mind.moodLower', similar: 'mind.moodSimilar' } as const satisfies Record<Direction, TranslationKey>;
 const stressKeys = { higher: 'mind.stressHigher', lower: 'mind.stressLower', similar: 'mind.stressSimilar' } as const satisfies Record<Direction, TranslationKey>;
-const BAR_HEIGHT = 92;
+const BAR_HEIGHT = 72;
+// Stress is drawn in amber so it reads as a different thing from the white mood faces (owner request 2026-12-08: the
+// chart was confusing). Since 2026-12-09 the bar also deepens from pale yellow to orange as stress rises, so a heavy
+// day stands out at a glance; the height still carries the value.
 
 function Eyebrow({ icon, children, onHero = false }: { icon: IconName; children: string; onHero?: boolean }) {
   const { tokens } = useAppearance();
@@ -109,7 +112,12 @@ export function DailyDeckCard({ load, onRetry }: { load: TrendLoad; onRetry: () 
   const formatDay = (value: Date) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(value);
   const last = load.trend.days.length - 1;
   return <View testID="mind-daily" style={styles.card}>
-    <View style={styles.dailyTop}>{eyebrow}<Text style={[styles.small, { color: tokens.cardMutedText }]}>{t('mind.dailyLegend')}</Text></View>
+    <View style={styles.dailyTop}>{eyebrow}
+      <View testID="mind-daily-legend" style={styles.legend}>
+        <View style={styles.legendItem}><Ionicons name="happy-outline" size={14} color={tokens.cardText} /><Text style={[styles.small, { color: tokens.cardMutedText }]}>{t('mind.legendMood')}</Text></View>
+        <View style={styles.legendItem}><View style={styles.ramp}>{[0, 2, 4].map((level) => <View key={level} style={[styles.rampBar, { height: 6 + level * 2, backgroundColor: STRESS_SHADES_ON_DARK[level] }]} />)}</View><Text style={[styles.small, { color: tokens.cardMutedText }]}>{t('mind.legendStress')}</Text></View>
+      </View>
+    </View>
     <View style={styles.week} accessibilityLabel={t('mind.trendChart')}>
       {load.trend.days.map((day, index) => {
         const date = formatDay(day.date);
@@ -121,9 +129,11 @@ export function DailyDeckCard({ load, onRetry }: { load: TrendLoad; onRetry: () 
             ? <Ionicons name={MOOD_ICONS[levelFromAverage(day.mood!) - 1]} size={24} color={tokens.cardText} />
             : <View style={[styles.emptyDot, { backgroundColor: tokens.cardElevated }]} />}</View>
           <View style={[styles.barTrack, { backgroundColor: tokens.cardElevated }]}>
-            {day.count > 0 && <View style={[styles.barFill, { height: Math.round((day.stress! / 5) * BAR_HEIGHT), backgroundColor: tokens.cardText }]} />}
+            {day.count > 0 && <View style={[styles.barFill, { height: Math.round((day.stress! / 5) * BAR_HEIGHT), backgroundColor: stressShade(day.stress!, true) }]} />}
           </View>
           <Text style={[styles.dayLabel, { color: today ? tokens.cardText : tokens.cardMutedText, fontWeight: today ? '700' : '400' }]}>{t(`timetable.dayShort${weekdayNumber(day.date)}` as TranslationKey).slice(0, 1)}</Text>
+          {/* When a day has several check-ins its face and bar are their average; the count shows it. */}
+          <Text style={[styles.dayCount, { color: tokens.cardMutedText }]}>{day.count > 1 ? `×${day.count}` : ''}</Text>
           <View style={[styles.todayMark, { backgroundColor: today ? tokens.cardText : 'transparent' }]} />
         </View>;
       })}
@@ -172,6 +182,11 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, paddingVertical: 6 },
   chipText: { ...typography.label, fontWeight: '600' },
   dailyTop: { gap: spacing.space1 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.space4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
+  ramp: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 14 },
+  rampBar: { width: 4, borderRadius: radius.radiusFull },
+  dayCount: { fontSize: 11, lineHeight: 12, height: 12, marginTop: -4 },
   week: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   weekDay: { flex: 1, alignItems: 'center', gap: spacing.space2 },
   dayFace: { height: 26, alignItems: 'center', justifyContent: 'center' },

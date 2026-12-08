@@ -1,21 +1,40 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { Avatar } from '@/components/Avatar';
 import { AVATARS } from '@/constants/avatars';
 import type { AvatarId } from '@/constants/avatars';
-import { radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
 /**
  * Grid of the 12 curated local avatars. The selection is shown by a tick badge,
- * a thicker ring, and a bold name, not by colour alone.
+ * a thicker ring, and a bold name, not by colour alone. `variant="strip"`: one swipeable row of round avatars for
+ * the blue Edit profile card (white ring and tick on the chosen one; names stay in the accessible labels).
  */
-export function AvatarPicker({ value, onChange, error }: { value: AvatarId; onChange: (id: AvatarId) => void; error?: string }) {
+export function AvatarPicker({ value, onChange, error, variant = 'grid' }: { value: AvatarId; onChange: (id: AvatarId) => void; error?: string; variant?: 'grid' | 'strip' }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
+  if (variant === 'strip') return (
+    <View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.strip} accessibilityRole="radiogroup" testID="avatar-picker">
+        {AVATARS.map(({ id, labelKey }) => {
+          const selected = value === id;
+          return (
+            <Pressable key={id} onPress={() => onChange(id)} accessibilityRole="radio"
+              accessibilityLabel={t('avatar.select', { name: t(labelKey) })} accessibilityState={{ checked: selected }} aria-checked={selected}
+              style={({ pressed }) => [styles.stripChoice, selected && styles.stripSelected, pressed && styles.pressed]}>
+              <Avatar id={id} size={52} />
+              {selected && <View style={styles.stripCheck}><Ionicons name="checkmark" size={12} color={tokens.brandCyan} /></View>}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {error && <Text style={[styles.error, styles.stripError]} accessibilityRole="alert">{error}</Text>}
+    </View>
+  );
   return (
     <View style={styles.section}>
       <Text style={[styles.title, { color: tokens.screenText }]}>{t('avatar.title')}</Text>
@@ -51,4 +70,10 @@ const styles = StyleSheet.create({
   nameSelected: { fontWeight: '700' },
   check: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   error: { ...typography.label },
+  stripScroll: { marginHorizontal: -spacing.space4 },
+  strip: { gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space1 },
+  stripChoice: { width: 62, height: 62, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.16)' },
+  stripSelected: { borderColor: colors.white, backgroundColor: 'rgba(255,255,255,0.32)' },
+  stripCheck: { position: 'absolute', top: -2, right: -2, width: 20, height: 20, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  stripError: { color: colors.white, fontWeight: '700', marginTop: spacing.space2 },
 });

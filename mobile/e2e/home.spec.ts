@@ -61,25 +61,35 @@ test('dashboard deck shows verified facts and opens each module, with no AI summ
   await page.route('**/api/insights/generate', async (route) => { insightRequests.push(route.request().url()); await route.abort(); });
   await signIn(page);
 
-  // Overview (front): budget status, nearest deadline, this week's mood, and summary chips.
+  // Overview (front, 2026-12-08 revamp): budget status, three rings (budget, this week's tasks, check-in days), up next.
   const overview = front(page, 'overview');
-  for (const text of ['RM 150.00', 'RM 350.00 left of RM 500.00', 'E2E Lab report', '1.7 / 5', '1Due in 7 days', '1Overdue', '3Check-ins (7 days)']) {
-    await expect(overview).toContainText(text);
-  }
+  for (const text of ['RM 150.00', 'RM 350.00 left of RM 500.00', 'Up next', 'E2E Lab report']) await expect(overview).toContainText(text);
+  await expect(overview.getByTestId('overview-ring-budget')).toHaveAttribute('aria-label', '30% of your monthly budget used');
+  await expect(overview.getByTestId('overview-ring-checkins')).toHaveAttribute('aria-label', 'Checked in on 3 of the last 7 days');
+  await expect(overview.getByTestId('overview-ring-checkins')).toContainText('3/7');
+  // Scores are never shown on Home (owner rule: words only).
+  await expect(overview).not.toContainText('/ 5');
   // Cards behind the front one are not exposed as controls.
   await expect(page.getByRole('button', { name: 'Open Finance' })).toHaveCount(0);
 
   await showCard(page, 'Finance');
   const money = front(page, 'money');
-  for (const text of ['RM 150.00', '2 expenses', '30% of budget', 'Top spending', 'Food80%', 'Transport20%']) await expect(money).toContainText(text);
+  for (const text of ['RM 150.00', '30%', 'of budget', 'Spent today', 'Per day left']) await expect(money).toContainText(text);
+  await expect(money.getByTestId('money-category-food')).toHaveAttribute('aria-label', 'Food: RM 120.00, 80% of this month’s spending');
+  await expect(money.getByTestId('money-category-transport')).toHaveAttribute('aria-label', 'Transport: RM 30.00, 20% of this month’s spending');
+  await expect(money.getByTestId('money-today')).toContainText('RM 150.00');
   await showCard(page, 'Studies');
   const studies = front(page, 'studies');
-  for (const text of ['2Pending', '1Ongoing', '1Overdue', '1Due in 7 days', 'Completed in 7 days1', 'E2E Lab report', 'BCS2233']) await expect(studies).toContainText(text);
+  await expect(studies.getByTestId('studies-overdue')).toHaveAttribute('aria-label', 'Overdue: 1');
+  await expect(studies.getByTestId('studies-today')).toHaveAttribute('aria-label', 'Due today: 0');
+  await expect(studies.getByTestId('studies-next')).toHaveCount(2);
+  for (const text of ['Up next', 'E2E Lab report', 'BCS2233', 'E2E far project']) await expect(studies).toContainText(text);
   await showCard(page, 'Wellbeing');
   const wellbeing = front(page, 'wellbeing');
-  for (const text of ['3Check-ins (7 days)', '4.0 / 5Average stress', 'You noted a low mood on several days this week.', 'not medical or professional advice']) {
+  for (const text of ['Your mood', 'Low', 'You noted a low mood on several days this week.', 'not medical or professional advice']) {
     await expect(wellbeing).toContainText(text);
   }
+  await expect(wellbeing).not.toContainText('/ 5');
 
   await expect(page.getByText('AI summary', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh summary' })).toHaveCount(0);
@@ -139,6 +149,14 @@ test('the deck moves by swipe, peeking cards, dots, and the overview button', as
   await swipe(1); // nothing after the last card
   await selected('Wellbeing');
   await expect(page.getByRole('button', { name: 'Back to overview' })).toHaveCount(1);
+
+  // The Overview card names the cards behind it, as the module decks do; tapping it brings Finance forward.
+  await page.getByRole('button', { name: 'Back to overview' }).click();
+  await selected('Overview');
+  const hint = page.getByTestId('home-deck-hint');
+  await expect(hint).toHaveAttribute('aria-label', 'Swipe for Finance · Studies · Wellbeing');
+  await hint.click();
+  await selected('Finance');
 });
 
 test('empty data shows explicit empty states, never invented figures', async ({ page }) => {
@@ -148,14 +166,17 @@ test('empty data shows explicit empty states, never invented figures', async ({ 
 
   // Empty data shows explicit empty states, never invented figures.
   const overview = front(page, 'overview');
-  for (const text of ['RM 0.00', 'No monthly budget set', 'No upcoming deadlines', 'No check-ins yet']) await expect(overview).toContainText(text);
+  for (const text of ['RM 0.00', 'No monthly budget set', 'No budget', '0/7', 'No upcoming deadlines']) await expect(overview).toContainText(text);
   await showCard(page, 'Finance');
   await expect(front(page, 'money')).toContainText('No expenses recorded this month yet.');
+  await expect(front(page, 'money').getByTestId('money-donut')).toHaveCount(0);
+  await expect(front(page, 'money')).toContainText('Days left');
   await showCard(page, 'Studies');
-  await expect(front(page, 'studies')).toContainText('No active tasks right now.');
+  await expect(front(page, 'studies')).toContainText('Nothing due this week');
   await expect(front(page, 'studies')).toContainText('No upcoming deadlines');
   await showCard(page, 'Wellbeing');
   await expect(front(page, 'wellbeing')).toContainText('No check-ins in the last 7 days.');
+  await expect(front(page, 'wellbeing')).toContainText('No check-in today yet');
   await expect(front(page, 'wellbeing')).not.toContainText('low mood');
 
 });

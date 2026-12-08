@@ -6,22 +6,22 @@ import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
-import { DeckScene, MeetPoofScene, MoneyScene, PrivacyScene, StudiesScene, WellbeingScene } from '@/components/welcome/WelcomeScenes';
+import { DeckScene, MeetPoofScene, MoneyScene, StudyWellScene } from '@/components/welcome/WelcomeScenes';
 import type { SceneProps } from '@/components/welcome/WelcomeScenes';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useI18n } from '@/providers/LanguageProvider';
 
-// The welcome tour (2026-12-06, owner request; the idea is from Finnit, the look is Unifyd's own): six pages on the
-// splash blue, ending with Poof's introduction. `first` shows once per phone before sign-in; `replay` opens from the Home logo or Settings.
+// The welcome tour (2026-12-06, owner request; the idea is from Finnit, the look is Unifyd's own) on the splash blue,
+// ending with Poof's introduction. Four pages since 2026-12-08 (owner decision: six felt too many): Studies and
+// Wellbeing share a page, and the privacy promise is one line on Poof's page. `first` shows once per phone before
+// sign-in; `replay` opens from the Home logo or Settings.
 
 const PAGES: { key: string; Scene: (props: SceneProps) => React.ReactNode; title: TranslationKey; body: TranslationKey }[] = [
   { key: 'deck', Scene: DeckScene, title: 'welcome.deckTitle', body: 'welcome.deckBody' },
   { key: 'money', Scene: MoneyScene, title: 'welcome.moneyTitle', body: 'welcome.moneyBody' },
-  { key: 'studies', Scene: StudiesScene, title: 'welcome.studiesTitle', body: 'welcome.studiesBody' },
-  { key: 'wellbeing', Scene: WellbeingScene, title: 'welcome.wellbeingTitle', body: 'welcome.wellbeingBody' },
-  { key: 'privacy', Scene: PrivacyScene, title: 'welcome.privacyTitle', body: 'welcome.privacyBody' },
+  { key: 'studywell', Scene: StudyWellScene, title: 'welcome.studyWellTitle', body: 'welcome.studyWellBody' },
   { key: 'poof', Scene: MeetPoofScene, title: 'welcome.poofTitle', body: 'welcome.poofBody' },
 ];
 

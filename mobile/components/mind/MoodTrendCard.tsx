@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
+import { stressLine } from '@/components/mind/levelIcons';
 import { MoodChart } from '@/components/mind/MoodChart';
 
 import { radius, spacing, typography } from '@/constants/theme';
@@ -25,11 +26,12 @@ export function MoodTrendCard({ period, onPeriodChange, state, trend, onRetry }:
   trend: MoodTrend | null;
   onRetry: () => void;
 }) {
-  const { tokens } = useAppearance();
+  const { mode, tokens } = useAppearance();
   const { language, t } = useI18n();
   const formatScore = (value: number) => new Intl.NumberFormat(language === 'ms' ? 'ms-MY' : 'en-MY', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
 
-  // Mind revamp (2026-11-15): no heading (the Trends switch names it), the legend lives in the two averages,
+  // Mind revamp (2026-11-15): no heading (the Trends switch names it), the two averages use the chart's colours
+  // (the chart has its own legend since 2026-12-08),
   // and the period choice sits beside the count, so the card reads top to bottom with few words.
   return <View testID="mind-trend-card" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <View style={styles.top}>
@@ -48,11 +50,11 @@ export function MoodTrendCard({ period, onPeriodChange, state, trend, onRetry }:
           : <>
             <View style={styles.metrics}>
               <View style={[styles.metric, { backgroundColor: tokens.cardElevated }]}>
-                <View style={styles.metricHead}><Ionicons name="happy-outline" size={16} color={tokens.brandCyan} /><Text style={[styles.metricLabel, { color: tokens.cardMutedText }]}>{t('mind.averageMood')}</Text></View>
+                <View style={styles.metricHead}><Ionicons name="happy-outline" size={16} color={tokens.brandBlue} /><Text style={[styles.metricLabel, { color: tokens.cardMutedText }]}>{t('mind.averageMood')}</Text></View>
                 <Text style={[styles.metricValue, { color: tokens.cardText }]}>{formatScore(trend.mood!)}</Text>
               </View>
               <View style={[styles.metric, { backgroundColor: tokens.cardElevated }]}>
-                <View style={styles.metricHead}><Ionicons name="pulse-outline" size={16} color={tokens.cardMutedText} /><Text style={[styles.metricLabel, { color: tokens.cardMutedText }]}>{t('mind.averageStress')}</Text></View>
+                <View style={styles.metricHead}><Ionicons name="pulse-outline" size={16} color={stressLine(mode === 'dark')} /><Text style={[styles.metricLabel, { color: tokens.cardMutedText }]}>{t('mind.averageStress')}</Text></View>
                 <Text style={[styles.metricValue, { color: tokens.cardText }]}>{formatScore(trend.stress!)}</Text>
               </View>
             </View>

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text, TextInput } from '@/components/AppText';
@@ -32,8 +33,9 @@ const HISTORY_PAGE = 20;
  * Mind History (2026-11-15; polished 2026-12-07): check-ins grouped by day as short rows, newest first, 20 at a time with
  * Show more. Tapping a row opens the edit sheet, where Delete is confirmed in place (SRS-FR-605 to 607; behaviour
  * unchanged). Trends shows the 7- or 30-day view.
+ * 2026-12-08: moved from /mood-history into the Journal page's Check-ins tab; `header` is the page's title and tabs.
  */
-export default function MoodHistoryScreen() {
+export function CheckInHistory({ header }: { header: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const { tokens } = useAppearance();
@@ -187,20 +189,17 @@ export default function MoodHistoryScreen() {
   return <View style={styles.root}>
     <FlatList
       style={{ backgroundColor: tokens.screenBackground }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4 }]}
+      contentContainerStyle={styles.content}
       data={groups}
       keyExtractor={(group) => group.key}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void Promise.all([loadHistory('refresh', limit), loadTrends()]); }} tintColor={tokens.brandCyan} colors={[tokens.brandBlue]} />}
       ListHeaderComponent={<View>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}>
-          <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[styles.heading, { color: tokens.screenText }]}>{t('mind.viewHistory')}</Text>
+        {header}
         <View style={[styles.switcher, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]} accessibilityRole="tablist">
           {(['entries', 'trends'] as const).map((option) => (
             <Pressable key={option} testID={`mind-view-${option}`} accessibilityRole="tab" accessibilityState={{ selected: view === option }} aria-selected={view === option} onPress={() => setView(option)}
               style={[styles.switchButton, view === option && { backgroundColor: tokens.cardElevated }]}>
-              <Text style={[styles.switchText, { color: view === option ? tokens.pageAccent : tokens.cardMutedText }]}>{t(option === 'entries' ? 'mind.viewEntries' : 'mind.viewTrends')}</Text>
+              <Text style={[styles.switchText, { color: view === option ? tokens.pageAccent : tokens.cardMutedText }]}>{t(option === 'entries' ? 'mind.viewList' : 'mind.viewTrends')}</Text>
             </Pressable>
           ))}
         </View>
@@ -259,7 +258,7 @@ export default function MoodHistoryScreen() {
               </View>
             </View> : <>
               <LevelChoices label={t('mind.mood')} choices={moodChoices} selected={editMood} onSelect={setEditMood} disabled={updating} />
-              <LevelChoices label={t('mind.stress')} choices={stressChoices} selected={editStress} onSelect={setEditStress} disabled={updating} />
+              <LevelChoices label={t('mind.stress')} choices={stressChoices} selected={editStress} onSelect={setEditStress} disabled={updating} tone="stress" />
               <TextInput accessibilityLabel={t('mind.note')} value={editNote} onChangeText={setEditNote} placeholder={t('mind.notePlaceholder')} placeholderTextColor={tokens.cardMutedText} selectionColor={tokens.brandCyan} multiline textAlignVertical="top" editable={!updating} style={[styles.noteInput, { backgroundColor: tokens.cardElevated, borderColor: tokens.border, color: tokens.cardText }]} />
               {updateError && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t('mind.updateError')}</Text>}
               <View style={styles.dialogActions}>
@@ -283,9 +282,7 @@ export default function MoodHistoryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: spacing.space6, paddingBottom: 112, width: '100%', maxWidth: 568, alignSelf: 'center' },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  heading: { ...typography.screenTitle },
-  switcher: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: spacing.space1, marginTop: spacing.space5, marginBottom: spacing.space4 },
+  switcher: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: spacing.space1, marginBottom: spacing.space4 },
   switchButton: { flex: 1, minHeight: 44, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' }, switchText: { ...typography.label, fontWeight: '700' },
   cardTitle: { ...typography.sectionTitle }, body: { ...typography.body, lineHeight: 23 }, error: { ...typography.label },
   stateCard: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },

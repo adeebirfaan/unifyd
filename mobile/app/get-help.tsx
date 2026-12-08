@@ -9,6 +9,8 @@ import { Text } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
 import { SUPPORT_LINES, UMPSA_COUNSELLING } from '@/constants/supportLines';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { isTailoredUniversity } from '@/constants/universities';
+import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
@@ -31,6 +33,7 @@ function Row({ icon, label, onPress, accessibilityLabel, testID }: { icon: IconN
 export default function GetHelpScreen() {
   const { tokens } = useAppearance();
   const { t } = useI18n();
+  const { profile } = useAuth();
   const [linkError, setLinkError] = useState(false);
 
   function open(url: string) {
@@ -46,7 +49,11 @@ export default function GetHelpScreen() {
       </Pressable>
       <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('wellbeing.help.title')}</Text>
 
-      <View testID="help-counsellor" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+      {/* The UMPSA counsellor card is for UMPSA students only (owner decision 2026-12-09); others get a general pointer. */}
+      {!isTailoredUniversity(profile?.university) ? <View testID="help-counsellor-general" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+        <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.uniTitle')}</Text>
+        <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.uniBody')}</Text>
+      </View> : <View testID="help-counsellor" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.counsellorTitle')}</Text>
         <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.counsellorBody')}</Text>
         <Pressable testID="help-book" accessibilityRole="link" accessibilityLabel={t('wellbeing.help.bookA11y')} onPress={() => open(UMPSA_COUNSELLING.bookingUrl)}
@@ -58,7 +65,7 @@ export default function GetHelpScreen() {
         <Row testID="help-counsellors" icon="people-outline" label={t('wellbeing.help.counsellors')} accessibilityLabel={t('wellbeing.help.counsellors')} onPress={() => open(UMPSA_COUNSELLING.counsellorsUrl)} />
         <Row testID="help-centre" icon="call-outline" label={centre} accessibilityLabel={t('poof.call', { name: centre })} onPress={() => open(`tel:${UMPSA_COUNSELLING.tel}`)} />
         <Text style={[styles.path, { color: tokens.cardMutedText }]}>{t('wellbeing.help.centreHours')}</Text>
-      </View>
+      </View>}
 
       <View testID="help-now" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.nowTitle')}</Text>

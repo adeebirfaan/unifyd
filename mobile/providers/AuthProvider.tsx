@@ -42,9 +42,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
-  const checkSession = useCallback(async () => {
-    setSessionChecked(false);
-    setSessionError(null);
+  const readSession = useCallback(async () => {
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
@@ -55,6 +53,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSessionChecked(true);
     }
   }, []);
+
+  const checkSession = useCallback(async () => {
+    setSessionChecked(false);
+    setSessionError(null);
+    await readSession();
+  }, [readSession]);
 
   const loadProfile = useCallback(async (userId: string, background = false): Promise<boolean> => {
     const version = ++requestVersion.current;
@@ -94,22 +98,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
     });
-    void checkSession();
+    // Started a microtask later so no state is set while the effect itself runs.
+    void Promise.resolve().then(readSession);
     return () => subscription.unsubscribe();
-  }, [checkSession]);
+  }, [readSession]);
 
+  // Signed out: clear the profile while rendering; the effect below only cancels a profile load still in flight.
+  const signedOut = sessionChecked && !session;
+  if (signedOut && (profile !== null || profileState !== 'idle' || profileError !== null)) {
+    setProfile(null);
+    setProfileState('idle');
+    setProfileError(null);
+  }
+
+  const userId = session?.user.id;
   useEffect(() => {
     if (!sessionChecked) return;
-    if (!session) {
-      ++requestVersion.current;
-      setProfile(null);
-      setProfileState('idle');
-      setProfileError(null);
-      return;
-    }
-    void loadProfile(session.user.id);
-    return () => { ++requestVersion.current; };
-  }, [sessionChecked, session?.user.id, loadProfile]);
+    const versions = requestVersion;
+    if (!userId) { ++versions.current; return; }
+    let active = true;
+    void Promise.resolve().then(() => { if (active) return loadProfile(userId); });
+    return () => { active = false; ++versions.current; };
+  }, [sessionChecked, userId, loadProfile]);
 
   const refreshProfile = useCallback(async () => {
     if (!session) return false;

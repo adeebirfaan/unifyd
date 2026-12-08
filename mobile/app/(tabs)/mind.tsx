@@ -15,6 +15,7 @@ import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AfterCheckInCard } from '@/components/mind/AfterCheckInCard';
 import { LevelChoices } from '@/components/mind/LevelChoices';
 import { Moments } from '@/components/mind/Moments';
+import { PoofNudgeCard } from '@/components/mind/PoofNudgeCard';
 import { MOOD_ICONS, STRESS_ICONS } from '@/components/mind/levelIcons';
 import { DailyDeckCard, IdeasDeckCard, WeekDeckCard } from '@/components/mind/MindCards';
 import type { TrendLoad } from '@/components/mind/MindCards';
@@ -27,6 +28,11 @@ import type { TrendEntry } from '@/lib/moodTrends';
 import { supabase } from '@/lib/supabase';
 import type { CheckInLevels } from '@/lib/wellbeing';
 import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
+import { useNudgeSnooze } from '@/hooks/useNudgeSnooze';
+import { loadDashboardFacts } from '@/lib/dashboardData';
+import type { DashboardFacts } from '@/lib/dashboardFacts';
+import { localDateKey } from '@/lib/wellbeing';
+import { nudgeFor } from '@/lib/wellbeingNudges';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -38,8 +44,9 @@ const WEEK = 7;
 /**
  * Mind main page (2026-11-15 revamp; Wellbeing polish 2026-12-07): the band, the Mind deck (This week on the brand
  * gradient with the mood as a word, Each day on Navy, Ideas on Indigo; dots and a swipe hint), four icon shortcuts
- * (Get help, Breathe, Reflect, History), and the check-in card. After a save the card shows "Checked in at …" with the
- * follow-up tips and Check in again, and a toast confirms. History, edit, delete, and the 30-day view live on /mood-history.
+ * (Get help, Breathe, Reflect, Journal), and the check-in card. After a save the card shows "Checked in at …" with the
+ * follow-up tips and Check in again, and a toast confirms. The private diary and the check-in history (edit, delete,
+ * 30-day view) live on /journal, in its Journal and Check-ins tabs (2026-12-08).
  */
 export default function MindScreen() {
   const { session } = useAuth();
@@ -58,6 +65,9 @@ export default function MindScreen() {
   const [week, setWeek] = useState<TrendLoad>({ state: 'loading' });
   const [latest, setLatest] = useState<TrendEntry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [facts, setFacts] = useState<DashboardFacts | null>(null);
+  const [nudgeNotNow, snoozeNudge] = useNudgeSnooze(userId);
+  const factsRequest = useRef(0);
   const request = useRef(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollTopOnLeave(scrollRef);
@@ -102,6 +112,16 @@ export default function MindScreen() {
     return () => { ++request.current; };
   }, [loadWeek]));
 
+  // Poof's heads-up reads Studies, Finance and Wellbeing facts; a failed read just shows no heads-up (2026-12-08).
+  useFocusEffect(useCallback(() => {
+    if (!userId) return;
+    const current = ++factsRequest.current;
+    loadDashboardFacts(userId).then((loaded) => { if (current === factsRequest.current) setFacts(loaded); })
+      .catch(() => { if (current === factsRequest.current) setFacts(null); });
+    return () => { ++factsRequest.current; };
+  }, [userId]));
+  const nudge = facts && nudgeNotNow !== undefined && nudgeNotNow !== localDateKey(new Date()) ? nudgeFor(facts) : null;
+
   async function saveCheckIn() {
     if (saving) return;
     const errors: FormErrors = {
@@ -140,6 +160,9 @@ export default function MindScreen() {
         {userId && <Moments key={userId} userId={userId} />}
       </BrandBand>
 
+      {/* Poof's heads-up: Studies, Finance and Wellbeing side by side; one at a time, hidden for the day after Not now. */}
+      {nudge && <PoofNudgeCard testID="mind-nudge" nudge={nudge} onDismiss={snoozeNudge} />}
+
       {/* 2. Mind deck, as Wallet's and Studies' decks: This week on the brand gradient, then Each day and Ideas. */}
       {/* Wellbeing polish (2026-12-07): dots and an always-shown hint, back cards on blue shades, as Finance and Studies. */}
       <InsightDeck testID="mind-deck" indicator="dots"
@@ -156,7 +179,7 @@ export default function MindScreen() {
         { key: 'get-help', icon: 'help-buoy-outline', label: t('wellbeing.tile.help'), a11y: t('wellbeing.getHelp'), onPress: () => router.push('/get-help'), primary: true },
         { key: 'breathing', icon: 'leaf-outline', label: t('wellbeing.tile.breathe'), a11y: t('wellbeing.breathe.title'), onPress: () => router.push('/breathing') },
         { key: 'reflect', icon: 'chatbubbles-outline', label: t('wellbeing.tile.reflect'), a11y: t('wellbeing.reflect.title'), onPress: () => router.push('/how-have-you-been') },
-        { key: 'history', icon: 'time-outline', label: t('mind.viewHistory'), a11y: t('mind.viewHistory'), onPress: () => router.push('/mood-history') },
+        { key: 'journal', icon: 'book-outline', label: t('wellbeing.tile.journal'), a11y: t('journal.title'), onPress: () => router.push('/journal') },
       ]} /></View>
 
       {/* 4. The check-in, on its own for fast access (SRS-FR-601 to 604). */}
@@ -165,8 +188,8 @@ export default function MindScreen() {
         {afterCheckIn
           ? <AfterCheckInCard levels={afterCheckIn.levels} time={afterCheckIn.time} onAgain={() => setAfterCheckIn(null)} onBreathe={() => router.push('/breathing')} />
           : <>
-          <LevelChoices label={t('mind.mood')} choices={moodChoices} selected={mood} onSelect={(value) => { setMood(value); setFormErrors((current) => ({ ...current, mood: undefined })); }} error={formErrors.mood} disabled={saving} />
-          <LevelChoices label={t('mind.stress')} choices={stressChoices} selected={stress} onSelect={(value) => { setStress(value); setFormErrors((current) => ({ ...current, stress: undefined })); }} error={formErrors.stress} disabled={saving} />
+          <LevelChoices label={t('mind.mood')} choices={moodChoices} selected={mood} onSelect={(value) => { setMood(value); setFormErrors((current) => ({ ...current, mood: undefined })); }} error={formErrors.mood} disabled={saving} testID="mind-mood-choices" />
+          <LevelChoices label={t('mind.stress')} choices={stressChoices} selected={stress} onSelect={(value) => { setStress(value); setFormErrors((current) => ({ ...current, stress: undefined })); }} error={formErrors.stress} disabled={saving} tone="stress" testID="mind-stress-choices" />
           {noteOpen || note
             ? <TextInput accessibilityLabel={t('mind.note')} value={note} onChangeText={setNote} placeholder={t('mind.notePlaceholder')} placeholderTextColor={tokens.cardMutedText} selectionColor={tokens.brandCyan} multiline textAlignVertical="top" editable={!saving} autoFocus={noteOpen && !note} style={[styles.noteInput, { backgroundColor: tokens.cardElevated, borderColor: tokens.border, color: tokens.cardText }]} />
             : <Pressable testID="mind-add-note" accessibilityRole="button" onPress={() => setNoteOpen(true)} disabled={saving} style={({ pressed }) => [styles.addNote, pressed && styles.pressed]}>

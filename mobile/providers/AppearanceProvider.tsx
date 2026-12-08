@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -30,7 +30,7 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
   const { profile, session, refreshProfile } = useAuth();
   const systemScheme = useColorScheme();
   const [pendingPreference, setPendingPreference] = useState<ThemePreference | null>(null);
-  const [lastPreference, setLastPreference] = useState<ThemePreference | null>(null);
+  const [lastPreference, setLastPreference] = useState<ThemePreference | null>(() => isThemePreference(profile?.theme_preference) ? profile.theme_preference : null);
   const savedPreference: ThemePreference = profile
     ? (isThemePreference(profile.theme_preference) ? profile.theme_preference : 'dark')
     : (lastPreference ?? 'system');
@@ -38,10 +38,14 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
   // Light only while the choice is off (2026-12 colour revamp); the preference is still read so it can return.
   const mode = !APPEARANCE_CHOICE ? 'light' : preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
 
-  useEffect(() => {
+  // When the profile or its saved choice changes, remember it and drop any pending choice (set while rendering).
+  const profileKey = `${profile?.id ?? ''}|${profile?.theme_preference ?? ''}`;
+  const [seenKey, setSeenKey] = useState(profileKey);
+  if (profileKey !== seenKey) {
+    setSeenKey(profileKey);
     if (isThemePreference(profile?.theme_preference)) setLastPreference(profile.theme_preference);
     setPendingPreference(null);
-  }, [profile?.id, profile?.theme_preference]);
+  }
 
   async function savePreference(value: ThemePreference): Promise<string | null> {
     if (!session || !profile) return 'Your profile is unavailable. Please try again.';

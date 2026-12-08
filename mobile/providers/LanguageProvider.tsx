@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 
 import { DEFAULT_LANGUAGE, normalizeLanguagePreference, translate } from '@/constants/i18n';
@@ -16,11 +16,13 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: PropsWithChildren) {
   const { profile, session, refreshProfile } = useAuth();
-  const [language, setLanguage] = useState<LanguagePreference>(DEFAULT_LANGUAGE);
-
-  useEffect(() => {
+  const [language, setLanguage] = useState<LanguagePreference>(() => profile ? normalizeLanguagePreference(profile.language_preference) : DEFAULT_LANGUAGE);
+  // Follow a newly loaded profile's language, set while rendering rather than in an effect (no extra render pass).
+  const [seenProfile, setSeenProfile] = useState(profile);
+  if (profile !== seenProfile) {
+    setSeenProfile(profile);
     if (profile) setLanguage(normalizeLanguagePreference(profile.language_preference));
-  }, [profile]);
+  }
 
   const saveLanguage = useCallback(async (value: LanguagePreference): Promise<boolean> => {
     if (!session || !profile) return false;

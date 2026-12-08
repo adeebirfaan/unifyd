@@ -65,6 +65,13 @@ test('Poof greets, summarises real data, answers with AI or rules, and links int
   await page.getByRole('button', { name: 'Chat with Poof' }).click();
   const poof = sheet(page);
   await expect(poof).toBeVisible();
+  await expect(poof.getByTestId('poof-header')).toHaveCSS('background-color', 'rgb(0, 122, 251)');
+  await expect(poof.getByTestId('poof-composer-area')).toHaveCSS('background-color', 'rgb(0, 122, 251)');
+  await expect(poof.getByTestId('poof-input')).not.toHaveCSS('background-color', 'rgb(0, 122, 251)');
+  const thread = poof.getByTestId('poof-thread');
+  await expect(thread).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const borderRadius = await thread.evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
+  expect(parseFloat(borderRadius)).toBeGreaterThan(0);
   await expect(poof.getByText('Hey, I’m Poof!', { exact: false })).toBeVisible();
 
   // The summary uses the student's own figures and offers matching actions.

@@ -90,6 +90,11 @@ export default function HowHaveYouBeenScreen() {
             style={({ pressed }) => [styles.primary, buttonStyle(outcome === 'suggestHelp' ? 'secondary' : 'primary', tokens, true), pressed && styles.pressed]}>
             <Text style={[styles.buttonText, { color: buttonColors(outcome === 'suggestHelp' ? 'secondary' : 'primary', tokens, true).text }]}>{t('wellbeing.reflect.done')}</Text>
           </Pressable>
+          {/* 2026-12-08: a quiet way on to the private journal; the answers above are still not saved. */}
+          <Pressable testID="reflect-journal" accessibilityRole="link" onPress={() => router.replace('/journal-entry')} style={({ pressed }) => [styles.journalLink, pressed && styles.pressed]}>
+            <Ionicons name="book-outline" size={18} color={tokens.pageAccent} />
+            <Text style={[styles.journalText, { color: tokens.pageAccent }]}>{t('wellbeing.reflect.journal')}</Text>
+          </Pressable>
         </View>
       </View>}
     </Screen>
@@ -113,5 +118,7 @@ const styles = StyleSheet.create({
   primary: { minHeight: 56, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space5 },
   outlined: { borderWidth: 1 },
   buttonText: { ...typography.body, fontWeight: '700' },
+  journalLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2 },
+  journalText: { ...typography.body, fontWeight: '600' },
   pressed: { opacity: 0.7 },
 });

@@ -11,6 +11,7 @@ import { SelectionField } from '@/components/profile/SelectionField';
 import { courseColour } from '@/components/timetable/WeekGrid';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { radius, spacing, typography } from '@/constants/theme';
+import { hasCourseCatalogue } from '@/constants/universities';
 import { creditSummary, isAcademicSession, loadCatalogCourses, loadCatalogSessions, loadStudentCourses, parseCreditHours, readSemesterChoice, writeSemesterChoice } from '@/lib/semesterCourses';
 import type { CatalogCourse, Semester, StudentSemesterCourse } from '@/lib/semesterCourses';
 import { supabase } from '@/lib/supabase';
@@ -22,8 +23,10 @@ type LoadState = 'loading' | 'ready' | 'error';
 type FormState = 'new' | StudentSemesterCourse | null;
 
 export default function MySemesterScreen() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id;
+  // The subject catalogue is UMPSA Faculty of Computing only; others add their own subjects (2026-12-09).
+  const catalogue = hasCourseCatalogue(profile?.university, profile?.faculty);
   const { mode, tokens } = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -57,7 +60,7 @@ export default function MySemesterScreen() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    void Promise.all([loadCatalogSessions(), readSemesterChoice(userId)]).then(([available, saved]) => {
+    void Promise.all([catalogue ? loadCatalogSessions() : Promise.resolve([] as string[]), readSemesterChoice(userId)]).then(([available, saved]) => {
       if (!active) return;
       setSessions(available);
       setAcademicSession(saved?.academicSession ?? (available.length === 1 ? available[0] : ''));
@@ -65,7 +68,7 @@ export default function MySemesterScreen() {
       setInitialized(true);
     }).catch(() => { if (active) { setInitializationError(true); setState('error'); } });
     return () => { active = false; };
-  }, [userId, initializationAttempt]);
+  }, [userId, initializationAttempt, catalogue]);
 
   const loadSelected = useCallback(async (pull = false) => {
     if (!initialized) return;
@@ -199,10 +202,10 @@ export default function MySemesterScreen() {
       <View style={styles.topRow}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
         {/* Custom subjects are a quiet text action; Add subject is the one main button (2026-12-06). */}
-        <Pressable testID="semester-add-custom" accessibilityRole="button" accessibilityLabel={t('semester.addCustom')} accessibilityState={{ disabled: !validSession }} disabled={!validSession} onPress={() => openForm('new')}
+        {catalogue && <Pressable testID="semester-add-custom" accessibilityRole="button" accessibilityLabel={t('semester.addCustom')} accessibilityState={{ disabled: !validSession }} disabled={!validSession} onPress={() => openForm('new')}
           style={({ pressed }) => [styles.textAction, (pressed || !validSession) && styles.dimmed]}>
           <Ionicons name="create-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('semester.customShort')}</Text>
-        </Pressable>
+        </Pressable>}
       </View>
       <View style={styles.titleBlock}>
         <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t('semester.title')}</Text>
@@ -234,8 +237,8 @@ export default function MySemesterScreen() {
                   <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
                 </Pressable>)}
               </View>}
-      {state !== 'error' && <AppButton testID="semester-add" icon="add" label={t('semester.add')} disabled={!validSession} onPress={() => { void openCatalog(); }} />}
-      <View style={styles.notice}><Ionicons name="information-circle-outline" size={19} color={tokens.mutedText} /><Text style={[styles.small, styles.noticeText, { color: tokens.mutedText }]}>{t('semester.helper')}</Text></View>
+      {state !== 'error' && <AppButton testID="semester-add" icon="add" label={t('semester.add')} disabled={!validSession} onPress={() => { if (catalogue) void openCatalog(); else openForm('new'); }} />}
+      <View style={styles.notice}><Ionicons name="information-circle-outline" size={19} color={tokens.mutedText} /><Text style={[styles.small, styles.noticeText, { color: tokens.mutedText }]}>{t(catalogue ? 'semester.helper' : 'semester.helperOwn')}</Text></View>
     </ScrollView>
 
     {/* Session and semester live in a sheet behind the one-line summary, as on My timetable. */}

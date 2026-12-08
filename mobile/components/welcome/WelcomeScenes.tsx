@@ -2,17 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from '@/components/AppText';
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { PoofMascot } from '@/components/mascot/PoofMascot';
 import { colors, radius, spacing } from '@/constants/theme';
 import { CARD_SHADES } from '@/lib/cardShades';
-import { dotAt, mixColour, morphOutline, outlinePath } from '@/lib/shapeMorph';
-import { BLOB_OUTLINE, LOGO_DOT, LOGO_OUTLINE, MORPH_VIEW, POOF_DOT, POOF_FILL, POOF_OUTLINE } from '@/components/welcome/poofMorphShapes';
+import { POOF_GREETING_MS, PoofTransformation } from '@/components/welcome/PoofTransformation';
 import { useI18n } from '@/providers/LanguageProvider';
 
 // Welcome tour pictures (2026-12-06). Drawn from the app's own shapes (cards, chips, rings, Poof) on the brand blue;
@@ -147,25 +146,9 @@ function Ring({ size, stroke, progress, active, still, track = 'rgba(255,255,255
   </Svg>;
 }
 
-// 3 — A Focus ring with the day's study bits hovering around it.
-export function StudiesScene({ active, still }: SceneProps) {
-  const { t } = useI18n();
-  return <Stage>
-    <Glow active={active} still={still} />
-    <Float active={active} still={still} duration={4400} distance={4}>
-      <View style={styles.focusDisc}>
-        <Ring size={176} stroke={10} progress={0.72} active={active} still={still} />
-        <View style={styles.focusCentre}><Text style={styles.focusLabel}>{t('welcome.focus')}</Text><FinanceNumber style={styles.focusTime}>25:00</FinanceNumber></View>
-      </View>
-    </Float>
-    <PopIn active={active} still={still} delay={300} style={[styles.spot, { top: '10%', left: '5%' }]}><Float active={active} still={still} delay={100}><Chip icon="calendar-outline" label={t('welcome.chipDue')} /></Float></PopIn>
-    <PopIn active={active} still={still} delay={520} style={[styles.spot, { top: '42%', right: '4%' }]}><Float active={active} still={still} delay={700}><Chip icon="book-outline" label="BCS2113" /></Float></PopIn>
-    <PopIn active={active} still={still} delay={740} style={[styles.spot, { bottom: '9%', left: '9%' }]}><Float active={active} still={still} delay={1200}><Chip icon="checkmark-circle-outline" label={t('welcome.chipTask')} /></Float></PopIn>
-  </Stage>;
-}
-
-// 4 — A breathing circle (in 4 s, out 6 s, as the Breathing break) and gentle wellbeing chips.
-export function WellbeingScene({ active, still }: SceneProps) {
+// 3 — Studies and wellbeing together (4-page tour, owner decision 2026-12-08): the Focus ring beside a breathing
+// circle (in 4 s, out 6 s, as the Breathing break), with one study chip and one wellbeing chip.
+export function StudyWellScene({ active, still }: SceneProps) {
   const { t } = useI18n();
   const [breath] = useState(() => new Animated.Value(0.5));
   useEffect(() => {
@@ -180,100 +163,32 @@ export function WellbeingScene({ active, still }: SceneProps) {
   }, [active, still, breath]);
   const grow = (from: number, to: number) => ({ transform: [{ scale: breath.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) }] });
   return <Stage>
-    <Glow active={active} still={still} />
-    <View style={styles.breathWrap}>
-      <Animated.View style={[styles.breathRing, styles.breathOuter, grow(0.78, 1.06)]} />
-      <Animated.View style={[styles.breathRing, styles.breathMiddle, grow(0.84, 1.04)]} />
-      <View style={styles.breathCore}><Ionicons name="leaf-outline" size={40} color={colors.brandBlue} /></View>
+    <Glow active={active} still={still} size={300} />
+    <View style={styles.pair}>
+      <Float active={active} still={still} duration={4400} distance={4}>
+        <View style={styles.focusSmall}>
+          <Ring size={132} stroke={9} progress={0.72} active={active} still={still} />
+          <View style={styles.focusCentre}><Text style={styles.focusLabel}>{t('welcome.focus')}</Text><FinanceNumber style={styles.focusTimeSmall}>25:00</FinanceNumber></View>
+        </View>
+      </Float>
+      <View style={styles.breathSmall}>
+        <Animated.View style={[styles.breathRing, styles.breathOuterSmall, grow(0.78, 1.06)]} />
+        <Animated.View style={[styles.breathRing, styles.breathMiddleSmall, grow(0.84, 1.04)]} />
+        <View style={styles.breathCoreSmall}><Ionicons name="leaf-outline" size={30} color={colors.brandBlue} /></View>
+      </View>
     </View>
-    <PopIn active={active} still={still} delay={300} style={[styles.spot, { top: '9%', right: '6%' }]}><Float active={active} still={still} delay={300}><Chip icon="happy-outline" label={t('welcome.chipMood')} /></Float></PopIn>
-    <PopIn active={active} still={still} delay={520} style={[styles.spot, { top: '44%', left: '4%' }]}><Float active={active} still={still} delay={900}><Chip icon="leaf-outline" label={t('welcome.chipBreathe')} /></Float></PopIn>
-    <PopIn active={active} still={still} delay={740} style={[styles.spot, { bottom: '9%', right: '10%' }]}><Float active={active} still={still} delay={1400}><Chip icon="call-outline" label={t('welcome.chipHelp')} /></Float></PopIn>
+    <PopIn active={active} still={still} delay={300} style={[styles.spot, { top: '12%', left: '6%' }]}><Float active={active} still={still} delay={100}><Chip icon="calendar-outline" label={t('welcome.chipDue')} /></Float></PopIn>
+    <PopIn active={active} still={still} delay={520} style={[styles.spot, { bottom: '12%', right: '6%' }]}><Float active={active} still={still} delay={900}><Chip icon="happy-outline" label={t('welcome.chipMood')} /></Float></PopIn>
   </Stage>;
 }
-
-// 5 — Private by design: a shield with four true promises around it.
-export function PrivacyScene({ active, still }: SceneProps) {
-  const { t } = useI18n();
-  const chips: { icon: IconName; label: string }[] = [
-    { icon: 'lock-closed-outline', label: t('welcome.chipOnlyYou') }, { icon: 'business-outline', label: t('welcome.chipNoBank') },
-    { icon: 'receipt-outline', label: t('welcome.chipNoPhotos') }, { icon: 'sparkles-outline', label: t('welcome.chipTotals') },
-  ];
-  const chip = (index: number) => <PopIn key={index} active={active} still={still} delay={250 + index * 160} style={styles.privacyChip}><Float active={active} still={still} delay={index * 450} distance={4}><Chip icon={chips[index]!.icon} label={chips[index]!.label} wrap /></Float></PopIn>;
-  return <Stage>
-    <Glow active={active} still={still} size={280} />
-    <View style={styles.privacyRow}>{chip(0)}{chip(1)}</View>
-    <Float active={active} still={still} duration={4200} distance={5} style={styles.shieldWrap}>
-      <View style={styles.shield}><Ionicons name="shield-checkmark" size={58} color={colors.brandBlue} /></View>
-    </Float>
-    <View style={styles.privacyRow}>{chip(2)}{chip(3)}</View>
-  </Stage>;
-}
-
-// 6 — Meet Poof (owner idea 2026-12-06, after local-assets/storyboard.png; option D): the Unifyd mark wiggles, then
-// truly morphs, point by point, from the logo's traced outline into a round blob and on into Poof's traced silhouette,
-// while the logo's dot glides to Poof's own dot. The real poof.png then fades in exactly over the silhouette, pops,
-// waves and says hi. The storyboard is not shipped; Poof's artwork is never redrawn (the silhouette is one flat colour
-// shown only until the real image covers it). Outlines: components/welcome/poofMorphShapes.ts.
-const SPARKS = [{ x: 68, y: -96, rotate: '20deg' }, { x: 88, y: -78, rotate: '55deg' }, { x: -86, y: -70, rotate: '-40deg' }];
-const START_MS = 400;
-const WIGGLE_MS = 560;
-const MORPH_MS = 1250;
-const SPLIT = 0.45;
 
 export function MeetPoofScene({ active, still }: SceneProps) {
   const { t } = useI18n();
-  const [progress, setProgress] = useState(0);
-  const [wiggle] = useState(() => new Animated.Value(0));
-  const [reveal] = useState(() => new Animated.Value(still ? 1 : 0));
-  const [pop] = useState(() => new Animated.Value(1));
-  const [wave] = useState(() => new Animated.Value(0));
-  const [hello] = useState(() => new Animated.Value(still ? 1 : 0));
-  useEffect(() => {
-    if (still) { wiggle.setValue(0); wave.setValue(0); pop.setValue(1); reveal.setValue(1); hello.setValue(1); return; }
-    [wiggle, reveal, wave, hello].forEach((value) => value.setValue(0)); pop.setValue(1);
-    let frame = requestAnimationFrame(() => setProgress(0));
-    if (!active) return () => cancelAnimationFrame(frame);
-    const timing = (value: Animated.Value, toValue: number, duration: number, easing = Easing.inOut(Easing.sin)) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: true });
-    const shake = Animated.sequence([timing(wiggle, 1, 120), timing(wiggle, -1, 160), timing(wiggle, 1, 160), timing(wiggle, 0, 120)]);
-    const finale = Animated.sequence([
-      Animated.parallel([timing(reveal, 1, 260, Easing.out(Easing.quad)), Animated.sequence([timing(pop, 1.08, 150, Easing.out(Easing.quad)), Animated.spring(pop, { toValue: 1, friction: 4, tension: 90, useNativeDriver: true })])]),
-      Animated.parallel([
-        Animated.sequence([timing(wave, 1, 220), timing(wave, -1, 300), timing(wave, 1, 300), timing(wave, 0, 220)]),
-        Animated.sequence([Animated.delay(150), Animated.spring(hello, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true })]),
-      ]),
-    ]);
-    const shakeTimer = setTimeout(() => shake.start(), START_MS);
-    // The morph is drawn frame by frame from the clock, so it stays smooth and lands exactly on Poof's outline.
-    const morphTimer = setTimeout(() => {
-      const begin = Date.now();
-      const tick = () => {
-        const p = Math.min(1, (Date.now() - begin) / MORPH_MS);
-        setProgress(p);
-        if (p < 1) frame = requestAnimationFrame(tick); else finale.start();
-      };
-      frame = requestAnimationFrame(tick);
-    }, START_MS + WIGGLE_MS - 60);
-    return () => { clearTimeout(shakeTimer); clearTimeout(morphTimer); cancelAnimationFrame(frame); shake.stop(); finale.stop(); };
-  }, [active, still, wiggle, reveal, pop, wave, hello]);
-  const outline = morphOutline(LOGO_OUTLINE, BLOB_OUTLINE, POOF_OUTLINE, progress, SPLIT);
-  const fill = progress <= SPLIT ? WHITE : mixColour(WHITE, POOF_FILL, (progress - SPLIT) / (1 - SPLIT) * 1.4);
-  const dot = dotAt(LOGO_DOT, POOF_DOT, (progress - 0.12) / 0.88);
+  const hello = useEntrance(active, still, POOF_GREETING_MS);
   return <Stage>
     <Glow active={active} still={still} />
     <View style={styles.meetStage}>
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: pop }] }]}>
-        {!still && <Animated.View testID="welcome-morph" style={[StyleSheet.absoluteFill, { opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ rotate: wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) }] }]}>
-          <Svg width={MORPH_VIEW.width} height={MORPH_VIEW.height} viewBox={`0 0 ${MORPH_VIEW.width} ${MORPH_VIEW.height}`}>
-            <Path d={outlinePath(outline)} fill={fill} />
-            <Circle cx={dot.cx} cy={dot.cy} r={dot.r} fill={fill} />
-          </Svg>
-        </Animated.View>}
-        <Animated.View style={[styles.meetPoof, { opacity: reveal, transform: [{ rotate: wave.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }] }]}>
-          <Image testID="welcome-poof-meet" source={require('../../assets/mascots/poof/poof.png')} resizeMode="contain" style={styles.meetPoofArt} />
-        </Animated.View>
-      </Animated.View>
-      {SPARKS.map((spark, index) => <Animated.View key={index} style={[styles.spark, { opacity: hello, transform: [{ translateX: spark.x }, { translateY: spark.y }, { rotate: spark.rotate }, { scaleY: hello }] }]} />)}
+      {(active || still) && <PoofTransformation still={still} />}
       <Animated.View style={[styles.bubble, { opacity: hello, transform: [{ translateY: hello.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }, { scale: hello.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
         <Text style={styles.bubbleText}>{t('welcome.poofHi')}</Text>
         <View style={styles.bubbleTail} />
@@ -308,24 +223,18 @@ const styles = StyleSheet.create({
   receiptRule: { height: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#98A2B3' },
   receiptTotal: { flexDirection: 'row', justifyContent: 'space-between' },
   scanLine: { position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: colors.brandCyan, shadowColor: colors.brandCyan, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
-  focusDisc: { width: 176, height: 176, alignItems: 'center', justifyContent: 'center' },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: spacing.space5 },
+  focusSmall: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   focusCentre: { position: 'absolute', alignItems: 'center' },
-  focusLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '600' },
-  focusTime: { color: WHITE, fontSize: 34 },
-  breathWrap: { width: 220, height: 220, alignItems: 'center', justifyContent: 'center' },
+  focusLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+  focusTimeSmall: { color: WHITE, fontSize: 26 },
+  breathSmall: { width: 140, height: 140, alignItems: 'center', justifyContent: 'center' },
   breathRing: { position: 'absolute', borderRadius: 999 },
-  breathOuter: { width: 220, height: 220, backgroundColor: 'rgba(255,255,255,0.12)' },
-  breathMiddle: { width: 164, height: 164, backgroundColor: 'rgba(255,255,255,0.2)' },
-  breathCore: { width: 104, height: 104, borderRadius: 52, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },
-  privacyRow: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.space4, gap: spacing.space2 },
-  privacyChip: { width: '48%' },
-  shieldWrap: { marginVertical: spacing.space6 },
-  shield: { width: 136, height: 136, borderRadius: 40, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center', shadowColor: '#001A4D', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  breathOuterSmall: { width: 140, height: 140, backgroundColor: 'rgba(255,255,255,0.12)' },
+  breathMiddleSmall: { width: 104, height: 104, backgroundColor: 'rgba(255,255,255,0.2)' },
+  breathCoreSmall: { width: 68, height: 68, borderRadius: 34, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },
   meetStage: { width: 280, height: 260, alignItems: 'center', justifyContent: 'center' },
-  meetPoof: { position: 'absolute', top: 70, left: 45 },
-  meetPoofArt: { width: 190, height: 152 },
-  spark: { position: 'absolute', width: 4, height: 16, borderRadius: 2, backgroundColor: WHITE },
-  bubble: { position: 'absolute', top: 0, left: 8, backgroundColor: WHITE, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, shadowColor: '#001A4D', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
+  bubble: { position: 'absolute', top: -18, left: 2, backgroundColor: WHITE, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, shadowColor: '#001A4D', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
   bubbleText: { color: colors.brandBlue, fontSize: 17, fontWeight: '700' },
   bubbleTail: { position: 'absolute', bottom: -5, left: 28, width: 14, height: 14, backgroundColor: WHITE, transform: [{ rotate: '45deg' }] },
 });

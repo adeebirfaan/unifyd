@@ -16,11 +16,11 @@ export function useScrollTopOnLeave(ref: RefObject<ScrollViewInstance | SectionL
   const pending = useRef(false);
   useFocusEffect(useCallback(() => {
     const reset = () => {
-      const y = top?.current ?? 0;
+      const y = top ? top.current : 0;
       const node = ref.current;
       if (node && 'scrollToLocation' in node) node.getScrollResponder()?.scrollTo({ y, animated: false });
       else node?.scrollTo({ y, animated: false });
-      onReset?.();
+      if (onReset) onReset();
     };
     let frame: number | null = null;
     // One frame later, once the page is shown again (a hidden web page ignores scrolling).

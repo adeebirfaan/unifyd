@@ -67,19 +67,20 @@ export function DayList({ entries, clashing, day, onDay, onOpen }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.space3 },
+  // 16 between cards (was 12; owner request 2026-12-07: the Day view felt tight).
+  wrap: { gap: spacing.space4 },
   pills: { flexDirection: 'row', gap: spacing.space2 },
   pill: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: radius.radiusMd, alignItems: 'center', justifyContent: 'center', gap: 4 },
   pillText: { ...typography.label, fontWeight: '700' },
   dot: { width: 6, height: 6, borderRadius: 3 },
   empty: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, alignItems: 'center', gap: spacing.space2 },
   emptyText: { ...typography.body, textAlign: 'center' },
-  card: { borderWidth: 1, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space4, paddingRight: spacing.space4, paddingLeft: spacing.space4 + 4, overflow: 'hidden', minHeight: 76 },
+  card: { borderWidth: 1, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', gap: spacing.space4, paddingVertical: spacing.space5, paddingRight: spacing.space4, paddingLeft: spacing.space4 + 4, overflow: 'hidden', minHeight: 84 },
   edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
   timeCol: { width: 48 },
   time: { ...typography.body, fontWeight: '700' },
   timeEnd: { ...typography.label, fontWeight: '500' },
-  copy: { flex: 1, gap: 2 },
+  copy: { flex: 1, gap: spacing.space1 },
   code: { ...typography.label, fontWeight: '800', letterSpacing: 0.3 },
   name: { ...typography.body, fontWeight: '600' },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },

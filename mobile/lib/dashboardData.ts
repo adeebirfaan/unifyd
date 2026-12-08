@@ -1,5 +1,7 @@
 import { buildDashboardFacts, dashboardMonth, dashboardWeek, dashboardWellnessWindow } from '@/lib/dashboardFacts';
 import type { DashboardExpense, DashboardFacts, DashboardFocusRound, DashboardMood, DashboardTask } from '@/lib/dashboardFacts';
+import { buildHomeCards } from '@/lib/homeCards';
+import type { HomeCards } from '@/lib/homeCards';
 import { supabase } from '@/lib/supabase';
 
 const PAGE_SIZE = 500;
@@ -18,6 +20,11 @@ async function readAll<T>(page: Page<T>): Promise<T[]> {
 
 /** Reads only the signed-in student's rows needed for Home; RLS remains the boundary. */
 export async function loadDashboardFacts(userId: string, now = new Date()): Promise<DashboardFacts> {
+  return (await loadHomeDashboard(userId, now)).facts;
+}
+
+/** Home's facts plus the Home-only card figures (2026-12-08), from one set of queries. */
+export async function loadHomeDashboard(userId: string, now = new Date()): Promise<{ facts: DashboardFacts; cards: HomeCards }> {
   const month = dashboardMonth(now);
   const week = dashboardWeek(now);
   const window = dashboardWellnessWindow(now);
@@ -38,12 +45,13 @@ export async function loadDashboardFacts(userId: string, now = new Date()): Prom
   ]);
   if (monthly.error) throw monthly.error;
   const amount = (result: { data: unknown }) => (result.data as { amount: number | string } | null)?.amount ?? null;
-  return buildDashboardFacts({
-    expenses, tasks, moods, focusSessions, now,
-    monthlyBudget: amount(monthly),
+  const monthlyBudget = amount(monthly);
+  const facts = buildDashboardFacts({
+    expenses, tasks, moods, focusSessions, now, monthlyBudget,
     // A missing weekly budget or Focus table never blocks Home: those facts just stay empty.
     weeklyBudget: weekly.error ? null : amount(weekly),
   });
+  return { facts, cards: buildHomeCards({ expenses, tasks, moods, monthlyBudget, now }) };
 }
 
 async function readFocus(userId: string, week: { start: string; end: string }): Promise<DashboardFocusRound[]> {

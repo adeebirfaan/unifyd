@@ -85,7 +85,9 @@ test('curated local avatars: legacy fallback, choose and save an ID, shown on Ho
     await expect(picker.getByRole('radio', { name: 'Select Music girl avatar' })).toHaveAttribute('aria-checked', 'true');
     await expect(picker.getByRole('radio', { name: 'Select Turban girl avatar' })).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText('Profile saved.')).toBeVisible();
+    // The shared pill toast (as "Budget saved."), which leaves by itself.
+    await expect(page.getByTestId('profile-toast')).toContainText('Profile saved.');
+    await expect(page.getByTestId('profile-toast')).toHaveCount(0, { timeout: 6000 });
     expect((patches.at(-1) as { avatar_id?: unknown }).avatar_id).toBe('music_girl');
     expect(await storedAvatar()).toBe('music_girl');
 

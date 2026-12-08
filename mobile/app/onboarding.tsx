@@ -5,13 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/FormField';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
-import { AcademicFields, validateAcademicFields } from '@/components/profile/AcademicFields';
+import { AcademicFields, academicValues, initialUniversity, studyYearId, validateAcademicFields } from '@/components/profile/AcademicFields';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import { SelectionField } from '@/components/profile/SelectionField';
 import { isAvatarId, resolveAvatarId } from '@/constants/avatars';
 import { LANGUAGE_OPTIONS, normalizeLanguagePreference } from '@/constants/i18n';
 import { colors, spacing, typography } from '@/constants/theme';
-import { UMPSA_NAME, facultyForLabel, programmeForLabel } from '@/constants/umpsa-academic-catalog';
+import { programmeForLabel } from '@/constants/umpsa-academic-catalog';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
@@ -23,24 +23,23 @@ export default function OnboardingScreen() {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
+  const [university, setUniversity] = useState(initialUniversity(profile?.university));
   const [faculty, setFaculty] = useState(profile?.faculty ?? '');
   const [programme, setProgramme] = useState(programmeForLabel(profile?.faculty, profile?.programme)?.label ?? profile?.programme ?? '');
-  const [studyYear, setStudyYear] = useState(profile?.study_year?.toString() ?? '');
+  const [studyYear, setStudyYear] = useState(studyYearId(profile?.study_year));
   const [avatarId, setAvatarId] = useState(() => resolveAvatarId(profile?.avatar_id));
   const [language, setLanguage] = useState<string>(normalizeLanguagePreference(profile?.language_preference));
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'fullName' | 'faculty' | 'programme' | 'studyYear' | 'avatar' | 'language', string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'fullName' | 'university' | 'faculty' | 'programme' | 'studyYear' | 'avatar' | 'language', string>>>({});
   const [loading, setLoading] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
   async function handleSave() {
     const name = fullName.trim();
-    const facultyName = faculty.trim();
-    const programmeName = facultyForLabel(facultyName)?.programmes.length ? programme.trim() : null;
     const year = Number(studyYear);
     const validation = {
       fullName: !name ? t('common.nameRequired') : undefined,
-      ...validateAcademicFields(facultyName, programme, studyYear, t),
+      ...validateAcademicFields(university, faculty, programme, studyYear, t),
       avatar: !isAvatarId(avatarId) ? t('common.avatarRequired') : undefined,
       language: !LANGUAGE_OPTIONS.some((option) => option.id === language) ? t('language.required') : undefined,
     };
@@ -57,9 +56,7 @@ export default function OnboardingScreen() {
         .from('profiles')
         .update({
           full_name: name,
-          university: UMPSA_NAME,
-          faculty: facultyName,
-          programme: programmeName,
+          ...academicValues(university, faculty, programme),
           study_year: year,
           avatar_id: avatarId,
           language_preference: language,
@@ -99,7 +96,7 @@ export default function OnboardingScreen() {
 
           <View style={styles.form}>
             <FormField label={t('common.fullName')} value={fullName} onChangeText={setFullName} placeholder={t('common.fullNamePlaceholder')} autoComplete="name" textContentType="name" error={fieldErrors.fullName} />
-            <AcademicFields faculty={faculty} programme={programme} studyYear={studyYear} onFacultyChange={setFaculty} onProgrammeChange={setProgramme} onStudyYearChange={setStudyYear} errors={fieldErrors} />
+            <AcademicFields university={university} onUniversityChange={setUniversity} faculty={faculty} programme={programme} studyYear={studyYear} onFacultyChange={setFaculty} onProgrammeChange={setProgramme} onStudyYearChange={setStudyYear} errors={fieldErrors} />
             <SelectionField label={t('language.label')} value={language} placeholder={t('language.placeholder')} options={LANGUAGE_OPTIONS} onSelect={setLanguage} error={fieldErrors.language} />
             <AvatarPicker value={avatarId} onChange={setAvatarId} error={fieldErrors.avatar} />
             {error && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{error}</Text>}

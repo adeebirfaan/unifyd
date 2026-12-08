@@ -274,3 +274,39 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     await cleanup();
   }
 });
+
+test('non-UMPSA students add their own subjects without the catalogue', async ({ page }) => {
+  const { client, userId } = await testClient();
+  let original: { university: string | null; faculty: string | null } | null = null;
+  try {
+    const profile = await client.from('profiles').select('university,faculty').eq('id', userId).single();
+    if (profile.error) throw new Error('Could not read the test profile.');
+    original = { university: profile.data.university, faculty: profile.data.faculty };
+    const changed = await client.from('profiles').update({ university: 'Universiti Malaya', faculty: 'Faculty of Science' }).eq('id', userId);
+    if (changed.error) throw new Error('Could not set the non-UMPSA test profile.');
+
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Email' }).fill(email);
+    await page.getByRole('textbox', { name: 'Password' }).fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('tab', { name: 'Studies' }).click();
+    await page.getByRole('button', { name: 'My semester' }).click();
+    await expect(page.getByTestId('semester-add-custom')).toHaveCount(0);
+    await expect(page.getByText('Your own plan. The subject list covers UMPSA Faculty of Computing only, so add your subjects here yourself.')).toBeVisible();
+    await page.getByTestId('semester-term').click();
+    const termSheet = page.getByTestId('semester-term-sheet');
+    const sessionInput = termSheet.getByRole('textbox', { name: 'Academic session' });
+    await expect(sessionInput).toHaveAttribute('placeholder', '2026/2027');
+    await sessionInput.fill(session);
+    await termSheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByTestId('semester-add').click();
+    await expect(page.getByRole('textbox', { name: 'Subject name' })).toBeVisible();
+    await expect(page.getByText('Choose a catalogue subject')).toHaveCount(0);
+  } finally {
+    if (original) {
+      const restored = await client.from('profiles').update(original).eq('id', userId);
+      if (restored.error) throw new Error('Could not restore the test profile university and faculty.');
+    }
+    await client.auth.signOut();
+  }
+});

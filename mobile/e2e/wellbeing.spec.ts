@@ -157,7 +157,7 @@ test('After a check-in, the card offers breathing and two tips until Check in ag
 
   // Low mood, high stress: breathing plus a trusted person and rest.
   await page.getByRole('radio', { name: 'Mood: Low', exact: true }).click();
-  await page.getByRole('radio', { name: 'Stress: High', exact: true }).click();
+  await page.getByRole('radio', { name: 'Stress: Heavy', exact: true }).click();
   await page.getByRole('button', { name: 'Save check-in' }).click();
   await expect(page.getByTestId('mind-toast')).toContainText('Check-in saved.');
   const card = page.getByTestId('mind-after-checkin');
@@ -170,7 +170,7 @@ test('After a check-in, the card offers breathing and two tips until Check in ag
 
   // A calm check-in: everyday tips, no breathing invitation.
   await page.getByRole('radio', { name: 'Mood: Very good', exact: true }).click();
-  await page.getByRole('radio', { name: 'Stress: Very low', exact: true }).click();
+  await page.getByRole('radio', { name: 'Stress: Very light', exact: true }).click();
   await page.getByRole('button', { name: 'Save check-in' }).click();
   await expect(card).toContainText('Drink water and eat a proper meal.');
   await expect(card.getByTestId('mind-after-breathe')).toHaveCount(0);

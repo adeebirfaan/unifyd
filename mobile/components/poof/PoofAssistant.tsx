@@ -31,6 +31,8 @@ type FactsState = { status: 'loading' } | { status: 'error' } | { status: 'ready
 
 const SUGGESTIONS = ['topSpending', 'canSpend', 'prioritise', 'overdue', 'improve', 'transport', 'deadline'] as const;
 const greetedKey = (userId: string) => `unifyd:poof-greeted:${userId}`;
+// White marks on the blue header and composer area.
+const onBlue = { tile: 'rgba(255,255,255,0.18)', line: 'rgba(255,255,255,0.45)', muted: 'rgba(255,255,255,0.75)' };
 
 /** In-app destinations for Poof's suggestions. Every action only navigates; nothing is saved for the student. */
 function openDestination(action: PoofActionId) {
@@ -187,20 +189,25 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
       <View style={styles.root}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('poof.close')} onPress={() => { if (shown.current) close(); }} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoid} pointerEvents="box-none">
-          <View testID="poof-assistant" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, marginTop: insets.top + spacing.space6 }]}>
-            <View style={[styles.handle, { backgroundColor: tokens.border }]} />
-            <View style={styles.header}>
-              <View style={styles.mascotDisc}><PoofMascot variant="idle" size={40} /></View>
-              <View style={styles.headerText}>
-                <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t('poof.title')}</Text>
-                <Text style={[styles.subtitle, { color: tokens.cardMutedText }]}>{t('poof.subtitle')}</Text>
+          <View testID="poof-assistant" accessibilityViewIsModal style={[styles.sheet, { marginTop: insets.top + spacing.space6 }]}>
+            {/* The header and the composer area are Unifyd blue, as the Home band (owner request 2026-12-09); the thread stays white. */}
+            <View testID="poof-header" style={styles.top}>
+              <View style={[styles.handle, { backgroundColor: onBlue.line }]} />
+              <View style={styles.header}>
+                <View style={styles.mascotDisc}><PoofMascot variant="idle" size={40} /></View>
+                <View style={styles.headerText}>
+                  <Text accessibilityRole="header" style={[styles.title, { color: colors.white }]}>{t('poof.title')}</Text>
+                  <Text style={[styles.subtitle, { color: colors.white }]}>{t('poof.subtitle')}</Text>
+                </View>
+                <Pressable testID="poof-close" accessibilityRole="button" accessibilityLabel={t('poof.close')} onPress={close} hitSlop={6}
+                  style={({ pressed }) => [styles.close, { borderColor: onBlue.line, backgroundColor: onBlue.tile }, pressed && styles.pressed]}>
+                  <Ionicons name="close" size={22} color={colors.white} />
+                </Pressable>
               </View>
-              <Pressable testID="poof-close" accessibilityRole="button" accessibilityLabel={t('poof.close')} onPress={close} hitSlop={6}
-                style={({ pressed }) => [styles.close, { borderColor: tokens.border }, pressed && styles.pressed]}>
-                <Ionicons name="close" size={22} color={tokens.cardText} />
-              </Pressable>
             </View>
 
+            {/* The thread is a white panel with rounded corners inside the blue sheet, so the blue runs into it without a white strip. */}
+            <View testID="poof-thread" style={[styles.panel, { backgroundColor: tokens.cardBackground }]}>
             <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled"
               onContentSizeChange={() => { if (followLatest.current) scrollRef.current?.scrollToEnd({ animated: !reduceMotion }); }}>
               {/* Poof says hello first, then shows the summary, then the conversation. */}
@@ -210,16 +217,17 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
               {messages.filter((message) => message.id !== 'greeting').map((message) => <PoofMessage key={message.id} message={message} onAction={openAction} />)}
               {thinking && <Thinking reduceMotion={reduceMotion} />}
             </ScrollView>
+            </View>
 
-            <View style={[styles.composerArea, { borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space3) }]}>
+            <View testID="poof-composer-area" style={[styles.composerArea, { paddingBottom: Math.max(insets.bottom, spacing.space3) }]}>
               {ready && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.suggestions}
                 accessibilityLabel={t('poof.suggestTitle')}>
                 {SUGGESTIONS.map((key) => {
                   const question = t(`poof.suggest.${key}` as TranslationKey);
                   return (
                     <Pressable key={key} accessibilityRole="button" disabled={thinking} onPress={() => { void send(question); }}
-                      style={({ pressed }) => [styles.suggestion, { borderColor: tokens.border, backgroundColor: tokens.cardElevated }, (pressed || thinking) && styles.pressed]}>
-                      <Text style={[styles.suggestionText, { color: tokens.cardText }]}>{question}</Text>
+                      style={({ pressed }) => [styles.suggestion, { borderColor: onBlue.line, backgroundColor: onBlue.tile }, (pressed || thinking) && styles.pressed]}>
+                      <Text style={[styles.suggestionText, { color: colors.white }]}>{question}</Text>
                     </Pressable>
                   );
                 })}
@@ -230,11 +238,11 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
                   accessibilityLabel={t('poof.inputLabel')} returnKeyType="send" blurOnSubmit={false} onSubmitEditing={() => { void send(input); }}
                   style={[styles.input, { color: tokens.cardText, backgroundColor: tokens.cardElevated, borderColor: tokens.border }]} />
                 <Pressable testID="poof-send" accessibilityRole="button" accessibilityLabel={t('poof.send')} accessibilityState={{ disabled: !canSend }} disabled={!canSend}
-                  onPress={() => { void send(input); }} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? tokens.brandBlue : tokens.cardElevated }, pressed && styles.pressed]}>
-                  <Ionicons name="arrow-up" size={22} color={canSend ? colors.white : tokens.cardMutedText} />
+                  onPress={() => { void send(input); }} style={({ pressed }) => [styles.send, canSend ? { backgroundColor: colors.white } : { backgroundColor: onBlue.tile, borderColor: onBlue.line, borderWidth: 1 }, pressed && styles.pressed]}>
+                  <Ionicons name="arrow-up" size={22} color={canSend ? colors.brandBlue : onBlue.muted} />
                 </Pressable>
               </View>
-              <Text style={[styles.footer, { color: tokens.cardMutedText }]}>{t('poof.footer')}</Text>
+              <Text style={[styles.footer, { color: colors.white }]}>{t('poof.footer')}</Text>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -249,8 +257,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   sheet: {
     flex: 1, width: '100%', maxWidth: 568, alignSelf: 'center', borderTopLeftRadius: radius.radiusLg, borderTopRightRadius: radius.radiusLg,
-    borderWidth: 1, borderBottomWidth: 0, paddingTop: spacing.space3, overflow: 'hidden',
+    overflow: 'hidden', backgroundColor: colors.brandBlue,
   },
+  top: { paddingTop: spacing.space3, backgroundColor: colors.brandBlue },
+  panel: { flex: 1, borderRadius: radius.radiusLg, overflow: 'hidden' },
   handle: { width: 40, height: 4, borderRadius: radius.radiusFull, alignSelf: 'center', marginBottom: spacing.space2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space5, paddingBottom: spacing.space3 },
   // A light disc keeps Poof's dark outlines visible on the dark sheet in both themes.
@@ -260,12 +270,12 @@ const styles = StyleSheet.create({
   subtitle: { ...typography.label, fontWeight: '500' },
   close: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
-  thread: { paddingHorizontal: spacing.space5, paddingBottom: spacing.space5, gap: spacing.space4 },
+  thread: { paddingHorizontal: spacing.space5, paddingVertical: spacing.space4, gap: spacing.space4 },
   thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   thinkingBubble: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, minHeight: 40 },
   thinkingDot: { width: 7, height: 7, borderRadius: 4 },
   thinkingText: { ...typography.label },
-  composerArea: { borderTopWidth: 1, paddingTop: spacing.space3, gap: spacing.space2 },
+  composerArea: { paddingTop: spacing.space3, gap: spacing.space2, backgroundColor: colors.brandBlue },
   suggestions: { paddingHorizontal: spacing.space5, gap: spacing.space2 },
   suggestion: { minHeight: 36, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, justifyContent: 'center' },
   suggestionText: { ...typography.label, fontWeight: '500' },

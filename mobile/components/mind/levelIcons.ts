@@ -1,3 +1,4 @@
+import { homeDeckPalette } from '@/constants/theme';
 import { levelFromAverage } from '@/lib/wellbeingOverview';
 
 // Five different icons per row, because the check-in shows icons without words (filled = the stronger end).
@@ -15,6 +16,12 @@ export const STRESS_TEXT = '#8A4500';
 /** On the Navy card and in dark mode. */
 export const STRESS_SHADES_ON_DARK = ['#FFF1B8', '#FFE08A', '#FFC93C', '#FFA62B', '#FF8A3D'] as const;
 export const STRESS_TEXT_ON_DARK = '#FFC93C';
+/**
+ * The check-in buttons (2026-12-22, owner: too bland): soft circles in the colours each scale already has, Home's mood
+ * dots and the stress ambers, with a dark icon of the same family (each at least 4.5:1 on its circle).
+ */
+export const MOOD_BUTTONS = { fills: homeDeckPalette.mood, inks: ['#831843', '#7C2D12', '#713F12', '#365314', '#14532D'] } as const;
+export const STRESS_BUTTONS = { fills: STRESS_SHADES_ON_DARK, inks: ['#733400', '#733400', '#733400', '#5C2A00', '#4A2000'] } as const;
 /** The line colour for stress in the 30-day chart. */
 export const stressLine = (onDark: boolean) => (onDark ? '#FFA62B' : STRESS_TEXT);
 

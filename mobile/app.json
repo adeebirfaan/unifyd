@@ -41,7 +41,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Unifyd to select a receipt photo for text extraction.",
+          "photosPermission": "Allow Unifyd to use a photo you choose, such as a receipt or your payment QR.",
           "cameraPermission": "Allow Unifyd to photograph a receipt for text extraction.",
           "microphonePermission": false
         }
@@ -55,7 +55,16 @@
           "backgroundColor": "#007AFB"
         }
       ],
-      "expo-status-bar"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Unifyd to photograph a receipt for text extraction.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-status-bar",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

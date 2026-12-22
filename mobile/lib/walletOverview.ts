@@ -6,10 +6,9 @@ import type { CategorySpending } from '@/lib/budgetSummary';
  * changes a total, invents a category, or mixes split-bill amounts into spending.
  */
 export type BudgetStatus = 'noBudget' | 'healthy' | 'near' | 'over';
-/** At or above this share of the budget, the overview and attention items say so. */
+/** At or above this share of the budget, the overview says so. */
 export const NEAR_BUDGET_PERCENT = 80;
 export const TOP_CATEGORY_LIMIT = 3;
-export const ATTENTION_LIMIT = 3; // every kind that can need action at once: the budget, renewals, money owed (2026-12-06)
 export const RENEWAL_ATTENTION_DAYS = 7;
 
 type BudgetFigures = { budgetCents: number | null; spentCents: number; balanceCents: number | null; percentageUsed: number | null };
@@ -30,33 +29,6 @@ export function topCategories(categories: readonly CategorySpending[], limit = T
   const sorted = [...categories].filter((entry) => entry.cents > 0).sort((a, b) => b.cents - a.cents);
   const rest = sorted.slice(limit);
   return { top: sorted.slice(0, limit), restCount: rest.length, restCents: rest.reduce((sum, entry) => sum + entry.cents, 0) };
-}
-
-export type AttentionItem =
-  | { kind: 'overBudget'; overCents: number }
-  | { kind: 'nearBudget'; percent: number }
-  | { kind: 'renewals'; count: number; nextName: string; nextDays: number }
-  | { kind: 'owed'; cents: number };
-
-/**
- * Up to three actionable, factual items, highest priority first: over budget, close to budget,
- * renewals due within 7 days (including dates that have passed), then money still owed in split bills.
- * Returns nothing when there is nothing to act on, so the card can be left out.
- */
-export function attentionItems(input: {
-  summary: BudgetFigures;
-  /** Active renewals due within 7 days (including passed dates), nearest first, as `upcomingRenewals` returns them. */
-  renewals: readonly { name: string; days: number }[] | null;
-  owedCents: number | null;
-}): AttentionItem[] {
-  const items: AttentionItem[] = [];
-  const status = budgetStatus(input.summary);
-  if (status === 'over') items.push({ kind: 'overBudget', overCents: -(input.summary.balanceCents ?? 0) });
-  if (status === 'near') items.push({ kind: 'nearBudget', percent: input.summary.percentageUsed ?? 0 });
-  const next = input.renewals?.[0];
-  if (next) items.push({ kind: 'renewals', count: input.renewals!.length, nextName: next.name, nextDays: next.days });
-  if (input.owedCents !== null && input.owedCents > 0) items.push({ kind: 'owed', cents: input.owedCents });
-  return items.slice(0, ATTENTION_LIMIT);
 }
 
 /** Donut segments as start/length fractions of the full circle, in drawing order. */
@@ -123,20 +95,4 @@ export function categoryChanges(categories: readonly CategorySpending[], previou
 /** Total spent in the comparison window, in cents, or null when it was not loaded. */
 export function previousTotalCents(previous: readonly { amount: number | string }[] | null): number | null {
   return previous ? previous.reduce((sum, expense) => sum + Math.round(Number(expense.amount) * 100), 0) : null;
-}
-
-export type CalmItem = { kind: 'budgetOk'; percent: number } | { kind: 'noBudget' } | { kind: 'noRenewals' } | { kind: 'nothingOwed' };
-
-/**
- * The checks that need nothing (2026-12-06): shown under the attention items so the card reads as a full status
- * (budget, renewals, split bills). A check whose source failed to load (null) is left out, never shown as calm.
- */
-export function calmItems(input: { summary: BudgetFigures; renewals: readonly unknown[] | null; owedCents: number | null }): CalmItem[] {
-  const items: CalmItem[] = [];
-  const status = budgetStatus(input.summary);
-  if (status === 'healthy') items.push({ kind: 'budgetOk', percent: input.summary.percentageUsed ?? 0 });
-  if (status === 'noBudget') items.push({ kind: 'noBudget' });
-  if (input.renewals !== null && input.renewals.length === 0) items.push({ kind: 'noRenewals' });
-  if (input.owedCents !== null && input.owedCents <= 0) items.push({ kind: 'nothingOwed' });
-  return items;
 }

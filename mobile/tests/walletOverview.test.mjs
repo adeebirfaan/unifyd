@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { attentionItems, budgetStatus, calmItems, categoryChanges, donutSegments, periodDays, periodPace, previousTotalCents, topCategories, usageFraction } from '../lib/walletOverview.ts';
+import { budgetStatus, categoryChanges, donutSegments, periodDays, periodPace, previousTotalCents, topCategories, usageFraction } from '../lib/walletOverview.ts';
 
 const figures = (budgetCents, spentCents) => ({
   budgetCents, spentCents,
@@ -48,22 +48,6 @@ test('donut segments cover the whole circle in order, and nothing is drawn with 
   assert.deepEqual(donutSegments([]), []);
 });
 
-test('attention lists at most three real items, highest priority first, and nothing when calm', () => {
-  const renewals = [{ name: 'Spotify', days: 2 }, { name: 'Canva', days: 5 }];
-  assert.deepEqual(attentionItems({ summary: figures(50000, 5000), renewals: [], owedCents: 0 }), []);
-  assert.deepEqual(attentionItems({ summary: figures(null, 5000), renewals: null, owedCents: null }), []);
-  assert.deepEqual(attentionItems({ summary: figures(7500, 8000), renewals, owedCents: 4000 }), [
-    { kind: 'overBudget', overCents: 500 },
-    { kind: 'renewals', count: 2, nextName: 'Spotify', nextDays: 2 },
-    { kind: 'owed', cents: 4000 },
-  ]);
-  assert.deepEqual(attentionItems({ summary: figures(50000, 45000), renewals: [], owedCents: 4000 }), [
-    { kind: 'nearBudget', percent: 90 },
-    { kind: 'owed', cents: 4000 },
-  ]);
-  assert.deepEqual(attentionItems({ summary: figures(50000, 5000), renewals, owedCents: 4000 }).map((item) => item.kind), ['renewals', 'owed']);
-});
-
 test('period days include both ends, across month and year ends', () => {
   assert.equal(periodDays('2026-12-01', '2026-12-31'), 31);
   assert.equal(periodDays('2026-12-28', '2027-01-03'), 7);
@@ -87,10 +71,4 @@ test('category changes: largest first, change against the window, null when not 
   assert.deepEqual(categoryChanges(categories, null).map((c) => c.changeCents), [null, null]);
   assert.equal(previousTotalCents(previous), 11550);
   assert.equal(previousTotalCents(null), null);
-});
-
-test('calm items: the checks that need nothing, leaving out sources that failed', () => {
-  assert.deepEqual(calmItems({ summary: figures(50000, 5000), renewals: [], owedCents: 0 }), [{ kind: 'budgetOk', percent: 10 }, { kind: 'noRenewals' }, { kind: 'nothingOwed' }]);
-  assert.deepEqual(calmItems({ summary: figures(null, 5000), renewals: null, owedCents: null }), [{ kind: 'noBudget' }]);
-  assert.deepEqual(calmItems({ summary: figures(5000, 6000), renewals: [{ name: 'A', days: 1 }], owedCents: 100 }), []);
 });

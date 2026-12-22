@@ -230,7 +230,8 @@ const styles = StyleSheet.create({
   heading: { ...typography.screenTitle },
   feedback: { ...typography.label },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 }, cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 23 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space3 },
+  // 32 pt under the icons, and always 44 pt tall (View all's height), so the spacing holds without it; Finance copies it (owner, 2026-12-22).
+  sectionHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space5 },
   sectionTitle: { ...typography.sectionTitle },
   viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
   viewAllText: { ...typography.label, fontWeight: '700' }, pressed: { opacity: 0.7 },

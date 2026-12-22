@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/AppText';
 import type { TextInputInstance } from 'react-native';
@@ -15,8 +16,9 @@ import type { SwipeOrigin } from '@/components/finance/SwipeToSave';
 import { radius, spacing, typography } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { currentBudgetPeriod } from '@/lib/budgetPeriod';
-import { calculateBudgetSummary } from '@/lib/budgetSummary';
+import { currentBudgetPeriod, elapsedPeriodDays } from '@/lib/budgetPeriod';
+import { calculateBudgetSummary, formatPercentage } from '@/lib/budgetSummary';
+import { periodDays } from '@/lib/walletOverview';
 import type { PeriodExpense } from '@/lib/budgetSummary';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { parseExpenseAmount } from '@/lib/expenseForm';
@@ -261,6 +263,27 @@ export default function SetBudgetScreen() {
               </View>}
             </>}
       </View>
+      {/* So far this period (2026-12-22: moved from the Finance overview card, which keeps only three figures). Uses the saved budget, not the field being edited. */}
+      {loading === 'ready' && spentCents !== null && (() => {
+        const elapsed = elapsedPeriodDays(dates.start, dates.end);
+        const total = periodDays(dates.start, dates.end);
+        const budgetCents = record ? Math.round(Number(record.amount) * 100) : null;
+        const fraction = budgetCents ? spentCents / budgetCents : null;
+        const balance = budgetCents !== null ? budgetCents - spentCents : null;
+        const pace = fraction === null ? null : balance !== null && balance < 0 ? null : fraction > elapsed / total ? t(period === 'weekly' ? 'wallet.paceAheadWeekly' : 'wallet.paceAheadMonthly') : t('wallet.paceOnTrack');
+        const row = (testID: string, icon: ComponentProps<typeof Ionicons>['name'], label: string, value: string, money = false) => <View key={testID} testID={testID} accessible accessibilityLabel={`${label}, ${value}`} style={styles.soFarRow}>
+          <Ionicons name={icon} size={16} color={tokens.brandCyan} />
+          <Text style={[styles.soFarLabel, { color: tokens.cardMutedText }]}>{label}</Text>
+          {money ? <FinanceNumber style={[styles.soFarValue, { color: tokens.cardText }]}>{value}</FinanceNumber> : <Text style={[styles.soFarValue, { color: tokens.cardText }]}>{value}</Text>}
+        </View>;
+        return <View testID="budget-so-far" style={card}>
+          <Text style={[styles.fieldLabel, { color: tokens.cardText }]}>{t('budget.soFar')}</Text>
+          {row('budget-day-of', 'calendar-outline', t('budget.dayLabel'), t('wallet.dayOf', { day: elapsed, total }))}
+          {row('budget-daily-average', 'stats-chart-outline', t('wallet.dailyAverageShort'), formatRinggit(spentCents / 100 / elapsed), true)}
+          {fraction !== null && row('budget-used', 'pie-chart-outline', t('budget.usedLabel'), pace ? `${formatPercentage(fraction * 100)} · ${pace}` : formatPercentage(fraction * 100))}
+          {balance !== null && balance > 0 && row('budget-per-day', 'speedometer-outline', t('wallet.perDayLeft'), formatRinggit(Math.floor(balance / (total - elapsed + 1)) / 100), true)}
+        </View>;
+      })()}
       {loading === 'ready' && record && <Pressable testID="budget-remove" accessibilityRole="button" disabled={busy} onPress={() => { setRemoveError(null); setRemoveOpen(true); }}
         style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
         <Ionicons name="trash-outline" size={16} color={tokens.errorText} />
@@ -322,6 +345,8 @@ const styles = StyleSheet.create({
   remove: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space2 },
   removeText: { ...typography.label, fontSize: 14, fontWeight: '600' },
   pressed: { opacity: 0.6 },
+  soFarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, minHeight: 28 },
+  soFarLabel: { ...typography.label, flex: 1 }, soFarValue: { ...typography.label, fontSize: 14, fontWeight: '600' },
   successPeriod: { ...typography.body, fontWeight: '600' },
   successRange: { ...typography.label, fontWeight: '500' },
 });

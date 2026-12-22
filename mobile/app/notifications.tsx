@@ -12,6 +12,7 @@ import { ReminderHistorySections } from '@/components/notifications/ReminderHist
 import type { TranslationKey } from '@/constants/i18n';
 import { radius, spacing, typography } from '@/constants/theme';
 import { useReminderHistory } from '@/hooks/useReminderHistory';
+import { openCheckIn } from '@/lib/openCheckIn';
 import { formatExpenseDate } from '@/lib/expenseHistory';
 import { groupNotifications, seenAfterOpening, unseenNotifications } from '@/lib/notifications';
 import type { NotificationItem, NotificationKind, NotificationModule } from '@/lib/notifications';
@@ -104,7 +105,7 @@ export default function NotificationsScreen() {
   const open = (item: NotificationItem) => {
     if (item.taskId) router.push({ pathname: '/task-detail', params: { id: item.taskId } });
     else if (item.kind === 'budgetOver' || item.kind === 'budgetNear') router.navigate('/(tabs)/wallet');
-    else if (item.kind === 'checkIn') router.navigate('/(tabs)/mind');
+    else if (item.kind === 'checkIn') openCheckIn();
     else router.push('/subscriptions');
   };
 

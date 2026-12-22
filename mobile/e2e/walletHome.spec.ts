@@ -75,15 +75,22 @@ const sample: Data = {
 test('sections appear in priority order with real figures, and recent expenses start on the first screen', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
-  // Overview: available is the largest value; the pace bar (% used) and the tiles Per day left, Budget, Spent support it.
+  // Overview (2026-12-22): three things only: available (largest), the bar (its % read aloud), two labelled columns Spent / Per day left, and the budget amount on the Budget button.
   await expect(visible(page, 'budget-remaining')).toContainText('Available this month');
   await expect(visible(page, 'budget-remaining')).toContainText('RM 411.00');
   await expect(visible(page, 'budget-amount')).toHaveText('RM 500.00');
   await expect(visible(page, 'budget-spent')).toHaveText('RM 89.00');
-  await expect(visible(page, 'budget-used')).toHaveText('17.8%');
+  await expect(visible(page, 'budget-pace')).toHaveAttribute('aria-label', /^17\.8% of the budget used, day \d+ of \d+$/);
   await expect(visible(page, 'budget-per-day')).toBeVisible();
+  for (const label of ['Spent', 'Per day left']) await expect(visible(page, 'budget-summary')).toContainText(label);
+  await expect(visible(page, 'budget-manage')).toContainText('RM 500.00');
+  await expect(visible(page, 'budget-used')).toHaveCount(0);
   await expect(visible(page, 'budget-daily-average')).toHaveCount(0);
   await expect(visible(page, 'budget-status')).toHaveCount(0);
+  await expect(visible(page, 'budget-summary').getByText(/^Day \d+ of \d+$/)).toHaveCount(0);
+  // The period pills sit on the card itself.
+  await expect(visible(page, 'budget-summary').getByTestId('wallet-period-range')).toBeVisible();
+  await expect(visible(page, 'budget-manage')).toContainText('Budget');
 
   // Categories (2026-12-06 revamp): every real category as a ranked bar with its amount, never invented.
   await showDeckCard(page, 'Spending by category');
@@ -95,36 +102,29 @@ test('sections appear in priority order with real figures, and recent expenses s
   await expect(visible(page, 'budget-category-other')).toContainText('RM 9.00');
   await expect(visible(page, 'budget-category-food')).toHaveAttribute('aria-label', /^Food RM 30\.00, /);
 
-  // Attention: the next renewal by name and money owed, both real and tracked separately from spending.
-  await showDeckCard(page, 'Needs attention');
-  await frontCard(page, 'Needs attention');
-  await expect(visible(page, 'attention-renewals-text')).toHaveText('Spotify renews in 2 days');
-  await expect(visible(page, 'attention-renewals')).toHaveAccessibleName('Spotify renews in 2 days. 1 renewal in the next 7 days');
-  await expect(visible(page, 'attention-owed-text')).toHaveText('You are owed RM 40.00');
-  await expect(visible(page, 'attention-owed')).toHaveAccessibleName('You are owed RM 40.00. From your split bills');
-  // The calm line for the budget makes the card a full status.
-  await expect(visible(page, 'attention-calm-budgetOk')).toBeAttached();
-  await expect(visible(page, 'finance-attention')).toContainText('Not included in your spending totals.');
+  // No Needs attention card (2026-12-22): renewals and money owed are badges on the shortcuts instead.
+  await expect(page.getByTestId('finance-attention')).toHaveCount(0);
 
-  // Order: the deck (overview, by category, needs attention) → quick actions → recent expenses.
-  await expect(deckDots(page)).toHaveCount(3);
-  await expect(deckDots(page).nth(0)).toHaveAccessibleName('Finance card 1 of 3: Overview');
-  await expect(deckDots(page).nth(1)).toHaveAccessibleName('Finance card 2 of 3: Spending by category');
-  await expect(deckDots(page).nth(2)).toHaveAccessibleName('Finance card 3 of 3: Needs attention');
+  // Order: the deck (overview, by category) → quick actions → recent expenses.
+  await expect(deckDots(page)).toHaveCount(2);
+  await expect(deckDots(page).nth(0)).toHaveAccessibleName('Finance card 1 of 2: Overview');
+  await expect(deckDots(page).nth(1)).toHaveAccessibleName('Finance card 2 of 2: Spending by category');
   const order = [await top(page, 'finance-deck'), await top(page, 'finance-quick-actions')];
   const recent = (await page.getByText('Recent expenses', { exact: true }).filter({ visible: true }).boundingBox())!.y;
   expect([...order, recent]).toEqual([...order, recent].sort((a, b) => a - b));
   // Recent expenses starts within the first screen of a 390 × 844 phone, above the tab bar.
   const tabBar = (await page.getByRole('tab', { name: 'Finance' }).boundingBox())!;
   expect(recent).toBeLessThan(tabBar.y);
-  await expect(visible(page, 'wallet-total')).toHaveAttribute('aria-label', 'All-time spent, RM 89.00');
+  // Recent (2026-12-22): the three newest, no all-time total on the home (it is in the sheet), and "See all 4 expenses".
+  await expect(visible(page, 'wallet-total')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Open details for KFC Gambang/ })).toBeAttached();
-  // Four expenses: all are shown, and there is no "View all".
-  await expect(page.getByRole('button', { name: /^Open details for / }).filter({ visible: true })).toHaveCount(4);
-  await expect(visible(page, 'view-all-expenses')).toHaveCount(0);
+  await expect(visible(page, 'recent-expense')).toHaveCount(3);
+  await expect(visible(page, 'view-all-expenses')).toContainText('See all 4 expenses');
+  await visible(page, 'view-all-expenses').click();
+  await expect(page.getByTestId('all-expenses-count')).toHaveText('4 expenses recorded · RM 89.00');
 });
 
-test('quick actions open Add expense, Scan receipt, Budget and All expenses; the Subscriptions and Split bills tiles open their screens', async ({ page }) => {
+test('one row of four shortcuts opens Add expense, Scan receipt, Subscriptions and Split bills; Budget is on the Overview card', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
   const actions = visible(page, 'finance-quick-actions');
@@ -136,43 +136,65 @@ test('quick actions open Add expense, Scan receipt, Budget and All expenses; the
   };
   await go('Add expense', /\/add-expense/);
   await go('Scan receipt', /\/scan-receipt/);
-  await go('Manage budget', /\/set-budget/);
   await go('Split bills', /\/split-bills/);
   await go('Subscriptions', /\/subscriptions/);
-  await actions.getByRole('button', { name: 'All expenses', exact: true }).click();
-  await expect(visible(page, 'all-expenses-sheet')).toBeVisible();
-  await visible(page, 'all-expenses-close').click();
-  await expect(visible(page, 'all-expenses-sheet')).toHaveCount(0);
-  for (const tile of ['quick-add', 'quick-scan', 'quick-budget', 'quick-all', 'quick-split', 'quick-subscriptions']) {
+  // Four shortcuts only (2026-12-22): Budget and All expenses are no longer in the row, so nothing is offered twice.
+  await expect(actions.getByRole('button')).toHaveCount(4);
+  await expect(visible(page, 'quick-budget')).toHaveCount(0);
+  await expect(visible(page, 'quick-all')).toHaveCount(0);
+  const boxes = [];
+  for (const tile of ['quick-add', 'quick-scan', 'quick-subscriptions', 'quick-split']) {
     const box = (await visible(page, tile).boundingBox())!;
     expect(box.height, `${tile} touch target`).toBeGreaterThanOrEqual(44);
     expect(box.width, `${tile} touch target`).toBeGreaterThanOrEqual(44);
+    boxes.push(box);
   }
-  // Four round shortcuts in one row (as on every module), then the two plan tiles side by side under them (2026-12-06).
-  const add = (await visible(page, 'quick-add').boundingBox())!;
-  const all = (await visible(page, 'quick-all').boundingBox())!;
-  const split = (await visible(page, 'quick-split').boundingBox())!;
-  const subscriptions = (await visible(page, 'quick-subscriptions').boundingBox())!;
-  expect(Math.abs(all.y - add.y)).toBeLessThan(1);
-  expect(subscriptions.y).toBeGreaterThanOrEqual(add.y + add.height - 1);
-  expect(Math.abs(split.y - subscriptions.y)).toBeLessThan(1);
-  expect(split.x).toBeGreaterThan(subscriptions.x + subscriptions.width - 1);
+  // One row, left to right.
+  for (let index = 1; index < boxes.length; index++) {
+    expect(Math.abs(boxes[index].y - boxes[0].y)).toBeLessThan(1);
+    expect(boxes[index].x).toBeGreaterThan(boxes[index - 1].x);
+  }
+  // Badges: one renewal this week shows "1"; money owed shows a dot (screen readers hear both as the button's hint).
+  await expect(visible(page, 'quick-subscriptions-badge')).toHaveText('1');
+  await expect(visible(page, 'quick-split-badge')).toBeVisible();
+  await expect(visible(page, 'quick-split-badge')).toHaveText('');
   await expect(visible(page, 'quick-subscriptions')).toHaveAttribute('aria-label', 'Subscriptions');
-  await expect(actions.getByRole('button')).toHaveCount(6);
+  // Same look as the other modules' shortcuts: Add filled blue, the other three one shared card circle.
+  const iconColour = (id: string) => visible(page, id).locator('div').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await iconColour('quick-add')).toBe('rgb(0, 122, 251)');
+  const plain = await iconColour('quick-scan');
+  expect(plain).not.toBe('rgb(0, 122, 251)');
+  expect(await iconColour('quick-subscriptions')).toBe(plain);
+  expect(await iconColour('quick-split')).toBe(plain);
+  // Budget: the Overview card's Budget tile opens Manage budget.
+  await expect(visible(page, 'budget-manage')).toHaveAccessibleName('Manage budget, RM 500.00');
+  await visible(page, 'budget-manage').click();
+  await expect(page).toHaveURL(/\/set-budget/);
 });
 
-test('no budget and no expenses show compact empty states, and the attention card is left out', async ({ page }) => {
+test('with nothing due and nothing owed, the Subscriptions and Split bills shortcuts show no badge', async ({ page }) => {
+  await mockWallet(page, { ...sample, renewals: [], owed: 0 });
+  await openWallet(page);
+  await expect(visible(page, 'quick-subscriptions')).toBeVisible();
+  await expect(visible(page, 'quick-subscriptions-badge')).toHaveCount(0);
+  await expect(visible(page, 'quick-split-badge')).toHaveCount(0);
+});
+
+test('no budget and no expenses show compact empty states', async ({ page }) => {
   await mockWallet(page, {});
   await openWallet(page);
   await expect(visible(page, 'budget-summary')).toContainText('Spent this month');
   await expect(visible(page, 'budget-spent')).toHaveText('RM 0.00');
-  await expect(visible(page, 'budget-summary')).toContainText('No budget set for this period.');
-  // Without a budget the tiles are the daily average and the days left (2026-12-06 revamp).
+  // Without a budget two labelled columns give the daily average and the days left, then a full-width "Set a budget".
+  await expect(visible(page, 'budget-set')).toHaveText(/Set a budget/);
+  await expect(visible(page, 'budget-summary')).toContainText('Daily avg');
   await expect(visible(page, 'budget-daily-average')).toHaveText('RM 0.00');
-  await expect(visible(page, 'budget-days-left')).toBeVisible();
-  await expect(visible(page, 'quick-budget')).toHaveAttribute('aria-label', 'Set budget');
+  await expect(visible(page, 'budget-summary')).toContainText('Days left');
+  await expect(visible(page, 'budget-days-left')).toHaveText(/^\d+$/);
+  // No budget: no Budget tile, the card's own "Set a budget" button instead (checked at the end of this test).
+  await expect(visible(page, 'budget-manage')).toHaveCount(0);
   await expect(visible(page, 'spending-breakdown')).toContainText('No expenses this month yet.');
-  // No attention items: only two cards, so two dots.
+  // Two cards, so two dots.
   await expect(deckDots(page)).toHaveCount(2);
   await showDeckCard(page, 'Spending by category');
   await visible(page, 'spending-breakdown').getByRole('button', { name: 'Add an expense' }).click();
@@ -181,6 +203,8 @@ test('no budget and no expenses show compact empty states, and the attention car
   await expect(visible(page, 'finance-attention')).toHaveCount(0);
   await expect(page.getByText('No expenses yet.').filter({ visible: true })).toBeVisible();
   await expect(visible(page, 'view-all-expenses')).toHaveCount(0);
+  // The empty card offers the first step.
+  await expect(visible(page, 'wallet-empty-add')).toContainText('Add your first expense');
   // Back on Wallet the deck keeps its place; the overview's dot brings it forward (no separate back control).
   await expect(deckDots(page)).toHaveCount(2);
   await frontCard(page, 'Spending by category');
@@ -192,29 +216,25 @@ test('no budget and no expenses show compact empty states, and the attention car
   await expect(page).toHaveURL(/\/set-budget/);
 });
 
-test('near and over budget are written out, with the over state first in attention', async ({ page }) => {
+test('near and over budget are written out on the card, and "Adjust" opens Manage budget', async ({ page }) => {
   await mockWallet(page, { budget: 100, expenses: [{ amount: 85, category: 'food' }] });
   await openWallet(page);
-  await expect(visible(page, 'budget-status')).toContainText('Close to your budget');
-  await showDeckCard(page, 'Needs attention');
-  await frontCard(page, 'Needs attention');
-  await expect(visible(page, 'attention-nearBudget-text')).toHaveText('Close to your budget');
-  await expect(visible(page, 'attention-nearBudget')).toHaveAccessibleName('Close to your budget. You have used 85% of this month’s budget.');
+  // Near the limit the label itself says so (no separate tag beside the amount).
+  await expect(visible(page, 'budget-status')).toContainText('Almost used up');
+  await expect(visible(page, 'budget-remaining')).not.toContainText('Available this month');
+  await expect(visible(page, 'budget-manage')).toContainText('Budget');
 
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await mockWallet(page, { budget: 75, expenses: [{ amount: 80, category: 'food' }], owed: 12 });
   await page.reload();
   await expect(visible(page, 'budget-overspent')).toContainText('Over budget');
   await expect(visible(page, 'budget-overspent')).toContainText('RM 5.00');
-  await expect(visible(page, 'budget-used')).toHaveText('106.7%');
-  await showDeckCard(page, 'Needs attention');
-  // Two items need action (over first, then money owed); the calm lines come after them.
-  const items = visible(page, 'finance-attention').locator('[data-testid^="attention-"][role="button"]:not([data-testid^="attention-calm-"])');
-  await expect(items).toHaveCount(2);
-  await expect(items.first()).toHaveAccessibleName('Over budget. You are RM 5.00 over this month’s budget.');
-  await expect(visible(page, 'attention-calm-noRenewals')).toHaveAccessibleName('No renewals in the next 7 days');
-  // An item on the attention card still opens its destination.
-  await items.first().click();
+  await expect(visible(page, 'budget-pace')).toHaveAttribute('aria-label', /^106\.7% of the budget used/);
+  // Nothing per day is left when over, so that figure is left out rather than shown as zero.
+  await expect(visible(page, 'budget-per-day')).toHaveCount(0);
+  await expect(visible(page, 'budget-manage')).toContainText('Adjust');
+  await expect(visible(page, 'budget-manage')).toHaveAccessibleName('Manage budget, RM 75.00');
+  await visible(page, 'budget-manage').click();
   await expect(page).toHaveURL(/\/set-budget/);
 });
 
@@ -246,11 +266,11 @@ test('Light mode keeps cards white and readable, and a 320 px phone shows everyt
     return Math.max(...amounts.map((el) => el.getBoundingClientRect().right));
   });
   expect(bottomOfContent, 'quick actions fit the width').toBeLessThanOrEqual(320);
-  // Even at 320 px, the two plan tiles stay side by side and their titles stay on one line.
-  const subscriptionsTile = (await visible(page, 'quick-subscriptions').boundingBox())!;
-  expect(Math.abs((await visible(page, 'quick-split').boundingBox())!.y - subscriptionsTile.y)).toBeLessThan(1);
-  // Scroll to the end: the last row must clear the tab bar.
-  const lastRow = page.getByRole('button', { name: /^Open details for Mock 4/ }).filter({ visible: true });
+  // Even at 320 px, the four shortcuts stay in one row.
+  const addTile = (await visible(page, 'quick-add').boundingBox())!;
+  expect(Math.abs((await visible(page, 'quick-split').boundingBox())!.y - addTile.y)).toBeLessThan(1);
+  // Scroll to the end: the last control, "See all" under the three rows (2026-12-22), must clear the tab bar.
+  const lastRow = visible(page, 'view-all-expenses');
   await lastRow.scrollIntoViewIfNeeded();
   const rowBox = (await lastRow.boundingBox())!;
   const tabBar = (await page.getByRole('tab', { name: 'Finance' }).boundingBox())!;
@@ -283,18 +303,17 @@ const scroller = (page: Page) => page.evaluate(() => {
   return node ? node.scrollTop : -1;
 });
 
-test('more than five expenses: the home shows five and "View all (8)" opens the full history in a sheet', async ({ page }) => {
+test('more than three expenses: the home shows three and "See all 8 expenses" opens the full history in a sheet', async ({ page }) => {
   await mockWallet(page, many);
   await openWallet(page);
   const rows = page.getByRole('button', { name: /^Open details for Recent / }).filter({ visible: true });
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(3);
   // Newest first, exactly as the existing history orders them.
   await expect(rows.first()).toHaveAccessibleName(/^Open details for Recent 1\./);
-  await expect(rows.last()).toHaveAccessibleName(/^Open details for Recent 5\./);
-  await expect(visible(page, 'wallet-total')).toHaveAttribute('aria-label', 'All-time spent, RM 108.00');
+  await expect(rows.last()).toHaveAccessibleName(/^Open details for Recent 3\./);
   const viewAll = visible(page, 'view-all-expenses');
-  await expect(viewAll).toHaveText(/View all \(8\)/);
-  await expect(viewAll).toHaveAccessibleName('View all 8 expenses');
+  await expect(viewAll).toContainText('See all 8 expenses');
+  await expect(viewAll).toHaveAccessibleName('See all 8 expenses');
 
   // Remember where the student was, then open the sheet: same URL, full list, close control.
   await viewAll.scrollIntoViewIfNeeded();
@@ -304,7 +323,8 @@ test('more than five expenses: the home shows five and "View all (8)" opens the 
   const sheet = page.getByTestId('all-expenses-sheet');
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('All expenses');
-  await expect(sheet).toContainText('8 expenses recorded');
+  // The all-time total lives here now.
+  await expect(sheet.getByTestId('all-expenses-count')).toHaveText('8 expenses recorded · RM 108.00');
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(8);
   // Category chips: only the categories in use; one narrows the list and shows its total.
   await expect(sheet.getByRole('radio')).toHaveCount(3);
@@ -416,42 +436,47 @@ test('the history sheet follows a downward touch drag: a short drag settles back
   }
 });
 
-test('recent expenses are grouped by day with day totals, in the preview and in the full-history sheet', async ({ page }) => {
-  // Three today, two yesterday, two three days ago; newest first, as the history query returns them.
-  const days = [0, 0, 0, 1, 1, 3, 3];
+test('the preview shows short dates with no day headers; the full-history sheet groups by day with day totals', async ({ page }) => {
+  // One today, one yesterday, then three days ago; newest first, as the history query returns them.
+  const days = [0, 1, 3, 3, 3, 3, 3];
   await mockWallet(page, { budget: 500, expenses: days.map((daysAgo, index) => ({ amount: 10 + index, category: 'food', title: `Day ${index + 1}`, daysAgo })) });
   await openWallet(page);
   const today = iso(0); const yesterday = iso(-1); const older = iso(-3);
   const headers = page.locator('[data-testid^="expense-day-"]:not([data-testid^="expense-day-total-"])').filter({ visible: true });
 
-  // Preview: five rows in total, with a header only for the two days they cover.
-  await expect(page.getByRole('button', { name: /^Open details for Day / }).filter({ visible: true })).toHaveCount(5);
-  await expect(headers).toHaveCount(2);
-  await expect(visible(page, `expense-day-${today}`)).toContainText('Today');
-  await expect(visible(page, `expense-day-total-${today}`)).toHaveText('RM 33.00');
-  await expect(visible(page, `expense-day-${yesterday}`)).toContainText('Yesterday');
-  await expect(visible(page, `expense-day-total-${yesterday}`)).toHaveText('RM 27.00');
-  await expect(visible(page, `expense-day-${older}`)).toHaveCount(0);
-  const longDate = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`));
-  await expect(visible(page, `expense-day-${today}`)).toHaveAttribute('aria-label', `Expenses for ${longDate}, total RM 33.00`);
-  // Headers sit above their own rows, newest day first.
-  const todayY = (await visible(page, `expense-day-${today}`).boundingBox())!.y;
-  const yesterdayY = (await visible(page, `expense-day-${yesterday}`).boundingBox())!.y;
-  const day4Y = (await page.getByRole('button', { name: /^Open details for Day 4\./ }).filter({ visible: true }).boundingBox())!.y;
-  expect(todayY).toBeLessThan(yesterdayY);
-  expect(yesterdayY).toBeLessThan(day4Y);
-  await expect(visible(page, 'view-all-expenses')).toHaveText(/View all \(7\)/);
+  // Preview (2026-12-22): three rows, no day headers; each row says its own short date.
+  const rows = visible(page, 'recent-expense');
+  await expect(rows).toHaveCount(3);
+  await expect(headers).toHaveCount(0);
+  await expect(rows.nth(0)).toContainText('Food · Today');
+  await expect(rows.nth(1)).toContainText('Food · Yesterday');
+  const short = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', ...(older.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${older}T00:00:00Z`));
+  await expect(rows.nth(2)).toContainText(`Food · ${short}`);
+  await expect(visible(page, 'view-all-expenses')).toContainText('See all 7 expenses');
+  // A4 (2026-12-22): the icon sits in a soft circle of the Food colour (Light #EA580C or the shade #FDBA74), not the old grey square.
+  const iconCircle = await rows.nth(0).locator('div').first().evaluate((el) => {
+    let node: Element | null = el;
+    while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.firstElementChild;
+    return node ? getComputedStyle(node).backgroundColor : '';
+  });
+  expect(iconCircle).toMatch(/^rgba\((234, 88, 12|253, 186, 116), 0\.1[34]\d*\)$/);
 
   // Sheet: every day, each once, with its own total.
   await visible(page, 'view-all-expenses').click();
   const sheet = page.getByTestId('all-expenses-sheet');
+  const longDate = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`));
+  await expect(sheet.getByTestId(`expense-day-${today}`)).toHaveAttribute('aria-label', `Expenses for ${longDate}, total RM 10.00`);
   await expect(sheet.getByRole('button', { name: /^Open details for Day / })).toHaveCount(7);
-  for (const [date, total] of [[today, 'RM 33.00'], [yesterday, 'RM 27.00'], [older, 'RM 31.00']] as const) {
+  for (const [date, total] of [[today, 'RM 10.00'], [yesterday, 'RM 11.00'], [older, 'RM 70.00']] as const) {
     await expect(sheet.getByTestId(`expense-day-${date}`)).toHaveCount(1);
     await expect(sheet.getByTestId(`expense-day-total-${date}`)).toHaveText(total);
   }
   const formatted = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${older}T00:00:00Z`));
   await expect(sheet.getByTestId(`expense-day-${older}`)).toContainText(formatted);
+  // Day headers give the date, so sheet rows say only the category (or the note).
+  const sheetRow = sheet.getByRole('button', { name: /^Open details for Day 1\./ });
+  await expect(sheetRow).toContainText('Food');
+  await expect(sheetRow).not.toContainText('·');
   // Rows keep their behaviour.
   await sheet.getByRole('button', { name: /^Open details for Day 7\./ }).click();
   await expect(page).toHaveURL(/\/expense-detail/);
@@ -472,8 +497,8 @@ test('the Finance deck changes cards in one stable place, with a swipe hint, dot
 
   // One dot per real card; the overview's hint names the cards behind, and a tap on it shows the next card.
   await frontCard(page, 'Overview');
-  await expect(deckDots(page)).toHaveCount(3);
-  await expect(visible(page, 'finance-deck-hint')).toHaveAccessibleName('Swipe for Categories · Attention');
+  await expect(deckDots(page)).toHaveCount(2);
+  await expect(visible(page, 'finance-deck-hint')).toHaveAccessibleName('Swipe for Categories');
   await visible(page, 'finance-deck-hint').click();
   await frontCard(page, 'Spending by category');
   await showDeckCard(page, 'Overview');
@@ -497,14 +522,11 @@ test('the Finance deck changes cards in one stable place, with a swipe hint, dot
   expect(await actions()).toEqual(layoutBefore);
   await expect(page.getByText('Back to overview', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('finance-deck-back')).toHaveCount(0);
-  await swipe(1);
-  await frontCard(page, 'Needs attention');
-  same((await card('attention').boundingBox())!);
   await swipe(1); // nothing after the last card
-  await frontCard(page, 'Needs attention');
+  await frontCard(page, 'Spending by category');
   expect(await actions()).toEqual(layoutBefore);
   // Swiping back returns to the overview directly.
-  await swipe(-2);
+  await swipe(-1);
   await frontCard(page, 'Overview');
 
   // No cards are stacked above the front card (owner decision 2026-12-06); the dots change cards.
@@ -517,6 +539,16 @@ test('the Finance deck changes cards in one stable place, with a swipe hint, dot
   await expect(visible(page, 'finance-quick-actions').getByRole('button', { name: 'Add expense', exact: true })).toBeVisible();
 });
 
+test('with only two expenses "See all" still opens the full history, so search and the total stay reachable', async ({ page }) => {
+  await mockWallet(page, { ...sample, expenses: [{ amount: 12, category: 'food', title: 'Nasi lemak' }, { amount: 8, category: 'transport', title: 'Bus' }] });
+  await openWallet(page);
+  await expect(visible(page, 'view-all-expenses')).toContainText('See all 2 expenses');
+  await visible(page, 'view-all-expenses').click();
+  const sheet = page.getByTestId('all-expenses-sheet');
+  await expect(sheet.getByRole('button', { name: /^Open details for (Nasi lemak|Bus)\./ })).toHaveCount(2);
+  await expect(sheet.getByRole('button', { name: /^Open details for Nasi lemak\./ })).toBeVisible();
+});
+
 test('a single available card is shown plainly, with no deck dots, guide, or back control', async ({ page }) => {
   // While the period cannot load, only the overview card (with its retry) exists.
   await mockWallet(page, { ...sample, failPeriod: true });
@@ -527,7 +559,7 @@ test('a single available card is shown plainly, with no deck dots, guide, or bac
   await expect(page.getByText('Back to overview', { exact: true })).toHaveCount(0);
 });
 
-test('the period arrows step back to an earlier month, with past wording, no Set budget and no attention, and the label returns to now', async ({ page }) => {
+test('the period pills on the card step back to an earlier month, with past wording and no Set budget, and the label returns to now', async ({ page }) => {
   await mockWallet(page, { ...sample, budget: null });
   // Period reads follow the requested dates here, so each month shows only its own spending.
   const now = new Date();
@@ -547,14 +579,13 @@ test('the period arrows step back to an earlier month, with past wording, no Set
   await expect(visible(page, 'wallet-period-range')).toHaveText(month(now));
   await expect(visible(page, 'wallet-period-next')).toBeDisabled();
   await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent this month, RM 30.00');
-  await expect(page.getByRole('button', { name: /^Finance card \d+ of \d+: Needs attention$/ }).filter({ visible: true })).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Previous month' }).filter({ visible: true }).click();
+  await visible(page, 'budget-summary').getByRole('button', { name: 'Previous month' }).click();
   await expect(visible(page, 'wallet-period-range')).toHaveText(month(lastMonth));
   await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent in this period, RM 12.50');
   await expect(visible(page, 'budget-summary')).toContainText('No budget was set for this period.');
   await expect(visible(page, 'budget-summary').getByRole('button', { name: 'Set a budget' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Finance card \d+ of \d+: Needs attention$/ }).filter({ visible: true })).toHaveCount(0);
+  await expect(visible(page, 'budget-days-left')).toHaveCount(0);
   await expect(visible(page, 'wallet-period-next')).toBeEnabled();
 
   await page.getByRole('button', { name: `${month(lastMonth)}. Back to this month` }).filter({ visible: true }).click();

@@ -104,8 +104,11 @@ function RootNavigator() {
         <Stack.Screen name="split-bills" />
         <Stack.Screen name="split-bill" />
         <Stack.Screen name="split-bill-entry" />
+        <Stack.Screen name="split-request" />
+        <Stack.Screen name="payment-qr" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="get-help" />
+        <Stack.Screen name="trusted-contact" />
         <Stack.Screen name="breathing" />
         <Stack.Screen name="how-have-you-been" />
         <Stack.Screen name="journal" />

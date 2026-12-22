@@ -1,0 +1,140 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+const email = process.env.E2E_TEST_EMAIL!;
+const password = process.env.E2E_TEST_PASSWORD!;
+
+// My people (Wellbeing, 2026-12-22): up to three trusted contacts, saved on this phone only (AsyncStorage =
+// localStorage on web). Call and Message only open the phone's dialler or SMS app, so they are checked by their labels.
+
+async function signInToWellbeing(page: Page, sent: string[]) {
+  page.on('request', (request) => {
+    const body = request.postData() ?? '';
+    const url = request.url();
+    // Only data requests count (Supabase or the app's API); the screen's own code bundle has "trusted" in its name.
+    const dataRequest = url.includes('/rest/v1/') || url.includes('/api/') || url.includes('/functions/v1/');
+    if (/012-?345|Mak|Ibu|0111111111/.test(body) || (dataRequest && /trusted/i.test(url))) sent.push(url);
+  });
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
+  // Start from an empty list for this account on this browser.
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
+}
+
+async function fillContact(page: Page, name: string, relation: string, phone: string) {
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  await page.getByRole('radio', { name: relation, exact: true }).click();
+  await page.getByRole('textbox', { name: 'Phone number', exact: true }).fill(phone);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+}
+
+test('Get help: add, check, edit and remove My people, kept on this phone only', async ({ page }) => {
+  const sent: string[] = [];
+  await signInToWellbeing(page, sent);
+  await page.getByTestId('mind-get-help').click();
+  await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
+
+  // Empty: the card is first and folded, with the privacy line; opening it shows one Add button.
+  const card = page.getByTestId('people-card');
+  await expect(card).toContainText('My people');
+  await expect(card.getByTestId('people-contact')).toHaveCount(0);
+  await expect(card).toContainText('Saved on this phone only.');
+  const cardBox = (await card.boundingBox())!;
+  const counsellorBox = (await page.locator('[data-testid="help-counsellor"], [data-testid="help-counsellor-general"]').first().boundingBox())!;
+  expect(cardBox.y).toBeLessThan(counsellorBox.y);
+
+  // Add: each missing field says what to fix, and a too-short number is refused.
+  await expect(card.getByTestId('people-add')).toHaveCount(0);
+  await card.getByTestId('people-card-toggle').click();
+  await card.getByTestId('people-add').click();
+  await expect(page.getByRole('heading', { name: 'Add someone', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Enter a name.')).toBeVisible();
+  await expect(page.getByText('Choose who they are.')).toBeVisible();
+  await expect(page.getByText('Enter a phone number.')).toBeVisible();
+  await fillContact(page, 'Mak', 'Mother', '12');
+  await expect(page.getByText('Enter a phone number with 7 to 15 digits.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Phone number', exact: true }).fill('012-345 6789');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
+  await expect(card.getByTestId('people-contact')).toHaveCount(1);
+  await expect(card.getByTestId('people-contact')).toContainText('Mak');
+  await expect(card.getByTestId('people-contact')).toContainText('Mother');
+  await expect(card.getByTestId('people-contact')).not.toContainText('012-345 6789');
+  await expect(card.getByRole('button', { name: 'Call Mak, Mother' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Message Mak, Mother' })).toBeVisible();
+
+  // Edit keeps the place in the list.
+  await card.getByTestId('people-edit-0').click();
+  await expect(page.getByRole('heading', { name: 'Edit contact', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Mak');
+  await expect(page.getByRole('radio', { name: 'Mother', exact: true })).toHaveAttribute('aria-checked', 'true');
+  // The number is not on Get help, so the editor is where the student checks it.
+  await expect(page.getByRole('textbox', { name: 'Phone number', exact: true })).toHaveValue('012-345 6789');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Ibu');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByTestId('people-contact')).toHaveCount(1);
+  await expect(card.getByTestId('people-contact')).toContainText('Ibu');
+
+  // Up to three people; then Add is replaced by a short note.
+  await card.getByTestId('people-add').click();
+  await fillContact(page, 'Ali', 'Friend', '0111111111');
+  await expect(card.getByTestId('people-contact')).toHaveCount(2);
+  await card.getByTestId('people-add').click();
+  await fillContact(page, 'Siti', 'Sibling', '+60 12-222 2222');
+  await expect(card.getByTestId('people-contact')).toHaveCount(3);
+  await expect(card.getByTestId('people-add')).toHaveCount(0);
+  await expect(card.getByTestId('people-full')).toHaveText('You can keep up to 3 people.');
+  await expect(card.getByTestId('people-contact').nth(2)).toContainText('Sibling');
+
+  // Remove asks first, then the list closes up.
+  await card.getByTestId('people-edit-0').click();
+  await page.getByTestId('contact-remove').click();
+  const dialog = page.getByTestId('contact-remove-dialog');
+  await expect(dialog).toContainText('Remove Ibu?');
+  await dialog.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
+  await expect(card.getByTestId('people-contact')).toHaveCount(2);
+  await expect(card.getByTestId('people-contact').first()).toContainText('Ali');
+  await expect(card.getByTestId('people-add')).toBeVisible();
+
+  // Saved in this browser's storage, never sent anywhere.
+  const saved = await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('unifyd:trusted-contacts:')).map(([, value]) => JSON.parse(value) as { name: string }[]));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].map((contact) => contact.name)).toEqual(['Ali', 'Siti']);
+  expect(sent).toEqual([]);
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
+});
+
+test('Wellbeing page stays clean: no My people card there, and the Get help shortcut leads to it', async ({ page }) => {
+  const sent: string[] = [];
+  await signInToWellbeing(page, sent);
+  // Save one person straight into this browser's storage (the same shape the editor writes), then revisit the tab.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.includes('auth-token'));
+    const userId = key ? (JSON.parse(localStorage.getItem(key)!) as { user?: { id?: string } }).user?.id : undefined;
+    if (userId) localStorage.setItem(`unifyd:trusted-contacts:${userId}`, JSON.stringify([{ id: 'e2e-1', name: 'Mak', relation: 'mother', phone: '012-345 6789' }]));
+  });
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.getByRole('tab', { name: 'Wellbeing' }).click();
+  await expect(page.getByTestId('mind-checkin').filter({ visible: true })).toBeVisible();
+
+  // The page goes straight from the four shortcuts to the check-in.
+  await expect(page.getByTestId('people-card').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('My people', { exact: true }).filter({ visible: true })).toHaveCount(0);
+
+  // Get help (one tap) opens with My people first; open it, and Call is one more tap.
+  await page.getByTestId('mind-get-help').click();
+  const card = page.getByTestId('people-card').filter({ visible: true });
+  await card.getByTestId('people-card-toggle').click();
+  await expect(card.getByTestId('people-contact')).toContainText('Mak');
+  await expect(card.getByRole('button', { name: 'Call Mak, Mother' })).toBeVisible();
+
+  expect(sent).toEqual([]);
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
+});

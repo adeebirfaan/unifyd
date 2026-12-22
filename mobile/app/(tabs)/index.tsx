@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -41,6 +42,7 @@ import { useStreak } from "@/hooks/useStreak";
 import { useScrollTopOnLeave } from "@/hooks/useScrollTopOnLeave";
 import { useReflectionInvite } from "@/hooks/useReflectionInvite";
 import { useNudgeSnooze } from "@/hooks/useNudgeSnooze";
+import { openCheckIn } from "@/lib/openCheckIn";
 import { nudgeFor } from "@/lib/wellbeingNudges";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
@@ -487,7 +489,7 @@ export default function HomeScreen() {
               onDismiss={dismissInvite}
               onAction={() => {
                 dismissInvite();
-                open("/(tabs)/mind");
+                openCheckIn();
               }}
             />
           ) : (
@@ -520,6 +522,9 @@ export default function HomeScreen() {
         />
           </Animated.View>
         </Animated.View>
+        {/* iOS bounces past the end of the page: this carries the sheet's colour on, so the blue behind never shows under it.
+            iOS only: Android and web do not bounce, and on web it would make the page longer. */}
+        {Platform.OS === "ios" && <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: -windowHeight, height: windowHeight + 1, backgroundColor: tokens.screenBackground }} />}
       </Animated.ScrollView>
       {/* Keeps the status bar on blue when the sheet slides up past it. */}
       <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />

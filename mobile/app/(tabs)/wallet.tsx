@@ -3,19 +3,18 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import type { SectionListInstance } from 'react-native';
+import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
-import { FinanceNumber } from '@/components/FinanceNumber';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AllExpensesSheet } from '@/components/wallet/AllExpensesSheet';
-import { ExpenseDateHeader } from '@/components/wallet/ExpenseDateHeader';
 import { ExpenseHistoryRow } from '@/components/wallet/ExpenseHistoryRow';
 import { DeckSwipeHint } from '@/components/home/DeckSwipeHint';
-import { FinanceAttentionCard } from '@/components/wallet/FinanceAttentionCard';
 import { FinanceDeck } from '@/components/wallet/FinanceDeck';
 import { FinanceOverviewCard } from '@/components/wallet/FinanceOverviewCard';
+import { FinancePeriodPill } from '@/components/wallet/FinancePeriodPill';
 import { FinanceQuickActions } from '@/components/wallet/FinanceQuickActions';
 import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -26,24 +25,22 @@ import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';
 import { calculateBudgetSummary } from '@/lib/budgetSummary';
 import type { PeriodExpense } from '@/lib/budgetSummary';
 import { CARD_SHADES } from '@/lib/cardShades';
-import { groupExpensesByDate } from '@/lib/expenseGroups';
-import { expenseTotalCents, formatRinggit } from '@/lib/expenseHistory';
 import type { ExpenseRecord } from '@/lib/expenseHistory';
 import { MAX_PERIODS_BACK, budgetPeriodAt, clampPeriodOffset, comparisonWindow, periodLabel } from '@/lib/financePeriods';
 import { supabase } from '@/lib/supabase';
-import { attentionItems, calmItems, categoryChanges, periodDays, periodPace, previousTotalCents } from '@/lib/walletOverview';
+import { categoryChanges, periodDays, periodPace, previousTotalCents } from '@/lib/walletOverview';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
 type WalletState = 'loading' | 'ready' | 'error';
 const PAGE_SIZE = 500;
-// Wallet home is a dashboard: it previews the newest expenses; the full history opens in a sheet.
-const PREVIEW_LIMIT = 5;
+// Wallet home is a dashboard: it previews the three newest expenses (2026-12-22, was five with day headers);
+// the full history, with its day headers, search and the all-time total, opens in a sheet ("See all", shown whenever there is an expense).
+const PREVIEW_LIMIT = 3;
 
 /**
- * Wallet home, in priority order: overview (available this period) → quick actions → this period's
- * spending by category → attention items (only when actionable) → recent expenses.
+ * Wallet home, in priority order: the deck (overview, spending by category) → shortcuts → recent expenses.
  * All figures come from the existing calculations; split bills and subscriptions stay separate.
  */
 export default function WalletScreen() {
@@ -195,24 +192,19 @@ export default function WalletScreen() {
 
   const hasExpenses = state === 'ready' && expenses.length > 0;
   const preview = hasExpenses ? expenses.slice(0, PREVIEW_LIMIT) : [];
-  // At most five rows in total, with a date header only for the days those rows cover.
-  const previewSections = groupExpensesByDate(preview).map((group) => ({ ...group, key: group.date, data: group.expenses }));
+  // One plain group: each row carries its own short date, so no day headers on the home.
+  const previewSections = preview.length ? [{ key: 'recent', data: preview }] : [];
   const openExpense = (expense: ExpenseRecord) => router.push({ pathname: '/expense-detail', params: { id: expense.id, budgetPeriod: selectedPeriod } });
-  const totalCents = expenseTotalCents(expenses);
-  const total = formatRinggit(totalCents / 100);
   const dates = budgetPeriodAt(selectedPeriod, periodOffset);
   const monthly = selectedPeriod === 'monthly';
   const label = periodLabel(selectedPeriod, dates.start, dates.end, language);
   const atLimit = periodOffset <= -MAX_PERIODS_BACK[selectedPeriod];
   const step = (by: number) => setBack({ period: selectedPeriod, offset: clampPeriodOffset(selectedPeriod, periodOffset + by) });
   const summary = calculateBudgetSummary(budget?.amount ?? null, periodExpenses, dates.start, dates.end);
-  // Attention is about now (renewals, money owed, this period's budget), so an earlier period leaves it out.
-  const attention = periodState === 'ready' && !past ? attentionItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents }) : [];
-  const calm = calmItems({ summary, renewals: plans.renewals, owedCents: plans.owedCents });
   const pace = periodPace(summary, periodDays(dates.start, dates.end), past);
   const compareWhen = t(past ? (monthly ? 'wallet.whenPrevMonthly' : 'wallet.whenPrevWeekly') : (monthly ? 'wallet.whenSameDaysMonthly' : 'wallet.whenSameDaysWeekly'));
   // The cards behind the overview, named in its swipe hint (always shown, owner decision 2026-12-06).
-  const behind = [...(periodState !== 'error' ? [t('wallet.tabCategories')] : []), ...(attention.length ? [t('wallet.tabAttention')] : [])];
+  const behind = periodState !== 'error' ? [t('wallet.tabCategories')] : [];
   const openBudget = () => router.push({ pathname: '/set-budget', params: { period: selectedPeriod } });
   const addExpense = () => router.push({ pathname: '/add-expense', params: { budgetPeriod: selectedPeriod } });
 
@@ -223,8 +215,7 @@ export default function WalletScreen() {
     sections={previewSections}
     keyExtractor={(expense) => expense.id}
     stickySectionHeadersEnabled={false}
-    renderSectionHeader={({ section }) => <ExpenseDateHeader date={section.date} totalCents={section.totalCents} />}
-    renderItem={({ item, index, section }) => <ExpenseHistoryRow expense={item} first={index === 0} last={index === section.data.length - 1} onPress={() => openExpense(item)} />}
+    renderItem={({ item, index, section }) => <ExpenseHistoryRow testID="recent-expense" shortDate expense={item} first={index === 0} last={index === section.data.length - 1} onPress={() => openExpense(item)} />}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadWallet('refresh'); void loadPeriod(); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('wallet.refreshing')} />}
     ListHeaderComponent={<View style={styles.header}>
       {/* 1. Brand band with the page title, the same as Studies and Wellbeing, so every page's deck starts at the same height. */}
@@ -235,6 +226,8 @@ export default function WalletScreen() {
       <FinanceDeck cards={[
         { key: 'overview', name: t('wallet.deckOverview'), surface: 'hero', render: (front, goTo) => <FinanceOverviewCard embedded play={front} past={past} period={selectedPeriod} summary={summary} pace={pace} state={periodState}
           memoryKey={`wallet-overview:${userId}:${selectedPeriod}:${periodOffset}`} onRetry={() => { void loadPeriod(); }} onSetBudget={openBudget}
+          periodControls={<FinancePeriodPill period={selectedPeriod} label={label} past={past} atLimit={atLimit} onStep={step} onNow={() => step(-periodOffset)}
+            onPeriod={(choice) => router.setParams({ budgetPeriod: choice })} />}
           hint={behind.length ? <DeckSwipeHint testID="finance-deck-hint" play={front} label={t('wallet.deckHint', { names: behind.join(' · ') })} onPress={() => goTo(1)} /> : null} /> },
         // While the period reloads (for example on returning to Wallet), the category card stays in the deck with
         // a loading state, so the deck keeps its place instead of collapsing and rebuilding.
@@ -242,65 +235,30 @@ export default function WalletScreen() {
           ? <SpendingBreakdownCard embedded past={past} period={selectedPeriod} spentCents={summary.spentCents}
             categories={categoryChanges(summary.categories, previousExpenses)} previousCents={previousTotalCents(previousExpenses)} compareWhen={compareWhen} hasOlderExpenses={hasExpenses} hasBudget={!!budget} onAddExpense={addExpense} />
           : <View testID="breakdown-loading" style={styles.deckLoading}><ActivityIndicator color={colors.white} accessibilityLabel={t('budget.summaryLoading')} /></View> }] : []),
-        ...(attention.length ? [{ key: 'attention', name: t('wallet.deckAttention'), tab: t('wallet.tabAttention'), surface: 'shade' as const, shade: CARD_SHADES.indigo, render: () => <FinanceAttentionCard embedded items={attention} calm={calm} period={selectedPeriod}
-          onBudget={openBudget} onSubscriptions={() => router.push('/subscriptions')} onSplitBills={() => router.push('/split-bills')} /> }] : []),
       ]} />
-      {/* 2b. The period the deck shows, right under it: date range and the Weekly/Monthly switch (moved from the header 2026-11-15). */}
-      {/* Arrows step back through earlier weeks or months (2026-12-06, owner request); the label returns to now when tapped. */}
-      <View style={styles.periodRow}>
-        <View style={styles.periodNav}>
-          <Pressable testID="wallet-period-prev" accessibilityRole="button" accessibilityLabel={t(monthly ? 'wallet.previousMonth' : 'wallet.previousWeek')} accessibilityState={{ disabled: atLimit }}
-            disabled={atLimit} hitSlop={4} onPress={() => step(-1)} style={({ pressed }) => [styles.periodArrow, pressed && styles.pressed]}>
-            <Ionicons name="chevron-back" size={20} color={atLimit ? tokens.border : tokens.screenText} />
-          </Pressable>
-          <Pressable testID="wallet-period-current" disabled={!past} accessibilityRole={past ? 'button' : 'text'}
-            accessibilityLabel={past ? `${label}. ${t(monthly ? 'wallet.backToThisMonth' : 'wallet.backToThisWeek')}` : label} onPress={() => step(-periodOffset)} style={styles.periodLabel}>
-            <Text testID="wallet-period-range" numberOfLines={1} style={[styles.range, { color: past ? tokens.pageAccent : tokens.screenText }]}>{label}</Text>
-          </Pressable>
-          <Pressable testID="wallet-period-next" accessibilityRole="button" accessibilityLabel={t(monthly ? 'wallet.nextMonth' : 'wallet.nextWeek')} accessibilityState={{ disabled: !past }}
-            disabled={!past} hitSlop={4} onPress={() => step(1)} style={({ pressed }) => [styles.periodArrow, pressed && styles.pressed]}>
-            <Ionicons name="chevron-forward" size={20} color={past ? tokens.screenText : tokens.border} />
-          </Pressable>
-        </View>
-        <View style={[styles.periodSwitch, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-          {(['weekly', 'monthly'] as const).map((choice) => {
-            const selected = selectedPeriod === choice;
-            return <Pressable key={choice} accessibilityRole="button" accessibilityLabel={t(`budget.${choice}`)} accessibilityState={{ selected }}
-              onPress={() => { if (!selected) router.setParams({ budgetPeriod: choice }); }}
-              style={[styles.periodButton, selected && { backgroundColor: tokens.cardElevated }]}>
-              <Text style={[styles.periodText, { color: selected ? tokens.cardText : tokens.cardMutedText }]}>{t(choice === 'weekly' ? 'wallet.weekShort' : 'wallet.monthShort')}</Text>
-            </Pressable>;
-          })}
-        </View>
-      </View>
-      {/* 3. Compact shortcuts. */}
-      <FinanceQuickActions hasBudget={!!budget} plans={plans} onAddExpense={addExpense} onAllExpenses={() => setHistoryOpen(true)}
+      {/* 3. Compact shortcuts. Renewals and money owed show as badges here (the Needs attention card was removed 2026-12-22). */}
+      <FinanceQuickActions plans={plans} onAddExpense={addExpense}
         onScan={() => router.push({ pathname: '/scan-receipt', params: { budgetPeriod: selectedPeriod } })}
-        onBudget={openBudget} onSplitBills={() => router.push('/split-bills')} onSubscriptions={() => router.push('/subscriptions')} />
+        onSplitBills={() => router.push('/split-bills')} onSubscriptions={() => router.push('/subscriptions')} />
 
-      {/* 6. Recent expenses, with the all-time total as a quiet summary. */}
-      <View style={styles.recentHeader}>
-        <View style={styles.recentTitleRow}>
-          <Text style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('wallet.recent')}</Text>
-          {state === 'ready' && expenses.length > PREVIEW_LIMIT && <Pressable testID="view-all-expenses" accessibilityRole="button"
-            accessibilityLabel={t('wallet.viewAllA11y', { count: expenses.length })} accessibilityHint={t('wallet.viewAllHint')} onPress={() => setHistoryOpen(true)}
-            style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}>
-            <Text style={[styles.viewAllText, { color: tokens.pageAccent }]}>{t('wallet.viewAll', { count: expenses.length })}</Text>
-            <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
-          </Pressable>}
-        </View>
-        {hasExpenses && <View testID="wallet-total" accessible accessibilityRole="text" accessibilityLabel={t('wallet.totalLabel', { amount: total })} style={styles.allTime}>
-          <Text style={[styles.allTimeLabel, { color: tokens.mutedText }]}>{t('wallet.allTimeShort')}</Text>
-          <FinanceNumber style={[styles.allTimeValue, { color: tokens.screenText }]}>{total}</FinanceNumber>
-          <Text style={[styles.allTimeLabel, { color: tokens.mutedText }]}>{expenses.length === 1 ? t('wallet.oneRecorded') : t('wallet.manyRecorded', { count: expenses.length })}</Text>
-        </View>}
-      </View>
+      {/* 4. Recent expenses: the three newest; the rest, the day totals and the all-time total are in the sheet. */}
+      <View style={styles.recentHeader}><Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('wallet.recent')}</Text></View>
     </View>}
+    ListFooterComponent={hasExpenses ? <Pressable testID="view-all-expenses" accessibilityRole="button"
+      accessibilityLabel={t('wallet.seeAll', { count: expenses.length })} accessibilityHint={t('wallet.viewAllHint')} onPress={() => setHistoryOpen(true)}
+      style={({ pressed }) => [styles.seeAll, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
+      <Text style={[styles.seeAllText, { color: tokens.pageAccent }]}>{t('wallet.seeAll', { count: expenses.length })}</Text>
+      <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
+    </Pressable> : undefined}
     ListEmptyComponent={state === 'ready'
-      ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-          <Ionicons name="wallet-outline" size={24} color={tokens.brandCyan} />
+      ? <View testID="wallet-empty" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+          <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="receipt-outline" size={24} color={tokens.brandCyan} /></View>
           <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wallet.emptyTitle')}</Text>
           <Text style={[styles.description, { color: tokens.cardMutedText }]}>{t('wallet.emptyBody')}</Text>
+          <Pressable testID="wallet-empty-add" accessibilityRole="button" onPress={addExpense} style={({ pressed }) => [buttonStyle('primary', tokens), styles.emptyAdd, pressed && styles.pressed]}>
+            <Ionicons name="add" size={18} color={buttonColors('primary', tokens).text} />
+            <Text style={[styles.cardTitle, { color: buttonColors('primary', tokens).text }]}>{t('wallet.addFirst')}</Text>
+          </Pressable>
         </View>
       : state === 'loading'
         ? <View style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><ActivityIndicator color={tokens.brandCyan} accessibilityLabel={t('wallet.loading')} /><Text style={[styles.description, { color: tokens.cardMutedText }]}>{t('wallet.loading')}</Text></View>
@@ -321,22 +279,14 @@ const styles = StyleSheet.create({
   header: { gap: spacing.space3, marginBottom: spacing.space3 },
   // Same rhythm as Studies and Mind: eyebrow, 12 pt, title with 8 pt below, 12 pt, deck.
   title: { ...typography.screenTitle },
-  periodRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.space2, rowGap: spacing.space1 },
-  periodNav: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginLeft: -spacing.space2 },
-  periodArrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  periodLabel: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
-  periodSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: 3 },
-  periodButton: { minHeight: 38, minWidth: 44, paddingHorizontal: spacing.space3, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
-  periodText: { ...typography.label, fontWeight: '600' },
-  range: { ...typography.label, fontSize: 14, fontWeight: '600' },
-  // A pill, like every other short status in the app (owner report 2026-12-06).
-  recentHeader: { gap: spacing.space1, marginTop: spacing.space2 },
-  recentTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2 },
-  viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
-  viewAllText: { ...typography.label, fontWeight: '700' }, pressed: { opacity: 0.7 },
+  // The same heading row as Studies' Priority tasks (44 pt tall, 32 pt under the icons; owner, 2026-12-22).
+  recentHeader: { minHeight: 44, justifyContent: 'center', marginTop: spacing.space5 },
+  // One full-width button under the three rows, so the way to the rest of the history is obvious.
+  seeAll: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusLg, marginTop: spacing.space3 },
+  seeAllText: { ...typography.body, fontWeight: '700' }, pressed: { opacity: 0.7 },
   sectionTitle: { ...typography.sectionTitle },
-  allTime: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.space1 },
-  allTimeLabel: { ...typography.label }, allTimeValue: { fontSize: 13 },
+  emptyIcon: { width: 48, height: 48, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  emptyAdd: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, marginTop: spacing.space2, paddingHorizontal: spacing.space5 },
   deckLoading: { minHeight: 160, alignItems: 'center', justifyContent: 'center' },
   card: { alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space2 },
   cardTitle: { ...typography.body, fontWeight: '700' }, description: { ...typography.body, lineHeight: 22 },

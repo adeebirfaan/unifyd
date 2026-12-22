@@ -8,7 +8,11 @@ import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useAppearance } from '@/providers/AppearanceProvider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-export type IconQuickAction = { key: string; icon: IconName; label: string; a11y: string; hint?: string; onPress: () => void; primary?: boolean };
+/**
+ * `badge` is a small Unifyd-blue mark on the circle's corner (Finance, 2026-12-22): a short count, or a dot when empty.
+ * It is decoration only, so say the same thing in `hint`.
+ */
+export type IconQuickAction = { key: string; icon: IconName; label: string; a11y: string; hint?: string; onPress: () => void; primary?: boolean; badge?: string };
 
 const COLUMNS = 4;
 const LABEL_SIZE = typography.label.fontSize;
@@ -47,6 +51,10 @@ export function IconQuickActions({ actions, testIDPrefix, columns = COLUMNS }: {
         ? { backgroundColor: tokens.brandBlue }
         : { backgroundColor: tokens.cardBackground, borderColor: tokens.border, borderWidth: 1 }]}>
         <Ionicons name={action.icon} size={action.primary ? 26 : 22} color={action.primary ? colors.white : tokens.brandCyan} />
+        {action.badge !== undefined && <View testID={`${testIDPrefix}-${action.key}-badge`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[action.badge ? styles.badge : styles.dot, { backgroundColor: tokens.brandBlue, borderColor: tokens.screenBackground }]}>
+          {!!action.badge && <Text style={styles.badgeText}>{action.badge}</Text>}
+        </View>}
       </View>
       <Text style={[styles.label, { color: tokens.screenText, fontSize: size, lineHeight: size + 3, width: labelWidth, maxWidth: labelWidth }, action.primary && styles.primaryLabel]} numberOfLines={2}>{action.label}</Text>
     </Pressable>)}
@@ -61,4 +69,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   icon: { width: 52, height: 52, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   label: { ...typography.label, textAlign: 'center', letterSpacing: -0.2, flexShrink: 0 }, primaryLabel: { fontWeight: '700' },
+  badge: { position: 'absolute', top: -4, right: -6, minWidth: 22, height: 22, borderRadius: radius.radiusFull, borderWidth: 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 0, right: 0, width: 14, height: 14, borderRadius: radius.radiusFull, borderWidth: 2 },
+  badgeText: { color: colors.white, fontSize: 11, lineHeight: 14, fontWeight: '700' },
 });

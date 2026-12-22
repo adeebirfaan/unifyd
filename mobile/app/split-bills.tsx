@@ -92,7 +92,12 @@ export default function SplitBillsScreen() {
   // Refined 2026-12-06: the summary on the brand gradient with New bill, open bills in one compact card,
   // settled bills folded away (as Paused on Subscriptions), and the "never contacts anyone" note at the end.
   return <View style={styles.fill}><Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={tokens.brandCyan} colors={[tokens.brandCyan]} accessibilityLabel={t('split.refreshing')} />}>
-    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+    <View style={styles.topRow}>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
+      <Pressable testID="split-my-qr" accessibilityRole="button" accessibilityLabel={t('qr.title')} onPress={() => router.push('/payment-qr')} style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
+        <Ionicons name="qr-code-outline" size={18} color={tokens.pageAccent} /><Text style={[styles.textActionLabel, { color: tokens.pageAccent }]}>{t('qr.short')}</Text>
+      </Pressable>
+    </View>
     <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('split.title')}</Text>
 
     {state === 'loading' ? <View style={card}><ActivityIndicator size="large" color={tokens.brandCyan} accessibilityLabel={t('split.loading')} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('split.loading')}</Text></View>
@@ -131,7 +136,10 @@ export default function SplitBillsScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: spacing.space3 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.space3 },
+  back: { width: 44, height: 44, justifyContent: 'center' },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, paddingHorizontal: spacing.space2 },
+  textActionLabel: { ...typography.body, fontWeight: '600' }, pressed: { opacity: 0.55 },
   title: { ...typography.screenTitle, marginBottom: spacing.space5 },
   fill: { flex: 1 },
   card: { minHeight: 220, alignItems: 'flex-start', borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space6, gap: spacing.space3 },

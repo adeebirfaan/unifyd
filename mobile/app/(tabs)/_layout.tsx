@@ -10,6 +10,7 @@ import { PillTabBar, pillBarHeight } from '@/components/PillTabBar';
 import { QuickActionsSheet } from '@/components/QuickActions';
 import { colors } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { openCheckIn } from '@/lib/openCheckIn';
 import { DEFAULT_QUICK_ACTIONS, parseQuickActions, quickActionsStorageKey, sortQuickActions } from '@/lib/quickActions';
 import type { QuickActionId } from '@/lib/quickActions';
 import { useAuth } from '@/providers/AuthProvider';
@@ -79,7 +80,7 @@ export default function TabLayout() {
     else if (id === 'addTask') router.push('/add-task');
     else if (id === 'reminders') router.push('/reminders');
     else if (id === 'mySemester') router.push('/my-semester');
-    else router.navigate('/(tabs)/mind');
+    else openCheckIn();
   }
 
   return (

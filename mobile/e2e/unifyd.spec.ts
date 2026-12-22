@@ -53,11 +53,21 @@ async function cleanupExpenses() {
 }
 
 async function spentTotal(page: Page): Promise<number> {
-  // The all-time total sits beside "Recent expenses" and carries its value in one accessible label.
-  const summary = page.getByTestId('wallet-total').filter({ visible: true });
-  if (!await summary.count()) return 0;
-  const total = await summary.getAttribute('aria-label');
-  return Number(total?.split('RM')[1]?.replace(/[^\d.]/g, '') ?? 0);
+  // The all-time total (2026-12-22) is in the full-history sheet: "N expenses recorded · RM x". With three or fewer
+  // expenses there is no "See all", and every expense is on the home, so their amounts are added up instead.
+  const money = (text: string | null) => Number(/RM\s?([\d,]+\.\d{2})/.exec(text ?? '')?.[1]?.replace(/,/g, '') ?? 0);
+  const seeAll = page.getByTestId('view-all-expenses').filter({ visible: true });
+  if (await seeAll.count()) {
+    await seeAll.click();
+    const count = page.getByTestId('all-expenses-count');
+    await expect(count).toBeVisible();
+    const total = money(await count.textContent());
+    await page.getByTestId('all-expenses-close').click();
+    await expect(page.getByTestId('all-expenses-sheet')).toHaveCount(0);
+    return total;
+  }
+  const rows = await page.getByTestId('recent-expense').filter({ visible: true }).allTextContents();
+  return Math.round(rows.reduce((sum, text) => sum + money(text), 0) * 100) / 100;
 }
 
 async function expectSpent(page: Page, amount: number) {
@@ -481,7 +491,7 @@ test('current monthly and weekly budgets use only their period expenses', async 
     if (currentMonth.error || currentWeek.error) throw new Error('Could not inspect existing period expenses.');
     test.skip(Boolean(currentMonth.data?.length || currentWeek.data?.length), 'Exact RM50 scenario needs a clean current-period test account.');
 
-    await expect(page.getByText('No budget set for this period.')).toBeVisible();
+    await expect(visibleTestId(page, 'budget-set')).toBeVisible();
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 0.00');
     const olderTitle = `${runPrefix} Older`;
     const older = await client.from('expenses').insert({ user_id: userId, title: olderTitle, amount: 7, category: 'personal', expense_date: dates.previousMonthEnd, notes: null });
@@ -491,7 +501,7 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(page.getByText('No expenses in this period yet. Older expenses are not included.')).toBeVisible();
     await expect(visibleTestId(page, 'budget-category-personal')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Set budget' }).click();
+    await visibleTestId(page, 'budget-summary').getByRole('button', { name: 'Set a budget' }).click();
     await expect(page.getByRole('radio', { name: 'Monthly' })).toBeChecked();
     await page.getByRole('textbox', { name: 'Budget amount (RM)' }).fill('500.00');
     await page.getByRole('button', { name: 'Or tap to save budget' }).click();
@@ -501,7 +511,7 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 0.00');
     await expect(visibleTestId(page, 'budget-remaining')).toContainText('RM 500.00');
     await expect(page.getByText('Your full budget is available. Add an expense to start tracking spending.')).toBeVisible();
-    await page.getByRole('button', { name: 'Manage budget' }).click();
+    await visibleTestId(page, 'budget-manage').click();
     await expect(page.getByRole('textbox', { name: 'Budget amount (RM)' })).toHaveValue('500.00');
     await page.getByRole('button', { name: 'Go back' }).click();
 
@@ -510,7 +520,8 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(visibleTestId(page, 'budget-amount')).toHaveText('RM 500.00');
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 50.00');
     await expect(visibleTestId(page, 'budget-remaining')).toContainText('RM 450.00');
-    await expect(visibleTestId(page, 'budget-used')).toHaveText('10%');
+    // The share used is read with the bar (2026-12-22: the card shows three figures; the % is on the Budget page).
+    await expect(visibleTestId(page, 'budget-pace')).toHaveAttribute('aria-label', /^10% of the budget used/);
     await expect(visibleTestId(page, 'budget-category-food')).toContainText('RM 30.00');
     // The share is read aloud only (2026-12-06 revamp: the bars show the name and amount).
     await expect(visibleTestId(page, 'budget-category-food')).toHaveAttribute('aria-label', /^Food RM 30\.00, 60%/);
@@ -534,11 +545,11 @@ test('current monthly and weekly budgets use only their period expenses', async 
 
     await page.getByRole('button', { name: 'Weekly', exact: true }).click();
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 50.00');
-    await expect(page.getByText('No budget set for this period.')).toBeVisible();
+    await expect(visibleTestId(page, 'budget-set')).toBeVisible();
     await expect(visibleTestId(page, 'budget-category-other')).toHaveCount(0);
     await expect(visibleTestId(page, 'budget-category-personal')).toHaveCount(0);
     await expect(visibleTestId(page, 'budget-daily-average')).toHaveText(ringgit(50 / (dayNumber(dates.today) - dayNumber(dates.weekStart) + 1)));
-    await page.getByRole('button', { name: 'Set budget' }).click();
+    await visibleTestId(page, 'budget-summary').getByRole('button', { name: 'Set a budget' }).click();
     await expect(page.getByRole('radio', { name: 'Weekly' })).toBeChecked();
     await page.getByRole('textbox', { name: 'Budget amount (RM)' }).fill('75.00');
     await page.getByRole('button', { name: 'Or tap to save budget' }).click();
@@ -551,10 +562,10 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 80.00');
     await expect(visibleTestId(page, 'budget-overspent')).toContainText('Over budget');
     await expect(visibleTestId(page, 'budget-overspent')).toContainText('RM 5.00');
-    // Over budget is written in a status pill, never colour alone.
-    await expect(visibleTestId(page, 'budget-status')).toContainText('Over budget');
+    // Over budget is written as the card's label, never colour alone, and the budget chip reads "Adjust".
+    await expect(visibleTestId(page, 'budget-manage')).toContainText('Adjust');
     await expect(visibleTestId(page, 'budget-summary').getByText('Remaining', { exact: true })).toHaveCount(0);
-    await expect(visibleTestId(page, 'budget-used')).toHaveText('106.7%');
+    await expect(visibleTestId(page, 'budget-pace')).toHaveAttribute('aria-label', /^106\.7% of the budget used/);
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
     await expect(visibleTestId(page, 'budget-amount')).toHaveText('RM 500.00');

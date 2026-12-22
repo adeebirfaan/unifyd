@@ -358,8 +358,8 @@ test('Wallet shows upcoming renewals separately from spending totals', async ({ 
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('tab', { name: 'Finance' }).click();
-  await expect(page.getByTestId('attention-renewals-text').filter({ visible: true })).toHaveText('2 renewals in the next 7 days');
-  await expect(page.getByTestId('finance-attention').filter({ visible: true })).toContainText('Not included in your spending totals.');
+  // Since 2026-12-22 the count shows as a badge on the Subscriptions shortcut (the Needs attention card was removed).
+  await expect(page.getByTestId('quick-subscriptions-badge').filter({ visible: true })).toHaveText('2');
 });
 
 test('a load failure shows a retry state', async ({ page }) => {

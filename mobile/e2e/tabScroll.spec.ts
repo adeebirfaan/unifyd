@@ -14,8 +14,8 @@ async function signIn(page: Page) {
   await expect(page.getByText('YOUR OVERVIEW')).toBeVisible();
 }
 
-/** The scroll area that holds the Studies heading (web keeps other tabs in the page, so find it from the heading) and its offset. */
-const pageScroll = (page: Page, set?: number) => page.getByRole('heading', { name: 'Studies', exact: true }).filter({ visible: true }).evaluate((heading, value) => {
+/** The scroll area that holds a tab page's heading (web keeps other tabs in the page, so find it from the heading) and its offset. */
+const pageScroll = (page: Page, set?: number, name = 'Studies') => page.getByRole('heading', { name, exact: true }).filter({ visible: true }).evaluate((heading, value) => {
   let el: HTMLElement | null = heading as HTMLElement;
   while (el && !(/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight)) el = el.parentElement;
   if (!el) return -1;
@@ -50,4 +50,31 @@ test('switching to another tab puts the page back at its top; opening a screen o
   await expect(page.getByRole('heading', { name: 'Studies', exact: true })).toBeVisible();
   await page.waitForTimeout(300);
   expect(Math.abs((await pageScroll(page)) - kept)).toBeLessThan(2);
+});
+
+test('tapping the tab you are on scrolls that page back to its start', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await signIn(page);
+
+  // Home goes back to its resting place (the folded line when there is a streak strip).
+  const home = (set?: number) => page.getByTestId('home-scroll').filter({ visible: true }).first().evaluate((el, value) => {
+    if (value !== undefined) el.scrollTop = value;
+    return el.scrollTop;
+  }, set);
+  await page.waitForTimeout(1000);
+  const start = await home();
+  expect(await home(5000)).toBeGreaterThan(start + 50);
+  await page.waitForTimeout(300);
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect.poll(async () => Math.abs((await home()) - start)).toBeLessThan(2);
+
+  for (const name of ['Finance', 'Studies', 'Wellbeing']) {
+    await page.getByRole('tab', { name }).click();
+    await expect(page.getByRole('heading', { name, exact: true }).filter({ visible: true })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await pageScroll(page, 300, name)).toBeGreaterThan(50);
+    await page.getByRole('tab', { name }).click();
+    await expect.poll(() => pageScroll(page, undefined, name)).toBe(0);
+    await expect(page.getByRole('heading', { name, exact: true }).filter({ visible: true })).toBeVisible();
+  }
 });

@@ -56,7 +56,9 @@ async function openBudget(page: Page) {
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('tab', { name: 'Finance' }).click();
-  await page.getByTestId('quick-budget').filter({ visible: true }).click();
+  // Budget lives on the Overview card (2026-12-22): its Budget tile when a budget is set, otherwise "Set a budget".
+  const summary = page.getByTestId('budget-summary').filter({ visible: true });
+  await summary.getByTestId('budget-manage').or(summary.getByRole('button', { name: 'Set a budget' })).first().click({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/set-budget/);
 }
 
@@ -218,6 +220,12 @@ test('Spent so far shows the period’s spending under the amount, and follows t
   });
   await openBudget(page);
   await expect(page.getByTestId('budget-spent')).toContainText('Spent so far this month: RM 19.75');
+  // So far this period (2026-12-22, moved from the Finance card): the day count and the daily average; no budget, so no % used.
+  const soFar = page.getByTestId('budget-so-far');
+  await expect(soFar.getByTestId('budget-day-of')).toContainText('Day 12 of 31');
+  await expect(soFar.getByTestId('budget-daily-average')).toContainText('RM 1.65');
+  await expect(soFar.getByTestId('budget-used')).toHaveCount(0);
   await page.getByRole('radio', { name: 'Weekly' }).click();
+  await expect(soFar.getByTestId('budget-day-of')).toContainText('Day 1 of 7');
   await expect(page.getByTestId('budget-spent')).toContainText(/Spent so far this week: RM (12\.50|19\.75)$/);
 });

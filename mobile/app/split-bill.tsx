@@ -27,7 +27,8 @@ type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 /**
  * One split bill: who owes what, manual paid/unpaid marking, edit, and delete. Refined 2026-12-06: a progress bar of
  * what is back, one line per person with a Paid / Mark paid pill, "Mark everyone paid", Edit at the top right and a
- * quiet Delete at the end. Nothing is ever sent to the people on the bill.
+ * quiet Delete at the end. Unifyd never contacts the people on the bill: the send button on an unpaid person opens a
+ * request picture that the student shares themselves (`/split-request`, 2026-12-22).
  */
 export default function SplitBillDetailScreen() {
   const { id: idParam, updated } = useLocalSearchParams<{ id?: string; updated?: string }>();
@@ -171,6 +172,10 @@ export default function SplitBillDetailScreen() {
               <Text style={[styles.personName, { color: tokens.cardText }]} numberOfLines={1}>{name}</Text>
               <FinanceNumber style={[styles.share, { color: tokens.cardMutedText }]}>{formatRinggit(Number(participant.share_amount))}</FinanceNumber>
             </View>
+            {!participant.is_self && !participant.is_settled && <Pressable accessibilityRole="button" accessibilityLabel={t('request.sendTo', { name })} hitSlop={4} onPress={() => router.push({ pathname: '/split-request', params: { bill: bill.id, person: participant.id } })}
+              style={({ pressed }) => [styles.send, { backgroundColor: tokens.brandBlue }, pressed && styles.pressed]}>
+              <Ionicons name="paper-plane" size={16} color={colors.white} />
+            </Pressable>}
             {participant.is_self ? <View style={styles.statusRow}><Ionicons name="checkmark-circle-outline" size={16} color={tokens.successText} /><Text style={[styles.statusText, { color: tokens.cardMutedText }]}>{t('split.youPaid')}</Text></View>
               : <Pressable accessibilityRole="button" accessibilityLabel={t(participant.is_settled ? 'split.markUnpaidLabel' : 'split.markPaidLabel', { name })} accessibilityState={{ disabled: !!busyId, busy }} disabled={!!busyId} hitSlop={4} onPress={() => { void toggleSettled(participant); }}
                 style={({ pressed }) => [styles.pill, participant.is_settled ? { backgroundColor: tokens.cardElevated, borderColor: tokens.cardElevated } : { borderColor: tokens.pageAccent }, (pressed || (!!busyId && !busy)) && styles.pressed]}>
@@ -180,6 +185,7 @@ export default function SplitBillDetailScreen() {
           </View>;
         })}
       </View>
+      {unpaid > 0 && <View style={styles.sendHint}><Ionicons name="paper-plane" size={14} color={tokens.pageAccent} /><Text style={[styles.sendHintText, { color: tokens.mutedText }]}>{t('request.hint')}</Text></View>}
       {unpaid > 1 && <AppButton testID="split-mark-all" variant="secondary" onPage icon="checkmark-done-outline" label={t('split.markAllPaid')} loading={busyId === 'all'} disabled={!!busyId && busyId !== 'all'} onPress={() => { void markAllPaid(); }} style={styles.markAll} />}
 
       <Pressable accessibilityRole="button" accessibilityLabel={t('split.delete')} onPress={() => { setDeleteError(false); setConfirming(true); }} style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}>
@@ -217,6 +223,8 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, flexShrink: 1, maxWidth: '50%' }, statusText: { ...typography.label },
   pill: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
   pillText: { ...typography.label, fontWeight: '700' },
+  send: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  sendHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginTop: spacing.space3 }, sendHintText: { ...typography.label, flex: 1 },
   markAll: { marginTop: spacing.space4 },
   deleteLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, marginTop: spacing.space6 },
   deleteText: { ...typography.body, fontWeight: '600' },

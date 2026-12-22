@@ -30,9 +30,17 @@ test('Get help opens from Mind with counsellor booking and support lines', async
 
   await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
   await expect(page.getByTestId('help-counsellor')).toContainText('UMPSA counsellor');
-  await expect(page.getByTestId('help-counsellor')).toContainText('MyGading Pelajar › Student Life › e-Sejahtera › Booking Appointment');
-  await expect(page.getByTestId('help-centre')).toContainText('Pusat Sejahtera: 09-431 6999');
-  await expect(page.getByText('Open Mon–Fri, 8 am–5 pm.')).toBeVisible();
+  // Sections fold like a dropdown: the help lines start open, the counsellor section opens on tap.
+  await expect(page.getByTestId('help-now-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('help-line-999')).toBeVisible();
+  await expect(page.getByTestId('help-counsellor-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('help-book')).toHaveCount(0);
+  await page.getByTestId('help-counsellor-toggle').click();
+  await expect(page.getByTestId('help-counsellor-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('help-counsellor')).toContainText('MyGading › Student Life › e-Sejahtera › Booking');
+  await expect(page.getByTestId('help-centre')).toContainText('Pusat Sejahtera');
+  await expect(page.getByTestId('help-centre')).toContainText('09-431 6999');
+  await expect(page.getByTestId('help-centre')).toContainText('Mon–Fri, 8 am–5 pm');
   await expect(page.getByTestId('help-line-0376272929')).toContainText('Befrienders KL');
   await expect(page.getByTestId('help-line-15555')).toContainText('Talian HEAL');
   await expect(page.getByTestId('help-line-999')).toContainText('999');
@@ -45,7 +53,7 @@ test('Get help opens from Mind with counsellor booking and support lines', async
   await page.getByTestId('help-counsellors').click();
   // react-native-web sends tel: links through window.location, which the test browser ignores,
   // so phone rows are checked by their call labels; the numbers come from constants/supportLines.ts.
-  await expect(page.getByRole('link', { name: 'Call Pusat Sejahtera: 09-431 6999' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Call Pusat Sejahtera: 09-431 6999, Mon–Fri, 8 am–5 pm' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Call Befrienders KL (24 hours): 03-7627 2929' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Call Talian HEAL mental health line: 15555' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Call Emergency services: 999' })).toBeVisible();
@@ -155,6 +163,10 @@ test('After a check-in, the card offers breathing and two tips until Check in ag
   await signInToMind(page);
   await expect(page.getByTestId('mind-after-checkin')).toHaveCount(0);
 
+  // Folded until tapped (2026-12-22).
+  await expect(page.getByTestId('mind-checkin-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('mind-checkin-toggle').click();
+
   // Low mood, high stress: breathing plus a trusted person and rest.
   await page.getByRole('radio', { name: 'Mood: Low', exact: true }).click();
   await page.getByRole('radio', { name: 'Stress: Heavy', exact: true }).click();
@@ -184,6 +196,11 @@ test('After a check-in, the card offers breathing and two tips until Check in ag
   await expect(page.getByRole('heading', { name: 'Breathing break' })).toBeVisible();
   await page.getByRole('button', { name: 'Go back' }).last().click();
   await expect(page.getByTestId('mind-checked-in')).toContainText('Checked in at');
+
+  // Folding the card keeps the result on its heading row.
+  await page.getByTestId('mind-checkin-toggle').click();
+  await expect(page.getByTestId('mind-checked-in')).toHaveCount(0);
+  await expect(page.getByTestId('mind-checkin-toggle')).toContainText('Checked in at');
 });
 
 // Wellbeing Phase 4 (SRS-FR-1104): a Home invite at most once per local day, only with no check-in today.
@@ -229,6 +246,8 @@ test('Home invites a daily check-in once per day and never after a check-in', as
   await clearInvite();
   await page.reload();
   await page.getByTestId('home-checkin-invite-open').click();
+  // The link means "check in", so the folded card is already open.
+  await expect(page.getByTestId('mind-checkin-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
   // With a check-in today there is no invite, even when none was shown yet.

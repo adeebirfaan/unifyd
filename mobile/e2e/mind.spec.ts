@@ -46,6 +46,13 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await page.getByRole('tab', { name: 'Wellbeing' }).click();
     await expect(page.getByRole('heading', { name: 'Wellbeing', exact: true })).toBeVisible();
 
+    // The check-in is folded until tapped (2026-12-22).
+    await expect(page.getByRole('button', { name: 'Save check-in' })).toHaveCount(0);
+    await page.getByTestId('mind-checkin-toggle').click();
+    // The two end words show which way each row runs until a level is chosen; then the chosen word takes their place.
+    const stressChoices = page.getByTestId('mind-stress-choices');
+    await expect(stressChoices.getByText('Very light', { exact: true })).toBeVisible();
+    await expect(stressChoices.getByText('Very heavy', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save check-in' }).click();
     await expect(page.getByText('Choose a mood level.')).toBeVisible();
     await expect(page.getByText('Choose a stress level.')).toBeVisible();
@@ -54,9 +61,7 @@ test('private mood check-ins validate, save, order, and delete safely', async ({
     await expect(page.getByText('Choose a stress level.')).toBeVisible();
     await page.getByRole('radio', { name: 'Stress: Moderate' }).click();
     await expect(page.getByTestId('mind-stress-choices-chosen')).toContainText('Moderate');
-    const stressChoices = page.getByTestId('mind-stress-choices');
-    await expect(stressChoices.getByText('Very light', { exact: true })).toBeVisible();
-    await expect(stressChoices.getByText('Very heavy', { exact: true })).toBeVisible();
+    await expect(stressChoices.getByText('Very light', { exact: true })).toHaveCount(0);
     // The note is tucked behind Add a note (Mind revamp).
     await page.getByTestId('mind-add-note').click();
     await page.getByRole('textbox', { name: 'Private note (optional)' }).fill(`  ${prefix} first  `);

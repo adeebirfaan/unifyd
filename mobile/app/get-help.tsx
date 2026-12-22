@@ -1,35 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
+import { HelpRow, HelpSection } from '@/components/mind/HelpSection';
+import { TrustedContactsCard } from '@/components/mind/TrustedContactsCard';
 import { Screen } from '@/components/Screen';
 import { SUPPORT_LINES, UMPSA_COUNSELLING } from '@/constants/supportLines';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
 import { isTailoredUniversity } from '@/constants/universities';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
-function Row({ icon, label, onPress, accessibilityLabel, testID }: { icon: IconName; label: string; onPress: () => void; accessibilityLabel: string; testID: string }) {
-  const { tokens } = useAppearance();
-  return (
-    <Pressable testID={testID} accessibilityRole="link" accessibilityLabel={accessibilityLabel} onPress={onPress}
-      style={({ pressed }) => [styles.row, { backgroundColor: tokens.cardElevated, borderColor: tokens.border }, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={20} color={tokens.brandCyan} />
-      <Text style={[styles.rowText, { color: tokens.cardText }]}>{label}</Text>
-      <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
-    </Pressable>
-  );
-}
-
-// Wellbeing Phase 1 (SRS-FR-1101): static help contacts. No data is loaded, saved, or sent.
+// Wellbeing Phase 1 (SRS-FR-1101): static help contacts. Nothing is sent; "My people" (2026-12-22) are read from this phone only.
 // Calm by design (design system "Wellbeing support"): few words, no alarm colours, no gradient, no Poof.
+// Refined 2026-12-22 (owner: less crowded, like the other pages): three HelpSections that fold like a dropdown, the
+// hours in the Pusat Sejahtera row, and one quiet footer. The help lines start open, so urgent help is never behind a tap.
+// Each section has its own `profileAccents` hue, as Settings: My people purple, counsellor teal (as Studies in Edit profile), help lines blue.
 export default function GetHelpScreen() {
   const { tokens } = useAppearance();
   const { t } = useI18n();
@@ -42,6 +32,9 @@ export default function GetHelpScreen() {
   }
 
   const centre = t('wellbeing.help.centre');
+  // "Name: number" labels show as the name, with the number on a small line under it (less text per line).
+  const split = (full: string): [string, string | undefined] => { const cut = full.lastIndexOf(': '); return cut > 0 ? [full.slice(0, cut), full.slice(cut + 2)] : [full, undefined]; };
+  const [centreName, centreNumber] = split(centre);
   return (
     <Screen>
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}>
@@ -49,30 +42,33 @@ export default function GetHelpScreen() {
       </Pressable>
       <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('wellbeing.help.title')}</Text>
 
-      {/* The UMPSA counsellor card is for UMPSA students only (owner decision 2026-12-09); others get a general pointer. */}
-      {!isTailoredUniversity(profile?.university) ? <View testID="help-counsellor-general" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.uniTitle')}</Text>
-        <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.uniBody')}</Text>
-      </View> : <View testID="help-counsellor" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.counsellorTitle')}</Text>
-        <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.counsellorBody')}</Text>
-        <Pressable testID="help-book" accessibilityRole="link" accessibilityLabel={t('wellbeing.help.bookA11y')} onPress={() => open(UMPSA_COUNSELLING.bookingUrl)}
-          style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
-          <Ionicons name="calendar-outline" size={20} color={colors.white} />
-          <Text style={styles.primaryText}>{t('wellbeing.help.book')}</Text>
-        </Pressable>
-        <Text style={[styles.path, { color: tokens.cardMutedText }]}>{t('wellbeing.help.bookPath')}</Text>
-        <Row testID="help-counsellors" icon="people-outline" label={t('wellbeing.help.counsellors')} accessibilityLabel={t('wellbeing.help.counsellors')} onPress={() => open(UMPSA_COUNSELLING.counsellorsUrl)} />
-        <Row testID="help-centre" icon="call-outline" label={centre} accessibilityLabel={t('poof.call', { name: centre })} onPress={() => open(`tel:${UMPSA_COUNSELLING.tel}`)} />
-        <Text style={[styles.path, { color: tokens.cardMutedText }]}>{t('wellbeing.help.centreHours')}</Text>
-      </View>}
+      {/* My people first (2026-12-22, lecturer feedback): the student's own trusted contacts, saved on this phone only. */}
+      <TrustedContactsCard onLinkError={() => setLinkError(true)} />
 
-      <View testID="help-now" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
-        <Text accessibilityRole="header" style={[styles.cardTitle, { color: tokens.cardText }]}>{t('wellbeing.help.nowTitle')}</Text>
-        {[SUPPORT_LINES[1], SUPPORT_LINES[2], SUPPORT_LINES[0]].map((line) => (
-          <Row key={line.tel} testID={`help-line-${line.tel}`} icon="call-outline" label={t(line.key)} accessibilityLabel={t('poof.call', { name: t(line.key) })} onPress={() => open(`tel:${line.tel}`)} />
-        ))}
-      </View>
+      {/* The UMPSA counsellor section is for UMPSA students only (owner decision 2026-12-09); others get a general pointer. */}
+      {!isTailoredUniversity(profile?.university) ? <HelpSection testID="help-counsellor-general" icon="school-outline" accent={profileAccents.faculty} title={t('wellbeing.help.uniTitle')}>
+        <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('wellbeing.help.uniBody')}</Text>
+      </HelpSection> : <HelpSection testID="help-counsellor" icon="school-outline" accent={profileAccents.faculty} title={t('wellbeing.help.counsellorTitle')}>
+        <View style={styles.book}>
+          <Pressable testID="help-book" accessibilityRole="link" accessibilityLabel={t('wellbeing.help.bookA11y')} onPress={() => open(UMPSA_COUNSELLING.bookingUrl)}
+            style={({ pressed }) => [styles.primary, buttonStyle('primary', tokens), pressed && styles.pressed]}>
+            <Ionicons name="calendar-outline" size={20} color={colors.white} />
+            <Text style={styles.primaryText}>{t('wellbeing.help.book')}</Text>
+          </Pressable>
+          <Text style={[styles.path, { color: tokens.cardMutedText }]}>{t('wellbeing.help.bookPath')}</Text>
+        </View>
+        <HelpRow testID="help-counsellors" accent={profileAccents.faculty} label={t('wellbeing.help.counsellors')} accessibilityLabel={t('wellbeing.help.counsellors')} onPress={() => open(UMPSA_COUNSELLING.counsellorsUrl)} />
+        <HelpRow testID="help-centre" accent={profileAccents.faculty} call label={centreName} detail={[centreNumber, t('wellbeing.help.centreHours')].filter(Boolean).join(' · ')} accessibilityLabel={`${t('poof.call', { name: centre })}, ${t('wellbeing.help.centreHours')}`} onPress={() => open(`tel:${UMPSA_COUNSELLING.tel}`)} />
+      </HelpSection>}
+
+      <HelpSection testID="help-now" defaultOpen icon="chatbubbles-outline" accent={profileAccents.university} title={t('wellbeing.help.nowTitle')}>
+        {[SUPPORT_LINES[1], SUPPORT_LINES[2], SUPPORT_LINES[0]].map((line, index) => {
+          const full = t(line.key);
+          const [name, number] = split(full);
+          return <HelpRow key={line.tel} first={index === 0} testID={`help-line-${line.tel}`} accent={profileAccents.university} call label={name}
+            detail={number} accessibilityLabel={t('poof.call', { name: full })} onPress={() => open(`tel:${line.tel}`)} />;
+        })}
+      </HelpSection>
 
       {linkError && <Text accessibilityRole="alert" style={[styles.note, { color: tokens.mutedText }]}>{t('wellbeing.help.linkError')}</Text>}
       <Text style={[styles.note, { color: tokens.mutedText }]}>{t('wellbeing.help.footer')}</Text>
@@ -81,16 +77,13 @@ export default function GetHelpScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
-  title: { ...typography.screenTitle, marginBottom: spacing.space6 },
-  card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, marginBottom: spacing.space4 },
-  cardTitle: { ...typography.sectionTitle },
-  body: { ...typography.body, lineHeight: 23 },
-  primary: { minHeight: 56, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space5, marginTop: spacing.space1 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3 },
+  title: { ...typography.screenTitle, marginBottom: spacing.space4 },
+  body: { ...typography.body, lineHeight: 23, paddingVertical: spacing.space4 },
+  book: { gap: spacing.space2, paddingTop: spacing.space4, paddingBottom: spacing.space3 },
+  primary: { minHeight: 52, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, paddingHorizontal: spacing.space5 },
   primaryText: { ...typography.body, fontWeight: '700', color: colors.white },
-  path: { ...typography.label, lineHeight: 18 },
-  row: { minHeight: 56, borderWidth: 1, borderRadius: radius.radiusMd, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4 },
-  rowText: { ...typography.body, fontWeight: '600', flex: 1 },
+  path: { ...typography.label, fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.7 },
-  note: { ...typography.label, lineHeight: 18, marginTop: spacing.space2 },
+  note: { ...typography.label, lineHeight: 18, textAlign: 'center' },
 });

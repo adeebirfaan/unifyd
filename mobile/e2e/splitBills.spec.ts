@@ -146,7 +146,7 @@ test('an equal split includes You as settled, and marking people paid settles th
 
   await expect(page.getByTestId('split-bills-empty')).toContainText('No split bills yet.');
   await page.getByRole('button', { name: 'Create your first split bill' }).click();
-  await expect(page.getByText('People here are just names. They do not need a Unifyd account and are never contacted.')).toBeVisible();
+  await expect(page.getByText('People here are just names. They do not need a Unifyd account, and Unifyd never contacts them.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Bill title' }).fill('Dinner at KFC');
   await page.getByRole('textbox', { name: 'Total amount' }).fill('60.00');
   await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(2);
@@ -184,8 +184,10 @@ test('an equal split includes You as settled, and marking people paid settles th
   await expect(page.getByTestId('split-participant-self')).toContainText('Paid. You paid the bill.');
   await expect(page.getByTestId('split-participant-Amir')).toContainText('Mark paid');
   await expect(page.getByTestId('split-bill-summary')).toContainText('Open');
-  // The only participant actions are local paid/unpaid toggles; there is nothing to send or invite.
-  await expect(page.getByRole('button', { name: /invite|request|remind|send|pay now/i })).toHaveCount(0);
+  // Besides the local paid/unpaid toggles, each unpaid person only has the request picture that the student shares themselves.
+  await expect(page.getByRole('button', { name: /invite|remind|pay now/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /request|send/i })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Send request to (Amir|Sarah)$/ })).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Mark Amir as paid' }).click();
   await expect(page.getByTestId('split-bill-outstanding')).toHaveText('You are still owed RM 20.00.');
@@ -246,8 +248,8 @@ test('editing keeps paid status, deleting needs confirmation, and Wallet shows t
   const seed = seededBill(owner);
   const { writes, bills, participants } = await mockSplitBills(page, seed);
   await signInToWallet(page);
-  await expect(page.getByTestId('attention-owed-text').filter({ visible: true })).toHaveText('You are owed RM 40.00');
-  await expect(page.getByTestId('finance-attention').filter({ visible: true })).toContainText('Not included in your spending totals.');
+  // Since 2026-12-22 money owed shows as a dot on the Split bills shortcut (the Needs attention card was removed).
+  await expect(page.getByTestId('quick-split-badge').filter({ visible: true })).toBeVisible();
   await page.getByTestId('finance-quick-actions').filter({ visible: true }).getByRole('button', { name: 'Split bills', exact: true }).click();
   await page.getByRole('button', { name: 'Open Dinner at KFC' }).click();
   await page.getByRole('button', { name: 'Mark Amir as paid' }).click();
@@ -347,4 +349,69 @@ test('mark everyone paid settles the bill in one tap; recent names fill a new bi
   await page.getByRole('button', { name: 'Remove Sarah' }).click();
   await expect(page.locator('[data-testid^="split-person-"]')).toHaveCount(2);
   await expect(page.getByRole('textbox', { name: 'Person 2 name' })).toHaveValue('Amir');
+});
+
+test('a payment request asks for the QR once, then makes a picture with that person\'s share', async ({ page }) => {
+  const owner = await userId();
+  const { writes } = await mockSplitBills(page, seededBill(owner));
+  // The browser downloads the picture when it cannot share files.
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
+  await openSplitBills(page);
+  await page.getByRole('button', { name: 'Open Dinner at KFC' }).click();
+  await expect(page.getByRole('button', { name: 'Send request to You' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Send request to Amir' }).click();
+
+  // No QR yet: it is added once, and both parts are required.
+  await expect(page.getByTestId('request-needs-qr')).toContainText('Add your payment QR first');
+  await page.getByRole('button', { name: 'Add my QR' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Choose your QR picture.')).toBeVisible();
+  await expect(page.getByText('Enter a name to show.')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('qr-pick').click();
+  await (await chooser).setFiles('e2e/fixtures/payment-qr.png');
+  // The fixture is a tall screenshot with the QR low and to the left, so a square preview means it was cropped.
+  await expect(page.getByTestId('qr-preview')).toBeVisible();
+  await expect(page.getByTestId('qr-image-hint')).toHaveText('Make sure the whole QR is showing.');
+  const preview = await page.getByTestId('qr-preview').boundingBox();
+  expect(Math.abs(preview!.width - preview!.height)).toBeLessThan(1);
+  await page.getByRole('textbox', { name: 'Name to show' }).fill('Adi (RHB)');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  const picture = page.getByTestId('request-picture');
+  await expect(picture).toContainText('Hi Amir, your share for');
+  await expect(picture).toContainText('Dinner at KFC');
+  await expect(page.getByTestId('request-amount')).toHaveText('RM 20.00');
+  await expect(picture).toContainText('Total RM 60.00 · 3 people');
+  await expect(picture).toContainText('Adi (RHB)');
+  await expect(picture).toContainText('then enter RM 20.00.');
+  const qrBox = await page.getByTestId('request-qr').boundingBox();
+  expect(Math.abs(qrBox!.width - qrBox!.height)).toBeLessThan(1);
+  await expect(page.getByTestId('request-share')).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await page.getByTestId('request-share').click();
+  expect((await download).suggestedFilename()).toBe('unifyd-request.png');
+
+  // Sharing changes nothing: Amir still owes, and nothing was written to the database.
+  expect(writes).toEqual([]);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Mark Amir as paid' })).toBeVisible();
+  // The QR is remembered for the next person.
+  await page.getByRole('button', { name: 'Send request to Sarah' }).click();
+  await expect(page.getByTestId('request-picture').filter({ visible: true })).toContainText('Hi Sarah, your share for');
+
+  // Removing it brings the first step back.
+  await page.getByTestId('request-change-qr').click();
+  // A picture without a QR is only saved after a clear yes, because all of it would be shared.
+  const other = page.waitForEvent('filechooser');
+  await page.getByTestId('qr-pick').click();
+  await (await other).setFiles('assets/mascots/poof/poof-finance.png');
+  await expect(page.getByTestId('qr-image-hint')).toContainText('We could not find a QR to crop.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByTestId('qr-whole-dialog')).toContainText('Everything in the picture will show');
+  await page.getByTestId('qr-whole-dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('qr-whole-dialog')).toBeHidden();
+  await page.getByTestId('qr-remove').click();
+  await page.getByTestId('qr-remove-dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByTestId('request-needs-qr')).toBeVisible();
 });

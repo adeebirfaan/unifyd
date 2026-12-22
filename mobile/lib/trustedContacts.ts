@@ -1,0 +1,77 @@
+// "My people" (Wellbeing, 2026-12-22): up to three people the student trusts, kept on this phone only.
+// Pure helpers (no React Native imports) so the unit tests can load them directly; storage is in trustedContactsStorage.ts.
+// The app never calls or messages anyone itself: Call and Message only open the phone's dialler or SMS app.
+
+export const MAX_TRUSTED_CONTACTS = 3;
+export const CONTACT_NAME_MAX = 40;
+export const CONTACT_RELATIONS = ['mother', 'father', 'sibling', 'friend', 'other'] as const;
+export type ContactRelation = (typeof CONTACT_RELATIONS)[number];
+
+export type TrustedContact = { id: string; name: string; relation: ContactRelation; phone: string };
+export type ContactInput = { name: string; relation: ContactRelation | null; phone: string };
+export type ContactErrors = { name?: 'required' | 'tooLong'; relation?: 'required'; phone?: 'required' | 'invalid' };
+
+export function isContactRelation(value: unknown): value is ContactRelation {
+  return typeof value === 'string' && (CONTACT_RELATIONS as readonly string[]).includes(value);
+}
+
+/** Digits only, with a leading + kept for international numbers: "+60 12-345 6789" → "+60123456789". */
+export function dialNumber(phone: string): string {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  return trimmed.startsWith('+') ? `+${digits}` : digits;
+}
+
+/** A phone number may use spaces, dashes, dots and brackets, and must have 7 to 15 digits (the ITU limit). */
+export function isValidPhone(phone: string): boolean {
+  const trimmed = phone.trim();
+  if (!/^\+?[\d\s\-().]+$/.test(trimmed)) return false;
+  const count = trimmed.replace(/\D/g, '').length;
+  return count >= 7 && count <= 15;
+}
+
+export function validateContact(input: ContactInput): ContactErrors {
+  const errors: ContactErrors = {};
+  const name = input.name.trim();
+  if (!name) errors.name = 'required';
+  else if (name.length > CONTACT_NAME_MAX) errors.name = 'tooLong';
+  if (!input.relation) errors.relation = 'required';
+  if (!input.phone.trim()) errors.phone = 'required';
+  else if (!isValidPhone(input.phone)) errors.phone = 'invalid';
+  return errors;
+}
+
+export const hasContactErrors = (errors: ContactErrors) => Boolean(errors.name || errors.relation || errors.phone);
+
+export const telUrl = (contact: Pick<TrustedContact, 'phone'>) => `tel:${dialNumber(contact.phone)}`;
+export const smsUrl = (contact: Pick<TrustedContact, 'phone'>) => `sms:${dialNumber(contact.phone)}`;
+
+/** Reads the saved list; anything broken or extra is dropped, so a bad entry can never stop the help screen from showing. */
+export function parseTrustedContacts(raw: string | null): TrustedContact[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    const contacts: TrustedContact[] = [];
+    for (const item of value) {
+      if (!item || typeof item !== 'object') continue;
+      const { id, name, relation, phone } = item as Record<string, unknown>;
+      if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof phone !== 'string' || !isContactRelation(relation)) continue;
+      if (hasContactErrors(validateContact({ name, relation, phone })) || contacts.some((contact) => contact.id === id)) continue;
+      contacts.push({ id, name: name.trim(), relation, phone: phone.trim() });
+      if (contacts.length === MAX_TRUSTED_CONTACTS) break;
+    }
+    return contacts;
+  } catch { return []; }
+}
+
+/** Adds (no id) or replaces (matching id) one contact; a fourth is refused. Returns null when the input is not valid or the list is full. */
+export function upsertContact(list: readonly TrustedContact[], input: ContactInput, id: string | null, newId: () => string): TrustedContact[] | null {
+  if (hasContactErrors(validateContact(input)) || !input.relation) return null;
+  const clean = { name: input.name.trim(), relation: input.relation, phone: input.phone.trim() };
+  if (id && list.some((contact) => contact.id === id)) return list.map((contact) => contact.id === id ? { id, ...clean } : contact);
+  if (list.length >= MAX_TRUSTED_CONTACTS) return null;
+  return [...list, { id: newId(), ...clean }];
+}
+
+export const removeContact = (list: readonly TrustedContact[], id: string) => list.filter((contact) => contact.id !== id);

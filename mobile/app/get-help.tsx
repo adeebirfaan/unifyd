@@ -6,6 +6,7 @@ import { buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { HelpRow, HelpSection } from '@/components/mind/HelpSection';
+import { NeedHelp } from '@/components/mind/NeedHelp';
 import { TrustedContactsCard } from '@/components/mind/TrustedContactsCard';
 import { Screen } from '@/components/Screen';
 import { SUPPORT_LINES, UMPSA_COUNSELLING } from '@/constants/supportLines';
@@ -15,7 +16,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
-// Wellbeing Phase 1 (SRS-FR-1101): static help contacts. Nothing is sent; "My people" (2026-12-22) are read from this phone only.
+// Wellbeing Phase 1 (SRS-FR-1101): static help contacts. Unifyd sends nothing itself; "My people" (2026-12-22) are read from this phone only.
 // Calm by design (design system "Wellbeing support"): few words, no alarm colours, no gradient, no Poof.
 // Refined 2026-12-22 (owner: less crowded, like the other pages): three HelpSections that fold like a dropdown, the
 // hours in the Pusat Sejahtera row, and one quiet footer. The help lines start open, so urgent help is never behind a tap.
@@ -42,7 +43,10 @@ export default function GetHelpScreen() {
       </Pressable>
       <Text accessibilityRole="header" style={[styles.title, { color: tokens.screenText }]}>{t('wellbeing.help.title')}</Text>
 
-      {/* My people first (2026-12-22, lecturer feedback): the student's own trusted contacts, saved on this phone only. */}
+      {/* "I need help" (2026-12-24, lecturer feedback): a ready message to one of My people; the student presses Send. */}
+      <NeedHelp />
+
+      {/* My people next (2026-12-22, lecturer feedback): the student's own trusted contacts, saved on this phone only. */}
       <TrustedContactsCard onLinkError={() => setLinkError(true)} />
 
       {/* The UMPSA counsellor section is for UMPSA students only (owner decision 2026-12-09); others get a general pointer. */}

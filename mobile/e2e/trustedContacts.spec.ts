@@ -138,3 +138,51 @@ test('Wellbeing page stays clean: no My people card there, and the Get help shor
   expect(sent).toEqual([]);
   await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
 });
+
+test('I need help: a ready message to one of My people, opened in WhatsApp and never sent by Unifyd', async ({ page }) => {
+  const sent: string[] = [];
+  await signInToWellbeing(page, sent);
+  // Record links instead of opening them.
+  await page.evaluate(() => { const w = window as unknown as { opened: string[] }; w.opened = []; window.open = (url) => { w.opened.push(String(url)); return null; }; });
+  await page.getByTestId('mind-get-help').click();
+  const sheet = page.getByTestId('need-help-sheet');
+  const button = page.getByTestId('need-help');
+  expect((await button.boundingBox())!.y).toBeLessThan((await page.getByTestId('people-card').boundingBox())!.y);
+
+  // Nobody saved: the sheet leads to the Add form.
+  await button.click();
+  await expect(sheet.getByTestId('need-help-empty')).toBeVisible();
+  await expect(sheet.getByTestId('need-help-whatsapp')).toHaveCount(0);
+  await sheet.getByTestId('need-help-add').click();
+  await expect(page.getByRole('heading', { name: 'Add someone', exact: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await fillContact(page, 'Mak', 'Mother', '012-345 6789');
+  await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
+
+  // One person: already chosen, with the message ready.
+  await button.click();
+  await expect(sheet.getByRole('radio', { name: 'Mak, Mother' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Mak, I need some help. Can you call me?');
+  await sheet.getByTestId('need-help-close').click();
+  await expect(sheet).toHaveCount(0);
+
+  // Two people: the message follows the choice, and WhatsApp gets that person's number.
+  await page.getByTestId('people-card-toggle').click();
+  await page.getByTestId('people-add').click();
+  await fillContact(page, 'Ali', 'Friend', '0111111111');
+  await button.click();
+  await sheet.getByRole('radio', { name: 'Ali, Friend' }).click();
+  await expect(sheet.getByRole('radio', { name: 'Mak, Mother' })).toHaveAttribute('aria-checked', 'false');
+  await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Ali, I need some help. Can you call me?');
+  await sheet.getByTestId('need-help-whatsapp').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { opened: string[] }).opened))
+    .toEqual(['https://wa.me/60111111111?text=Hi%20Ali%2C%20I%20need%20some%20help.%20Can%20you%20call%20me%3F']);
+
+  // A browser cannot send SMS, so the sheet says so and keeps the other ways open.
+  await sheet.getByTestId('need-help-sms').click();
+  await expect(sheet.getByTestId('need-help-problem')).toHaveText('This device cannot send SMS. Try WhatsApp or Call.');
+  await expect(sheet.getByRole('button', { name: 'Call Ali, Friend' })).toBeVisible();
+
+  expect(sent).toEqual([]);
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
+});

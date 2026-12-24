@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   CONTACT_RELATIONS, MAX_TRUSTED_CONTACTS, dialNumber, isValidPhone, parseTrustedContacts, removeContact, smsUrl, telUrl, upsertContact, validateContact,
+  whatsAppNumber, whatsAppUrl,
 } from '../lib/trustedContacts.ts';
 
 const mum = { id: 'a', name: 'Mak', relation: 'mother', phone: '012-345 6789' };
@@ -25,6 +26,12 @@ test('phone numbers: separators allowed, 7 to 15 digits, + kept for dialling', (
   assert.equal(dialNumber(' +60 12-345 6789 '), '+60123456789');
   assert.equal(telUrl(mum), 'tel:0123456789');
   assert.equal(smsUrl(mum), 'sms:0123456789');
+});
+
+test('WhatsApp numbers carry the country code; one without it is Malaysian', () => {
+  for (const phone of ['012-345 6789', '+60 12-345 6789', '60123456789', '+60 (0)12-345 6789', '0060 12-345 6789']) assert.equal(whatsAppNumber(phone), '60123456789', phone);
+  assert.equal(whatsAppNumber('+65 9123 4567'), '6591234567');
+  assert.equal(whatsAppUrl(mum, 'Hi Mak & Abah, call me?'), 'https://wa.me/60123456789?text=Hi%20Mak%20%26%20Abah%2C%20call%20me%3F');
 });
 
 test('validation names each missing or wrong field', () => {

@@ -133,6 +133,9 @@ const en = {
   'people.phoneRequired': 'Enter a phone number.', 'people.phoneInvalid': 'Enter a phone number with 7 to 15 digits.',
   'people.save': 'Save', 'people.saveError': 'Could not save. Please try again.', 'people.loadError': 'Could not load your saved people. Go back and try again.', 'people.remove': 'Remove', 'people.removeTitle': 'Remove {name}?',
   'people.removeBody': 'They will no longer show in My people. This does not delete them from your phone contacts.', 'people.cancel': 'Cancel',
+  'needHelp.title': 'I need help', 'needHelp.hint': 'Message someone you trust', 'needHelp.close': 'Close', 'needHelp.who': 'Who should know?', 'needHelp.preview': 'Your message',
+  'needHelp.message': 'Hi {name}, I need some help. Can you call me?', 'needHelp.whatsApp': 'Open WhatsApp', 'needHelp.sms': 'SMS', 'needHelp.call': 'Call',
+  'needHelp.noSms': 'This device cannot send SMS. Try WhatsApp or Call.', 'needHelp.footer': 'You press Send yourself.', 'needHelp.empty': 'Add someone you trust first. Then you can message them from here.',
   'people.full': 'You can keep up to 3 people.', 'people.private': 'Saved on this phone only.',
 
   'wellbeing.breathe.title': 'Breathing break',
@@ -1561,6 +1564,9 @@ const ms: Record<TranslationKey, string> = {
   'people.phoneRequired': 'Masukkan nombor telefon.', 'people.phoneInvalid': 'Masukkan nombor telefon dengan 7 hingga 15 digit.',
   'people.save': 'Simpan', 'people.saveError': 'Tidak dapat disimpan. Sila cuba lagi.', 'people.loadError': 'Tidak dapat memuatkan orang terdekat anda. Kembali dan cuba lagi.', 'people.remove': 'Buang', 'people.removeTitle': 'Buang {name}?',
   'people.removeBody': 'Mereka tidak lagi dipaparkan dalam Orang terdekat. Ini tidak memadam mereka daripada kenalan telefon anda.', 'people.cancel': 'Batal',
+  'needHelp.title': 'Saya perlukan bantuan', 'needHelp.hint': 'Mesej orang yang anda percaya', 'needHelp.close': 'Tutup', 'needHelp.who': 'Siapa yang patut tahu?', 'needHelp.preview': 'Mesej anda',
+  'needHelp.message': 'Hai {name}, saya perlukan bantuan. Boleh telefon saya?', 'needHelp.whatsApp': 'Buka WhatsApp', 'needHelp.sms': 'SMS', 'needHelp.call': 'Telefon',
+  'needHelp.noSms': 'Peranti ini tidak boleh menghantar SMS. Cuba WhatsApp atau Telefon.', 'needHelp.footer': 'Anda sendiri yang menekan Hantar.', 'needHelp.empty': 'Tambah orang yang anda percaya dahulu. Kemudian anda boleh mesej mereka dari sini.',
   'people.full': 'Anda boleh simpan sehingga 3 orang.', 'people.private': 'Disimpan dalam telefon ini sahaja.',
 
   'wellbeing.breathe.title': 'Rehat bernafas',

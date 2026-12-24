@@ -1,6 +1,6 @@
 // "My people" (Wellbeing, 2026-12-22): up to three people the student trusts, kept on this phone only.
 // Pure helpers (no React Native imports) so the unit tests can load them directly; storage is in trustedContactsStorage.ts.
-// The app never calls or messages anyone itself: Call and Message only open the phone's dialler or SMS app.
+// The app never calls or messages anyone itself: Call, Message and "I need help" only open the phone's dialler, SMS app or WhatsApp.
 
 export const MAX_TRUSTED_CONTACTS = 3;
 export const CONTACT_NAME_MAX = 40;
@@ -45,6 +45,20 @@ export const hasContactErrors = (errors: ContactErrors) => Boolean(errors.name |
 
 export const telUrl = (contact: Pick<TrustedContact, 'phone'>) => `tel:${dialNumber(contact.phone)}`;
 export const smsUrl = (contact: Pick<TrustedContact, 'phone'>) => `sms:${dialNumber(contact.phone)}`;
+
+/**
+ * The number as WhatsApp links need it: the country code and digits only. A number without a country code is Malaysian:
+ * "012-345 6789", "+60 (0)12-345 6789" and "0060 12-345 6789" all give "60123456789".
+ */
+export function whatsAppNumber(phone: string): string {
+  const dial = dialNumber(phone);
+  const international = dial.startsWith('+') ? dial.slice(1) : dial.startsWith('00') ? dial.slice(2) : null;
+  if (international === null && dial.startsWith('0')) return `60${dial.slice(1)}`;
+  return (international ?? dial).replace(/^600/, '60');
+}
+
+/** Opens a WhatsApp chat with the message filled in; the student still presses Send. */
+export const whatsAppUrl = (contact: Pick<TrustedContact, 'phone'>, message: string) => `https://wa.me/${whatsAppNumber(contact.phone)}?text=${encodeURIComponent(message)}`;
 
 /** Reads the saved list; anything broken or extra is dropped, so a bad entry can never stop the help screen from showing. */
 export function parseTrustedContacts(raw: string | null): TrustedContact[] {

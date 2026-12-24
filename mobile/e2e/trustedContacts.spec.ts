@@ -159,8 +159,7 @@ test('I need help: a ready message to one of My people, opened in WhatsApp and n
   await fillContact(page, 'Mak', 'Mother', '012-345 6789');
   await expect(page.getByRole('heading', { name: 'Get help', exact: true })).toBeVisible();
 
-  // One person: already chosen, with the message ready.
-  await button.click();
+  // Back with one person saved: the sheet opens again by itself, the person chosen and the message ready.
   await expect(sheet.getByRole('radio', { name: 'Mak, Mother' })).toHaveAttribute('aria-checked', 'true');
   await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Mak, I need some help. Can you call me?');
 
@@ -204,6 +203,55 @@ test('I need help: a ready message to one of My people, opened in WhatsApp and n
   await sheet.getByTestId('need-help-sms').click();
   await expect(sheet.getByTestId('need-help-problem')).toHaveText('This device cannot send SMS. Try WhatsApp or Call.');
   await expect(sheet.getByRole('button', { name: 'Call Ali, Friend' })).toBeVisible();
+
+  expect(sent).toEqual([]);
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));
+});
+
+test('I need help: location refused, rough, slow or missing never blocks the message', async ({ page, context }) => {
+  const sent: string[] = [];
+  await signInToWellbeing(page, sent);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.includes('auth-token'))!;
+    const userId = (JSON.parse(localStorage.getItem(key)!) as { user: { id: string } }).user.id;
+    localStorage.setItem(`unifyd:trusted-contacts:${userId}`, JSON.stringify([{ id: 'e2e-1', name: 'Mak', relation: 'mother', phone: '012-345 6789' }]));
+  });
+  await page.getByTestId('mind-get-help').click();
+  await page.getByTestId('need-help').click();
+  const sheet = page.getByTestId('need-help-sheet');
+  const toggle = sheet.getByRole('switch', { name: 'Include my location' });
+  const status = sheet.getByTestId('need-help-location-status');
+  const message = sheet.getByTestId('need-help-message');
+  const plain = 'Hi Mak, I need some help. Can you call me?';
+
+  // Refused: says so, keeps the message, and Turn on tries again.
+  await toggle.click();
+  await expect(sheet).toContainText('Location is off');
+  await expect(status).toHaveText('You can still send the message.');
+  await expect(message).toHaveText(plain);
+  await expect(sheet.getByTestId('need-help-whatsapp')).toBeEnabled();
+  // Rough: an approximate reading is named as one.
+  await context.setGeolocation({ latitude: 3.54321, longitude: 103.4289, accuracy: 2400 });
+  await context.grantPermissions(['geolocation']);
+  await sheet.getByRole('button', { name: 'Turn on location' }).click();
+  await expect(status).toHaveText('Rough area only, within about 2.4 km');
+  await expect(message).toContainText('within about 2.4 km');
+  await toggle.click();
+
+  // No reading: the switch goes back off.
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (_ok, fail) => fail?.({ code: 2, message: 'none', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError); });
+  await toggle.click();
+  await expect(status).toHaveText('Could not find you. You can still send the message.');
+  await expect(toggle).not.toBeChecked();
+
+  // Slow: says it is still looking after 10 s and stops after 30 s, with the message ready all along.
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = () => {}; });
+  await toggle.click();
+  await expect(status).toHaveText('Finding you…');
+  await expect(status).toHaveText('Still looking. You can send without it.', { timeout: 15_000 });
+  await expect(message).toHaveText(plain);
+  await expect(status).toHaveText('Could not find you. You can still send the message.', { timeout: 25_000 });
+  await expect(toggle).not.toBeChecked();
 
   expect(sent).toEqual([]);
   await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:trusted-contacts:')).forEach((key) => localStorage.removeItem(key)));

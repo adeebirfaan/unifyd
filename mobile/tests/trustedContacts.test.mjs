@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   CONTACT_RELATIONS, MAX_TRUSTED_CONTACTS, dialNumber, isValidPhone, parseTrustedContacts, removeContact, smsUrl, telUrl, upsertContact, validateContact,
-  areaLabel, mapUrl, whatsAppNumber, whatsAppUrl,
+  areaLabel, isRoughArea, mapUrl, whatsAppNumber, whatsAppUrl,
 } from '../lib/trustedContacts.ts';
 
 const mum = { id: 'a', name: 'Mak', relation: 'mother', phone: '012-345 6789' };
@@ -38,6 +38,7 @@ test('the map link and how close it is, never rounded down', () => {
   assert.equal(mapUrl(3.543210987, 103.4289), 'https://www.google.com/maps/search/?api=1&query=3.54321%2C103.42890');
   assert.deepEqual([4.2, 20, 20.1, 990, 991, 1001, 5000].map(areaLabel), ['10 m', '20 m', '30 m', '990 m', '1 km', '1.1 km', '5 km']);
   for (const none of [null, undefined, 0, -1, Number.NaN]) assert.equal(areaLabel(none), null);
+  assert.deepEqual([null, 20, 499, 500, 3000].map(isRoughArea), [false, false, false, true, true]);
 });
 
 test('validation names each missing or wrong field', () => {

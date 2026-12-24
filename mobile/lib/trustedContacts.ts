@@ -70,6 +70,9 @@ export function areaLabel(metres: number | null | undefined): string | null {
   return rounded < 1000 ? `${rounded} m` : `${Math.ceil(metres / 100) / 10} km`;
 }
 
+/** A reading this wide (500 m or more) is only a rough area, as when the student shares an approximate location. */
+export const isRoughArea = (metres: number | null | undefined) => typeof metres === 'number' && metres >= 500;
+
 /** Reads the saved list; anything broken or extra is dropped, so a bad entry can never stop the help screen from showing. */
 export function parseTrustedContacts(raw: string | null): TrustedContact[] {
   if (!raw) return [];

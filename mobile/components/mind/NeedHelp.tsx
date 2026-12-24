@@ -1,16 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import * as SMS from 'expo-sms';
-import { useCallback, useRef, useState } from 'react';
-import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
 import { useSheetDrag } from '@/hooks/useSheetDrag';
-import { areaLabel, dialNumber, mapUrl, telUrl, whatsAppUrl } from '@/lib/trustedContacts';
+import { areaLabel, dialNumber, isRoughArea, mapUrl, telUrl, whatsAppUrl } from '@/lib/trustedContacts';
 import type { TrustedContact } from '@/lib/trustedContacts';
 import { readTrustedContacts } from '@/lib/trustedContactsStorage';
 import { useAuth } from '@/providers/AuthProvider';
@@ -19,7 +19,12 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 const ACCENT = profileAccents.programme;
 
-type Place = { status: 'off' | 'finding' | 'denied' | 'failed' } | { status: 'found'; url: string; area: string | null; time: string };
+type Place = { status: 'off' | 'finding' | 'slow' | 'failed' } | { status: 'denied'; canAsk: boolean }
+  | { status: 'found'; url: string; area: string | null; rough: boolean; time: string };
+type Problem = 'whatsApp' | 'sms' | 'noSms' | 'call';
+/** After this long the row says it is still looking; after the second it stops, so a weak signal never holds the message up. */
+const SLOW_MS = 10_000;
+const GIVE_UP_MS = 30_000;
 const OFF: Place = { status: 'off' };
 
 /**
@@ -40,49 +45,79 @@ export function NeedHelp() {
   // null when the phone could not read the list (never shown as an empty list).
   const [contacts, setContacts] = useState<TrustedContact[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [problem, setProblem] = useState<'link' | 'sms' | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const busy = useRef(false);
   const [place, setPlace] = useState<Place>(OFF);
   // Turning the switch off, closing or reopening drops a reading that is still on its way.
   const reading = useRef(0);
-  const clearPlace = useCallback(() => { ++reading.current; setPlace(OFF); }, []);
+  const settingsReturn = useRef<{ remove: () => void } | null>(null);
+  const adding = useRef(false);
+  const clearPlace = useCallback(() => { ++reading.current; settingsReturn.current?.remove(); settingsReturn.current = null; setPlace(OFF); }, []);
+  useEffect(() => () => { settingsReturn.current?.remove(); }, []);
   const close = useCallback(() => { setVisible(false); clearPlace(); }, [clearPlace]);
   const { opening, offset, reduceMotion, headerHandlers, listHandlers, onListScroll } = useSheetDrag(visible, close);
 
   // Read on every opening, so people just added, edited or removed are right.
-  async function open() {
-    const list = await readTrustedContacts(userId);
+  const show = useCallback((list: TrustedContact[] | null) => {
     setContacts(list);
     setSelectedId(list?.[0]?.id ?? null);
     setProblem(null);
     clearPlace();
     setVisible(true);
-  }
+  }, [clearPlace]);
+  const open = async () => show(await readTrustedContacts(userId));
+
+  // Back from "Add someone" with a person saved: carry on where the student left off. The short wait lets the page change finish first.
+  useFocusEffect(useCallback(() => {
+    if (!adding.current) return;
+    adding.current = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    readTrustedContacts(userId).then((list) => { if (live && list?.length) timer = setTimeout(() => show(list), 350); });
+    return () => { live = false; clearTimeout(timer); };
+  }, [userId, show]));
 
   const person = contacts?.find((contact) => contact.id === selectedId);
   const greeting = person ? t('needHelp.message', { name: person.name }) : '';
   const here = place.status !== 'found' ? null : place.area ? t('needHelp.hereArea', { area: place.area, time: place.time }) : t('needHelp.here', { time: place.time });
   const message = place.status === 'found' ? `${greeting}\n${here}\n${place.url}` : greeting;
-  const placeHint = place.status === 'found' ? (place.area ? t('needHelp.locationFoundArea', { area: place.area }) : t('needHelp.locationFound'))
-    : t(place.status === 'finding' ? 'needHelp.locationFinding' : place.status === 'denied' ? 'needHelp.locationDenied' : place.status === 'failed' ? 'needHelp.locationFailed' : 'needHelp.locationOff');
+  const placeHint = place.status === 'found' ? (place.area ? t(place.rough ? 'needHelp.locationRough' : 'needHelp.locationFoundArea', { area: place.area }) : t('needHelp.locationFound'))
+    : t(place.status === 'finding' ? 'needHelp.locationFinding' : place.status === 'slow' ? 'needHelp.locationSlow' : place.status === 'denied' ? 'needHelp.locationDenied' : place.status === 'failed' ? 'needHelp.locationFailed' : 'needHelp.locationOff');
 
   async function findPlace() {
     const current = ++reading.current;
     const finish = (next: Place) => { if (current === reading.current) setPlace(next); };
+    const timers: ReturnType<typeof setTimeout>[] = [];
     setPlace({ status: 'finding' });
     try {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) { finish({ status: 'denied' }); return; }
+      const { granted, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) { finish({ status: 'denied', canAsk: canAskAgain }); return; }
       if (current !== reading.current) return;
+      timers.push(setTimeout(() => finish({ status: 'slow' }), SLOW_MS),
+        setTimeout(() => { if (current === reading.current) { ++reading.current; setPlace({ status: 'failed' }); } }, GIVE_UP_MS));
       const { coords, timestamp } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const time = new Intl.DateTimeFormat(language === 'ms' ? 'ms-MY' : 'en-MY', { hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
-      finish({ status: 'found', url: mapUrl(coords.latitude, coords.longitude), area: areaLabel(coords.accuracy), time });
-    } catch { finish({ status: 'failed' }); }
+      finish({ status: 'found', url: mapUrl(coords.latitude, coords.longitude), area: areaLabel(coords.accuracy), rough: isRoughArea(coords.accuracy), time });
+    } catch { finish({ status: 'failed' }); } finally { timers.forEach(clearTimeout); }
   }
 
-  function openLink(url: string) {
+  // After a refusal the phone may not ask again (an iPhone never does), so this opens Settings and looks again on return.
+  function turnOnLocation() {
+    if (place.status !== 'denied' || place.canAsk) { void findPlace(); return; }
+    settingsReturn.current?.remove();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      subscription.remove();
+      settingsReturn.current = null;
+      void findPlace();
+    });
+    settingsReturn.current = subscription;
+    Linking.openSettings().catch(() => { subscription.remove(); settingsReturn.current = null; });
+  }
+
+  function openLink(url: string, app: 'whatsApp' | 'call') {
     setProblem(null);
-    Linking.openURL(url).catch(() => setProblem('link'));
+    Linking.openURL(url).catch(() => setProblem(app));
   }
 
   async function openSms(contact: TrustedContact) {
@@ -92,8 +127,8 @@ export function NeedHelp() {
     setProblem(null);
     try {
       if (await SMS.isAvailableAsync()) await SMS.sendSMSAsync([dialNumber(contact.phone)], message);
-      else setProblem('sms');
-    } catch { setProblem('link'); } finally { busy.current = false; }
+      else setProblem('noSms');
+    } catch { setProblem('sms'); } finally { busy.current = false; }
   }
 
   const single = contacts?.length === 1;
@@ -129,7 +164,7 @@ export function NeedHelp() {
               {!contacts ? <Text testID="need-help-load-error" accessibilityRole="alert" style={[styles.body, { color: tokens.cardErrorText }]}>{t('people.loadError')}</Text>
                 : !person ? <>
                   <Text testID="need-help-empty" style={[styles.body, { color: tokens.cardText }]}>{t('needHelp.empty')}</Text>
-                  <AppButton testID="need-help-add" icon="person-add-outline" label={t('people.add')} onPress={() => { close(); router.push('/trusted-contact'); }} />
+                  <AppButton testID="need-help-add" icon="person-add-outline" label={t('people.add')} onPress={() => { adding.current = true; close(); router.push('/trusted-contact'); }} />
                 </> : <>
                   <View style={styles.group}>
                     <Text style={[styles.label, { color: tokens.cardText }]}>{t('needHelp.who')}</Text>
@@ -155,12 +190,14 @@ export function NeedHelp() {
                   <View style={[styles.place, { borderColor: tokens.border }]}>
                     <View style={[styles.tile, { backgroundColor: `${tokens.brandBlue}1A` }]}><Ionicons name={place.status === 'found' ? 'location' : 'location-outline'} size={19} color={tokens.brandBlue} /></View>
                     <View style={styles.flex}>
-                      <Text style={[styles.name, { color: tokens.cardText }]}>{t('needHelp.location')}</Text>
+                      <Text style={[styles.name, { color: tokens.cardText }]}>{t(place.status === 'denied' ? 'needHelp.locationIsOff' : 'needHelp.location')}</Text>
                       <Text testID="need-help-location-status" accessibilityLiveRegion="polite" style={[styles.meta, { color: tokens.cardMutedText }]}>{placeHint}</Text>
                     </View>
-                    <Switch testID="need-help-location" accessibilityLabel={t('needHelp.location')} value={place.status === 'finding' || place.status === 'found'}
+                    {place.status === 'denied' ? <Pressable testID="need-help-location-on" accessibilityRole="button" accessibilityLabel={t('needHelp.locationTurnOnA11y')} onPress={turnOnLocation}
+                      style={({ pressed }) => [styles.turnOn, pressed && styles.pressed]}><Text style={[styles.name, { color: tokens.pageAccent }]}>{t('needHelp.locationTurnOn')}</Text></Pressable>
+                      : <Switch testID="need-help-location" accessibilityLabel={t('needHelp.location')} value={place.status === 'finding' || place.status === 'slow' || place.status === 'found'}
                       onValueChange={(on) => { if (on) void findPlace(); else clearPlace(); }}
-                      trackColor={{ false: tokens.cardElevated, true: tokens.brandBlue }} thumbColor={colors.white} ios_backgroundColor={tokens.cardElevated} />
+                      trackColor={{ false: tokens.cardElevated, true: tokens.brandBlue }} thumbColor={colors.white} ios_backgroundColor={tokens.cardElevated} />}
                   </View>
                   <View style={styles.group}>
                     <Text style={[styles.label, { color: tokens.cardText }]}>{t('needHelp.preview')}</Text>
@@ -175,12 +212,12 @@ export function NeedHelp() {
           </View>
           {/* Outside the scroll, so the ways to reach someone are always on screen, also on a small phone. */}
           {person && <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
-            <AppButton testID="need-help-whatsapp" icon="logo-whatsapp" label={t('needHelp.whatsApp')} onPress={() => openLink(whatsAppUrl(person, message))} />
+            <AppButton testID="need-help-whatsapp" icon="logo-whatsapp" label={t('needHelp.whatsApp')} onPress={() => openLink(whatsAppUrl(person, message), 'whatsApp')} />
             <View style={styles.pair}>
               <AppButton testID="need-help-sms" variant="secondary" icon="chatbubble-outline" label={t('needHelp.sms')} style={styles.half} onPress={() => { void openSms(person); }} />
-              <AppButton testID="need-help-call" variant="secondary" icon="call-outline" label={t('needHelp.call')} accessibilityLabel={t('people.callA11y', { name: person.name, relation: t(`people.relation.${person.relation}`) })} style={styles.half} onPress={() => openLink(telUrl(person))} />
+              <AppButton testID="need-help-call" variant="secondary" icon="call-outline" label={t('needHelp.call')} accessibilityLabel={t('people.callA11y', { name: person.name, relation: t(`people.relation.${person.relation}`) })} style={styles.half} onPress={() => openLink(telUrl(person), 'call')} />
             </View>
-            {problem && <Text testID="need-help-problem" accessibilityRole="alert" style={[styles.note, { color: tokens.cardErrorText }]}>{t(problem === 'sms' ? 'needHelp.noSms' : 'wellbeing.help.linkError')}</Text>}
+            {problem && <Text testID="need-help-problem" accessibilityRole="alert" style={[styles.note, { color: tokens.cardErrorText }]}>{t(`needHelp.problem.${problem}`)}</Text>}
             <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('needHelp.footer')}</Text>
           </View>}
         </Animated.View>
@@ -214,6 +251,7 @@ const styles = StyleSheet.create({
   message: { borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
   body: { ...typography.body, lineHeight: 23 },
   place: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space3, paddingVertical: spacing.space3 },
+  turnOn: { minHeight: 44, justifyContent: 'center', paddingLeft: spacing.space2 },
   tile: { width: 36, height: 36, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: spacing.space3, paddingHorizontal: spacing.space5, paddingTop: spacing.space3 }, pair: { flexDirection: 'row', gap: spacing.space3 }, half: { flex: 1, paddingHorizontal: spacing.space3 },
   note: { ...typography.label, lineHeight: 18, textAlign: 'center' },

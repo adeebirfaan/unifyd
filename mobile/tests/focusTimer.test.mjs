@@ -127,6 +127,19 @@ test('reset discards only the current block; completed rounds stay', () => {
   assert.equal(run(state, [['reset', T0 + 41 * MIN]]).state.notice, 'discarded');
 });
 
+test('closing a notice never clears a newer one raised while the phone was away', () => {
+  const inBreak = advanceFocus(run(initialFocusState(), [['start', T0]]).state, T0 + 25 * MIN).state;
+  assert.equal(inBreak.notice, 'focusDone');
+  const close = (state, notice, now) => applyFocusAction(state, { type: 'dismissNotice', notice }, now, () => 'unused').state;
+  assert.equal(close(inBreak, 'focusDone', T0 + 26 * MIN).notice, null);
+  // The break ended before the "Round complete" timer could run: "Break's over" stays, whether this close or the
+  // countdown is the first to notice, then closes as usual.
+  assert.equal(close(inBreak, 'focusDone', T0 + 31 * MIN).notice, 'breakDone');
+  const back = advanceFocus(inBreak, T0 + 31 * MIN).state;
+  assert.equal(close(back, 'focusDone', T0 + 31 * MIN).notice, 'breakDone');
+  assert.equal(close(back, 'breakDone', T0 + 32 * MIN).notice, null);
+});
+
 test('ending early keeps a partial block from one minute of focus; under a minute is discarded', () => {
   const kept = run(initialFocusState(), [['start', T0], ['pause', T0 + 5 * MIN], ['resume', T0 + 20 * MIN], ['end', T0 + 22 * MIN + 30_000]]);
   assert.equal(kept.finished.length, 1);

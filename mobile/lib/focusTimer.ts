@@ -48,7 +48,7 @@ export type FocusBlock = {
 
 export type FocusAction =
   | { type: 'start' } | { type: 'pause' } | { type: 'resume' } | { type: 'reset' } | { type: 'skipBreak' } | { type: 'end' }
-  | { type: 'settings'; settings: FocusSettings } | { type: 'link'; link: FocusLink } | { type: 'dismissNotice' };
+  | { type: 'settings'; settings: FocusSettings } | { type: 'link'; link: FocusLink } | { type: 'dismissNotice'; notice: FocusNotice };
 
 export const FOCUS_PRESETS: Record<Exclude<FocusPresetId, 'custom'>, { focusMinutes: number; shortBreakMinutes: number }> = {
   classic: { focusMinutes: 25, shortBreakMinutes: 5 },
@@ -207,7 +207,8 @@ export function applyFocusAction(state: FocusState, action: FocusAction, now: nu
       if (current.status !== 'idle') return done(current);
       return done({ ...current, link: action.link });
     case 'dismissNotice':
-      return done(current.notice ? { ...current, notice: null } : current);
+      // Only the notice it was meant for: a late timer must not close a newer one that has not been seen yet.
+      return done(current.notice && current.notice === action.notice ? { ...current, notice: null } : current);
   }
 }
 

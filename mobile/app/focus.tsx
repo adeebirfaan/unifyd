@@ -120,7 +120,7 @@ export default function FocusScreen() {
   const notice = snapshot?.state.notice ?? null;
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => dispatch({ type: 'dismissNotice' }), NOTICE_MS);
+    const timer = setTimeout(() => dispatch({ type: 'dismissNotice', notice }), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice, dispatch]);
 
@@ -216,7 +216,7 @@ export default function FocusScreen() {
         {state.notice && <View testID="focus-notice" style={[styles.notice, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           <Ionicons name={state.notice === 'discarded' ? 'information-circle-outline' : 'checkmark-circle'} size={20} color={tokens.brandCyan} />
           <Text accessibilityRole="alert" style={[styles.noticeText, { color: tokens.cardText }]}>{t(NOTICE_TEXT[state.notice])}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('focus.dismiss')} onPress={() => dispatch({ type: 'dismissNotice' })} style={styles.dismiss}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('focus.dismiss')} onPress={() => dispatch({ type: 'dismissNotice', notice: state.notice })} style={styles.dismiss}>
             <Ionicons name="close" size={18} color={tokens.cardMutedText} />
           </Pressable>
         </View>}

@@ -25,6 +25,8 @@ type Problem = 'whatsApp' | 'sms' | 'noSms' | 'call';
 /** After this long the row says it is still looking; after the second it stops, so a weak signal never holds the message up. */
 const SLOW_MS = 10_000;
 const GIVE_UP_MS = 30_000;
+/** Below this height the sheet tightens up, so the message stays in view (small phones such as 320 x 568). */
+const SHORT_SCREEN = 640;
 const OFF: Place = { status: 'off' };
 
 /**
@@ -125,13 +127,19 @@ export function NeedHelp() {
     if (busy.current) return;
     busy.current = true;
     setProblem(null);
+    const current = reading.current;
     try {
-      if (await SMS.isAvailableAsync()) await SMS.sendSMSAsync([dialNumber(contact.phone)], message);
+      const available = await SMS.isAvailableAsync();
+      // Location switched off, or the sheet closed, during that check: this message is out of date, so it is not opened.
+      if (current !== reading.current) return;
+      if (available) await SMS.sendSMSAsync([dialNumber(contact.phone)], message);
       else setProblem('noSms');
     } catch { setProblem('sms'); } finally { busy.current = false; }
   }
 
   const single = contacts?.length === 1;
+  const short = height < SHORT_SCREEN;
+  const footer = <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('needHelp.footer')}</Text>;
   return <>
     <Pressable testID="need-help" accessibilityRole="button" accessibilityLabel={`${t('needHelp.title')}. ${t('needHelp.hint')}`} onPress={() => { void open(); }}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
@@ -160,7 +168,7 @@ export function NeedHelp() {
           </View>
           <View {...listHandlers} style={styles.shrink}>
             <ScrollView style={styles.scroll} scrollEventThrottle={16} onScroll={onListScroll}
-              contentContainerStyle={[styles.content, { paddingBottom: person ? spacing.space2 : Math.max(insets.bottom, spacing.space4) + spacing.space2 }]}>
+              contentContainerStyle={[styles.content, short && styles.contentShort, { paddingBottom: person ? spacing.space2 : Math.max(insets.bottom, spacing.space4) + spacing.space2 }]}>
               {!contacts ? <Text testID="need-help-load-error" accessibilityRole="alert" style={[styles.body, { color: tokens.cardErrorText }]}>{t('people.loadError')}</Text>
                 : !person ? <>
                   <Text testID="need-help-empty" style={[styles.body, { color: tokens.cardText }]}>{t('needHelp.empty')}</Text>
@@ -174,21 +182,21 @@ export function NeedHelp() {
                         const relation = t(`people.relation.${contact.relation}`);
                         return <Pressable key={contact.id} testID={`need-help-person-${index}`} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected }}
                           accessibilityLabel={`${contact.name}, ${relation}`} onPress={() => { setSelectedId(contact.id); setProblem(null); }}
-                          style={({ pressed }) => [styles.person, single && styles.personRow, { backgroundColor: selected ? `${tokens.brandBlue}14` : 'transparent', borderColor: selected ? tokens.brandBlue : tokens.border }, pressed && styles.pressed]}>
-                          <View style={[styles.initial, { backgroundColor: `${ACCENT}1A` }]}>
+                          style={({ pressed }) => [styles.person, single && styles.personRow, short && styles.personShort, { backgroundColor: selected ? `${tokens.brandBlue}14` : 'transparent', borderColor: selected ? tokens.brandBlue : tokens.border }, pressed && styles.pressed]}>
+                          <View style={[styles.initial, short && styles.initialShort, { backgroundColor: `${ACCENT}1A` }]}>
                             <Text style={[styles.initialText, { color: ACCENT }]}>{contact.name.charAt(0).toUpperCase()}</Text>
                             {selected && <View style={[styles.tick, { backgroundColor: tokens.brandBlue, borderColor: tokens.cardBackground }]}><Ionicons name="checkmark" size={12} color={colors.white} /></View>}
                           </View>
                           <View style={[styles.who, single && styles.whoRow]}>
                             <Text numberOfLines={1} style={[styles.name, { color: tokens.cardText }]}>{contact.name}</Text>
-                            <Text numberOfLines={1} style={[styles.meta, { color: tokens.cardMutedText }]}>{relation}</Text>
+                            <Text numberOfLines={single ? 1 : 2} style={[styles.meta, !single && styles.centred, { color: tokens.cardMutedText }]}>{relation}</Text>
                           </View>
                         </Pressable>;
                       })}
                     </View>
                   </View>
-                  <View style={[styles.place, { borderColor: tokens.border }]}>
-                    <View style={[styles.tile, { backgroundColor: `${tokens.brandBlue}1A` }]}><Ionicons name={place.status === 'found' ? 'location' : 'location-outline'} size={19} color={tokens.brandBlue} /></View>
+                  <View style={[styles.place, short && styles.placeShort, { borderColor: tokens.border }]}>
+                    {!short && <View style={[styles.tile, { backgroundColor: `${tokens.brandBlue}1A` }]}><Ionicons name={place.status === 'found' ? 'location' : 'location-outline'} size={19} color={tokens.brandBlue} /></View>}
                     <View style={styles.flex}>
                       <Text style={[styles.name, { color: tokens.cardText }]}>{t(place.status === 'denied' ? 'needHelp.locationIsOff' : 'needHelp.location')}</Text>
                       <Text testID="need-help-location-status" accessibilityLiveRegion="polite" style={[styles.meta, { color: tokens.cardMutedText }]}>{placeHint}</Text>
@@ -207,6 +215,7 @@ export function NeedHelp() {
                       {here && <Text testID="need-help-link" numberOfLines={1} style={[styles.body, { color: tokens.pageAccent }]}>google.com/maps/…</Text>}
                     </View>
                   </View>
+                  {short && footer}
                 </>}
             </ScrollView>
           </View>
@@ -218,7 +227,7 @@ export function NeedHelp() {
               <AppButton testID="need-help-call" variant="secondary" icon="call-outline" label={t('needHelp.call')} accessibilityLabel={t('people.callA11y', { name: person.name, relation: t(`people.relation.${person.relation}`) })} style={styles.half} onPress={() => openLink(telUrl(person), 'call')} />
             </View>
             {problem && <Text testID="need-help-problem" accessibilityRole="alert" style={[styles.note, { color: tokens.cardErrorText }]}>{t(`needHelp.problem.${problem}`)}</Text>}
-            <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('needHelp.footer')}</Text>
+            {!short && footer}
           </View>}
         </Animated.View>
       </View>
@@ -239,18 +248,22 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, borderRadius: radius.radiusFull, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   shrink: { flexShrink: 1 }, scroll: { flexGrow: 0 },
   content: { paddingHorizontal: spacing.space5, gap: spacing.space5 },
+  contentShort: { gap: spacing.space3 },
   group: { gap: spacing.space2 }, label: { ...typography.label, fontWeight: '700' },
   people: { flexDirection: 'row', gap: spacing.space2 },
-  person: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.space2, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space2, paddingVertical: spacing.space3 },
+  person: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.space2, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space1, paddingVertical: spacing.space3 },
+  personShort: { gap: spacing.space1, paddingVertical: spacing.space2 },
   personRow: { flexDirection: 'row', gap: spacing.space3, paddingHorizontal: spacing.space4 },
   initial: { width: 44, height: 44, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  initialShort: { width: 32, height: 32 },
   initialText: { ...typography.body, fontWeight: '700' },
   tick: { position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: radius.radiusFull, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   who: { alignSelf: 'stretch', alignItems: 'center' }, whoRow: { flex: 1, minWidth: 0, alignSelf: 'center', alignItems: 'flex-start' },
-  name: { ...typography.body, fontWeight: '600' }, meta: { ...typography.label },
+  name: { ...typography.body, fontWeight: '600' }, meta: { ...typography.label }, centred: { textAlign: 'center' },
   message: { borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
   body: { ...typography.body, lineHeight: 23 },
   place: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space3, paddingVertical: spacing.space3 },
+  placeShort: { paddingVertical: spacing.space2 },
   turnOn: { minHeight: 44, justifyContent: 'center', paddingLeft: spacing.space2 },
   tile: { width: 36, height: 36, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: spacing.space3, paddingHorizontal: spacing.space5, paddingTop: spacing.space3 }, pair: { flexDirection: 'row', gap: spacing.space3 }, half: { flex: 1, paddingHorizontal: spacing.space3 },

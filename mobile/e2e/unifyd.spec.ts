@@ -57,6 +57,8 @@ async function spentTotal(page: Page): Promise<number> {
   // expenses there is no "See all", and every expense is on the home, so their amounts are added up instead.
   const money = (text: string | null) => Number(/RM\s?([\d,]+\.\d{2})/.exec(text ?? '')?.[1]?.replace(/,/g, '') ?? 0);
   const seeAll = page.getByTestId('view-all-expenses').filter({ visible: true });
+  // Wait for the list itself: read while it is still loading, the total would be 0.
+  await expect(seeAll.or(page.getByTestId('wallet-empty').filter({ visible: true })).first()).toBeVisible();
   if (await seeAll.count()) {
     await seeAll.click();
     const count = page.getByTestId('all-expenses-count');

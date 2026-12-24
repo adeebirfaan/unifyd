@@ -27,8 +27,9 @@ export const categoryIcons: Record<ExpenseCategory, IconName> = {
  * One compact row of the Recent expenses list. Rows share one card: `first` and `last` round its
  * corners, and an inset hairline (starting at the text, not the icon) separates rows. The icon sits in a soft circle
  * of its category colour (2026-12-22). The note always stays in the screen-reader label.
- * `shortDate` (Finance home preview, no day headers there): "Category · Today / Yesterday / 12 Dec".
- * `plainMeta` (full-history sheet, where day headers give the date): the note if there is one, else the category.
+ * `shortDate` (Finance home preview, no day headers there): only "Today / Yesterday / 12 Dec" under the title
+ * (owner request 2026-12-23, less text); the icon shows the category.
+ * `plainMeta` (full-history sheet, where day headers give the date): "Category · note", or just the category.
  */
 export function ExpenseHistoryRow({ expense, onPress, first = true, last = true, shortDate = false, plainMeta = false, testID }: {
   expense: ExpenseRecord; onPress: () => void; first?: boolean; last?: boolean; shortDate?: boolean; plainMeta?: boolean; testID?: string;
@@ -52,7 +53,7 @@ export function ExpenseHistoryRow({ expense, onPress, first = true, last = true,
     <View style={[styles.iconWrap, { backgroundColor: `${tint}24` }]}><Ionicons name={categoryIcons[expense.category]} size={20} color={tint} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /></View>
     <View style={styles.content}>
       <Text style={[styles.title, { color: tokens.cardText }]} numberOfLines={1}>{expense.title}</Text>
-      <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{plainMeta ? note || category : `${category} · ${date}`}</Text>
+      <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={plainMeta ? 2 : 1}>{plainMeta ? [category, note].filter(Boolean).join(' · ') : shortDate ? date : `${category} · ${date}`}</Text>
     </View>
     <FinanceNumber style={[styles.amount, { color: tokens.cardText }]}>{amount}</FinanceNumber>
   </Pressable>;

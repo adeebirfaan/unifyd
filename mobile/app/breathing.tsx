@@ -21,7 +21,7 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 type Run = { status: 'ready' } | { status: 'running'; startedAt: number; now: number } | { status: 'done' };
 
-// The sun's box (its core is 62% of it); smaller on short phones so Poof's hill stays in view.
+// The sun's box (its core is 70% of it); smaller on short phones so Poof's hill stays in view.
 const SUN = 240;
 const SUN_SHORT = 168;
 const SHORT_SCREEN = 760;
@@ -64,8 +64,9 @@ function Segmented<T extends string | number>({ label, options, value, onChange,
 // Wellbeing Phase 2 (SRS-FR-1102): an optional breathing break. A pause, not treatment. Nothing is saved or sent
 // except the student's own choice of pattern, length and vibration, on this device.
 // Revised 2026-12-07 (owner): patterns with pauses (Calm 4-2-6-2, Box 4-4-4-4, Deep 4-7-8), 1 / 3 / 5 minutes, a 3 s
-// "Get ready", a count that goes up with a ring showing how long each step lasts, the time left, soft vibrations at
+// "Get ready", a count that goes up, the time left, soft vibrations at
 // each change, and one rhythm on screen: the sun and Poof follow the breath, everything else barely moves.
+// The blue ring around the sun was removed 2026-12-23 (owner: distracting); the sun's size, the word and the count guide.
 export default function BreathingScreen() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -78,7 +79,6 @@ export default function BreathingScreen() {
   const [prefs, setPrefs] = useState<BreathingPrefs>(DEFAULT_BREATHING_PREFS);
   const [run, setRun] = useState<Run>({ status: 'ready' });
   const [scale] = useState(() => new Animated.Value(SMALL));
-  const [progress] = useState(() => new Animated.Value(0));
 
   const pattern = patternById(prefs.pattern);
   const step = run.status === 'running' ? breathStep(run.now - run.startedAt, pattern, prefs.length) : null;
@@ -117,29 +117,18 @@ export default function BreathingScreen() {
   }, [running]);
 
   // One move per step, timed from what is left of it: the core grows on "in", holds still on the pauses, shrinks on
-  // "out". The ring fills over the step. Under Reduce Motion the core stays still and the ring moves in small steps.
+  // "out". Under Reduce Motion the core stays still, and the word and the count guide alone.
   const leftMs = live ? (live.lead ? LEAD_IN_MS - (run.status === 'running' ? run.now - run.startedAt : 0) : live.phaseMs - live.phaseElapsedMs) : 0;
   const target = phase === 'in' || phase === 'holdIn' ? 1 : SMALL;
   useEffect(() => {
     if (!stepKey) return;
     if (reduceMotion) { scale.stopAnimation(); scale.setValue(0.8); return; }
-    const animation = Animated.parallel([
-      Animated.timing(scale, { toValue: target, duration: Math.max(0, leftMs), easing: Easing.inOut(Easing.sin), useNativeDriver: nativeDriver }),
-      Animated.sequence([
-        Animated.timing(progress, { toValue: 0, duration: 0, useNativeDriver: false }),
-        Animated.timing(progress, { toValue: 1, duration: Math.max(0, leftMs), easing: Easing.linear, useNativeDriver: false }),
-      ]),
-    ]);
+    const animation = Animated.timing(scale, { toValue: target, duration: Math.max(0, leftMs), easing: Easing.inOut(Easing.sin), useNativeDriver: nativeDriver });
     animation.start();
     return () => animation.stop();
     // Only a new step restarts the move; `leftMs` is read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepKey, reduceMotion]);
-
-  const stepFraction = live ? (live.lead ? 1 - leftMs / LEAD_IN_MS : live.phaseElapsedMs / live.phaseMs) : 0;
-  useEffect(() => {
-    if (reduceMotion && stepKey) progress.setValue(Math.min(1, Math.round(stepFraction * 4) / 4));
-  }, [reduceMotion, stepKey, stepFraction, progress]);
 
   // Spoken and felt cues at each change.
   useEffect(() => {
@@ -163,13 +152,12 @@ export default function BreathingScreen() {
   function start() {
     const time = Date.now();
     scale.setValue(SMALL);
-    progress.setValue(0);
     setRun({ status: 'running', startedAt: time, now: time });
   }
 
   function stop() {
-    scale.stopAnimation(); progress.stopAnimation();
-    scale.setValue(SMALL); progress.setValue(0);
+    scale.stopAnimation();
+    scale.setValue(SMALL);
     setRun({ status: 'ready' });
   }
 
@@ -199,7 +187,7 @@ export default function BreathingScreen() {
           <Text style={[styles.intro, { color: tokens.mutedText }]}>{intro}</Text>
 
           <View style={styles.stage}>
-            <BreathingSun testID="breathing-circle" scale={scale} small={SMALL} size={sunSize} still={reduceMotion} progress={progress} fraction={stepFraction} ring={!!live} ringColor={tokens.pageAccent}>
+            <BreathingSun testID="breathing-circle" scale={scale} small={SMALL} size={sunSize} still={reduceMotion}>
               {run.status === 'done'
                 ? <Ionicons name="checkmark" size={48} color={tokens.screenText} />
                 : phase && live && !live.lead && <Text testID="breathing-count" style={[styles.count, { color: tokens.screenText }]} importantForAccessibility="no" accessibilityElementsHidden>{live.count}</Text>}

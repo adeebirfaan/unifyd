@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
@@ -17,13 +17,20 @@ import type { PeriodPace } from '@/lib/walletOverview';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
+/** The bar's fill: green while spending is fine, amber from 80% of the budget, red when over (owner request 2026-12-23). */
+const BAR_FILL = { healthy: '#16A34A', near: colors.warning, over: '#DC2626' } as const;
+
+/** Room for one character of the 32 pt amount (0.6 em wide), with the fitting margin AnimatedMoneyAmount keeps. */
+const AMOUNT_CHAR = 19.6;
+
 type Summary = ReturnType<typeof calculateBudgetSummary>;
 
 /**
  * The first thing on Finance (2026-12-22 refinement, lecturer feedback "too crowded"): the period pills, then only
- * three things: what is left (large), a bar of the budget used with a marker for today, and two labelled columns
- * (Spent, Per day left; text was too cramped as sentences). A "Budget RM 500.00 ›" chip opens Manage budget ("Adjust …" when over); near the
- * limit the label turns amber ("Almost used up") instead of a separate tag; without a budget, columns for the daily average and days left, and a full-width "Set a budget" button. The day count, daily average and pace live on the Budget page. A "swipe for more"
+ * three things: what is left (large), a bar of the budget used with a marker for today, and what was spent against the
+ * budget under the bar. Since 2026-12-23 the figures carry one word each ("left", "a day") and spent is a minus amount,
+ * not red: red means over budget. A "Budget RM 500.00 ›" chip opens Manage budget ("Adjust …" when over); near the
+ * limit "Almost used up" shows in amber; without a budget, columns for the daily average and days left, and a full-width "Set a budget" button. The day count, daily average and pace live on the Budget page. A "swipe for more"
  * hint may sit at the foot. Every value comes from `calculateBudgetSummary` and `periodPace`; nothing is projected.
  */
 export function FinanceOverviewCard({ period, summary, pace, state, memoryKey, onRetry, onSetBudget, embedded = false, play = true, past = false, periodControls, hint }: {
@@ -41,13 +48,15 @@ export function FinanceOverviewCard({ period, summary, pace, state, memoryKey, o
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
+  const { width, fontScale } = useWindowDimensions();
   const status = budgetStatus(summary);
   const monthly = period === 'monthly';
   // On the blue gradient, text is white (as on the Home overview card); "near" and "over" use light amber and red that
-  // keep their contrast on blue, and words always carry the meaning too.
+  // keep their contrast on blue, and words always carry the meaning too. The bar's track is solid white with a navy
+  // marker: green, amber and red all fade into the blue on a see-through track.
   const c = embedded ? {
-    text: colors.white, muted: 'rgba(255,255,255,0.85)', accent: colors.white, track: 'rgba(255,255,255,0.28)', chip: 'rgba(255,255,255,0.16)',
-    error: '#FFD5D0', warning: '#FFE08A', marker: colors.white,
+    text: colors.white, muted: 'rgba(255,255,255,0.85)', accent: colors.white, track: colors.white, chip: 'rgba(255,255,255,0.16)',
+    error: '#FFD5D0', warning: '#FFE08A', marker: '#0A3F94',
   } : {
     text: tokens.cardText, muted: tokens.cardMutedText, accent: tokens.brandCyan, track: tokens.cardElevated, chip: tokens.cardElevated,
     error: tokens.cardErrorText, warning: tokens.cardWarningText, marker: tokens.cardText,
@@ -95,50 +104,58 @@ export function FinanceOverviewCard({ period, summary, pace, state, memoryKey, o
   }
 
   const over = status === 'over';
-  const tone = over ? c.error : status === 'near' ? c.warning : c.accent;
   const balance = formatRinggit(Math.abs(summary.balanceCents ?? 0) / 100);
   const budget = formatRinggit((summary.budgetCents ?? 0) / 100);
   const near = status === 'near';
-  // Near the limit the label itself says so (in amber), instead of a separate tag beside the amount.
-  const label = over ? t('budget.overBudget') : near ? t('wallet.nearBudget') : t(past ? 'wallet.availablePast' : monthly ? 'wallet.availableMonthly' : 'wallet.availableWeekly');
+  // Read aloud with the amount; on screen one word ("left", "over budget") does it, and the period is on the card's pill.
+  const label = over ? t('budget.overBudget') : t(past ? 'wallet.availablePast' : monthly ? 'wallet.availableMonthly' : 'wallet.availableWeekly');
   const fraction = usageFraction(summary) ?? 0;
   const percent = formatPercentage(summary.percentageUsed ?? 0);
   const paceLabel = past ? t('wallet.usedPastA11y', { percent }) : t('wallet.paceA11y', { percent, day: pace.elapsedDays, total: pace.totalDays });
 
+  // Small phones: the budget button drops its arrow, and the word beside a long amount gets smaller, so neither line wraps.
+  const narrow = width / fontScale < 360;
+  const amountWidth = Math.ceil(balance.length * AMOUNT_CHAR * fontScale);
+  const smallWord = over && width - 80 - amountWidth < 120 * fontScale;
+  // A few words, each beside its own figure (owner, 2026-12-23): "RM 232.30 left", "RM 25.81 a day", then the bar with what
+  // was spent (a minus) under its start and the budget under its end. The full labels are still read aloud.
   return <View testID="budget-summary" style={card}>
     {periodControls}
     <View testID={over ? 'budget-overspent' : 'budget-remaining'} style={styles.block}>
-      <View style={styles.labelRow}>
-        <View testID={near ? 'budget-status' : undefined} style={[styles.labelText, styles.flex]}>
-          {near && <Ionicons name="warning-outline" size={14} color={c.warning} />}
-          <Text numberOfLines={1} style={[styles.label, styles.flex, { color: near ? c.warning : c.muted }]}>{label}</Text>
-        </View>
-        {/* Manage budget, showing the budget amount (2026-12-22: Budget left the shortcut row); an earlier period is read-only. */}
-        {!past && <Pressable testID="budget-manage" accessibilityRole="button" accessibilityLabel={`${t('budget.manage')}, ${budget}`} onPress={onSetBudget} hitSlop={6}
-          style={({ pressed }) => [styles.chip, { backgroundColor: c.chip }, pressed && styles.pressed]}>
-          <Text style={[styles.chipLabel, { color: c.muted }]}>{t(over ? 'wallet.adjustShort' : 'wallet.budgetShort')}</Text>
-          <FinanceNumber testID="budget-amount" style={[styles.chipText, { color: c.text }]}>{budget}</FinanceNumber>
-          <Ionicons name="chevron-forward" size={14} color={c.text} />
-        </Pressable>}
-      </View>
       <View style={styles.amountRow}>
-        {/* The amount fits its font to its own width, so it must fill the row: sized to its content, it shrank frame by frame and the card jumped. */}
-        <View style={styles.amountFill}>
+        {/* The amount fits its font to its own width, so the width comes from its characters, never from its drawn size (that made it shrink frame by frame). */}
+        <View style={[styles.amountFit, { width: amountWidth }]}>
           <AnimatedMoneyAmount play={play} cents={Math.abs(summary.balanceCents ?? 0)} memoryKey={`${memoryKey}:${over ? 'over' : 'available'}`} accessibilityLabel={`${label}, ${balance}`} style={[styles.primary, { color: over ? c.error : c.text }]} />
         </View>
+        <Text style={[styles.amountWord, smallWord && styles.amountWordSmall, { color: over ? c.error : c.text }]}>{t(over ? 'wallet.overWord' : 'wallet.leftWord')}</Text>
       </View>
+      {(near || (!past && pace.perDayLeftCents !== null)) && <View style={styles.subRow}>
+        {!past && pace.perDayLeftCents !== null && <View accessible accessibilityRole="text" accessibilityLabel={`${t('wallet.perDayLeft')}, ${formatRinggit(pace.perDayLeftCents / 100)}`} style={styles.inline}>
+          {money('budget-per-day', pace.perDayLeftCents)}<Text style={[styles.word, { color: c.text }]}>{t('wallet.aDay')}</Text>
+        </View>}
+        {near && <View testID="budget-status" style={styles.inline}>
+          <Ionicons name="warning-outline" size={14} color={c.warning} /><Text style={[styles.word, { color: c.warning }]}>{t('wallet.nearBudget')}</Text>
+        </View>}
+      </View>}
     </View>
-    {/* The fill is the budget used; the marker is how much of the period has gone by the end of today. */}
-    <View testID="budget-pace" accessible accessibilityRole="text" accessibilityLabel={paceLabel} style={[styles.track, { backgroundColor: c.track }]}>
-      <View testID="budget-pace-fill" style={[styles.fill, { width: `${Math.min(1, fraction) * 100}%`, backgroundColor: tone }]} />
-      {!past && <View testID="budget-pace-marker" style={[styles.marker, { left: `${pace.timeFraction * 100}%`, backgroundColor: c.marker }]} />}
-    </View>
-    {/* Two labelled columns: spent, and what is left per day (the budget sits on the Budget button; an earlier period has
-        no button, so its budget takes the second column). */}
-    <View style={styles.stats}>
-      {stat(t('wallet.spentShort'), money('budget-spent', summary.spentCents))}
-      {past ? stat(t('wallet.budgetShort'), money('budget-amount', summary.budgetCents ?? 0))
-        : pace.perDayLeftCents !== null ? stat(t('wallet.perDayLeft'), money('budget-per-day', pace.perDayLeftCents)) : <View style={styles.stat} />}
+    <View style={styles.barBlock}>
+      {/* The fill is the budget used; the marker is how much of the period has gone by the end of today. */}
+      <View testID="budget-pace" accessible accessibilityRole="text" accessibilityLabel={paceLabel} style={[styles.track, { backgroundColor: c.track }]}>
+        <View testID="budget-pace-fill" style={[styles.fill, { width: `${Math.min(1, fraction) * 100}%`, backgroundColor: BAR_FILL[status] }]} />
+        {!past && <View testID="budget-pace-marker" style={[styles.marker, { left: `${pace.timeFraction * 100}%`, backgroundColor: c.marker }]} />}
+      </View>
+      <View style={styles.ends}>
+        <FinanceNumber testID="budget-spent" fit numberOfLines={1} accessibilityLabel={`${t('wallet.spentShort')}, ${spent}`} style={[styles.lineValue, styles.shrink, { color: c.text }]}>{summary.spentCents > 0 ? `\u2212${spent}` : spent}</FinanceNumber>
+        {/* Manage budget, showing the budget amount (2026-12-22: Budget left the shortcut row); an earlier period is read-only. */}
+        {past ? <View style={styles.inline}>
+          <Text style={[styles.word, { color: c.muted }]}>{t('wallet.budgetShort')}</Text><FinanceNumber testID="budget-amount" style={[styles.chipText, { color: c.text }]}>{budget}</FinanceNumber>
+        </View> : <Pressable testID="budget-manage" accessibilityRole="button" accessibilityLabel={`${t('budget.manage')}, ${budget}`} onPress={onSetBudget} hitSlop={6}
+          style={({ pressed }) => [styles.chip, styles.shrink, { backgroundColor: c.chip }, pressed && styles.pressed]}>
+          <Text style={[styles.chipLabel, { color: c.muted }]}>{t(over ? 'wallet.adjustShort' : 'wallet.budgetShort')}</Text>
+          <FinanceNumber testID="budget-amount" fit numberOfLines={1} style={[styles.chipText, styles.shrink, { color: c.text }]}>{budget}</FinanceNumber>
+          {!narrow && <Ionicons name="chevron-forward" size={14} color={c.text} />}
+        </Pressable>}
+      </View>
     </View>
     {hint}
   </View>;
@@ -147,17 +164,19 @@ export function FinanceOverviewCard({ period, summary, pace, state, memoryKey, o
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space4, gap: spacing.space3 },
   // In the deck the card fills the standard height and spreads its parts, so no band of empty space sits at the foot.
-  embedded: { padding: spacing.space4, paddingTop: spacing.space2, gap: spacing.space3, minHeight: STANDARD_DECK_CARD_HEIGHT, justifyContent: 'space-between' },
+  embedded: { padding: spacing.space4, paddingTop: spacing.space2, gap: spacing.space2, minHeight: STANDARD_DECK_CARD_HEIGHT, justifyContent: 'space-between' },
   message: { flex: 1, minHeight: 96, justifyContent: 'center', alignItems: 'flex-start', gap: spacing.space2 },
-  muted: { ...typography.body, lineHeight: 22 }, flex: { flex: 1 }, amountFill: { flex: 1, minWidth: 0 },
+  muted: { ...typography.body, lineHeight: 22 },
   link: { minHeight: 44, justifyContent: 'center' }, linkText: { ...typography.body, fontWeight: '600' },
   block: { gap: spacing.space1 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, minHeight: 32 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  amountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.space1 }, amountFit: { flexShrink: 1, minWidth: 0 },
+  amountWord: { fontSize: 17, lineHeight: 22, fontWeight: '600', marginBottom: 5 }, amountWordSmall: { fontSize: 13, lineHeight: 18, marginBottom: 7 }, shrink: { flexShrink: 1, minWidth: 0 },
+  subRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.space3 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 }, word: { ...typography.label, fontWeight: '600' },
+  barBlock: { gap: spacing.space3 }, ends: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, minHeight: 32 },
   label: { ...typography.label }, primary: { ...typography.numeric, fontSize: 32 },
   chip: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space3, paddingRight: spacing.space2, borderRadius: radius.radiusFull },
   chipText: { ...typography.label, fontWeight: '700' }, chipLabel: { ...typography.label, marginRight: spacing.space1 }, pressed: { opacity: 0.75 },
-  labelText: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
   track: { height: 10, borderRadius: radius.radiusFull, overflow: 'visible', justifyContent: 'center' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.radiusFull },
   marker: { position: 'absolute', width: 3, height: 18, marginLeft: -1.5, borderRadius: 2 },

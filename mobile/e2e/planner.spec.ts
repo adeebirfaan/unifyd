@@ -56,6 +56,8 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await expect(page.getByRole('button', { name: `Complete task ${prefix} edited` })).toHaveCount(0);
     await page.getByTestId('view-all-tasks').filter({ visible: true }).click();
     const sheet = page.getByTestId('all-tasks-sheet');
+    // Completed can start folded; a search opens every group with a match.
+    await sheet.getByTestId('all-tasks-search').fill(prefix);
     await sheet.getByRole('button', { name: `Reopen task ${prefix} edited` }).click();
     await expect(sheet.getByRole('button', { name: `Complete task ${prefix} edited` })).toBeVisible();
     await sheet.getByRole('button', { name: `Open task ${prefix} edited` }).click();

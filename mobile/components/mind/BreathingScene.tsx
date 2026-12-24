@@ -13,7 +13,6 @@ import { breathingScene as palette } from '@/constants/theme';
  */
 
 const nativeDriver = Platform.OS !== 'web';
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const POOF = require('../../assets/mascots/poof/poof.png');
 
 /** A value that runs 0 → 1 → 0 forever (or 0 → 1 over and over when not `yoyo`); held at 0 under Reduce Motion. */
@@ -58,25 +57,19 @@ const RAYS = Array.from({ length: 8 }, (_, index) => (index * Math.PI) / 4);
 
 /**
  * The sun is the breathing guide: its core grows on "in" and shrinks on "out" (driven by `scale`, SMALL → 1), the rays
- * turn slowly and follow the breath, and a soft glow brightens at the top of each breath. `children` sit on the core.
+ * turn slowly and move in and out with it at an even gap (no ring between them since 2026-12-23), and a soft glow brightens at the top of each breath. `children` sit on the core.
  */
-export function BreathingSun({ scale, small, size, still, progress, fraction, ring, ringColor, children, testID }: {
+export function BreathingSun({ scale, small, size, still, children, testID }: {
   scale: Animated.Value; small: number; size: number; still: boolean;
-  /** 0 → 1 over the current step (lead-in or phase); drawn as a ring around the core while `ring` is true. */
-  progress: Animated.Value; ring: boolean; ringColor: string;
-  /** The same progress from the screen's timer, used on web, where an animated SVG prop leaks onto the DOM. */
-  fraction: number;
   children: ReactNode; testID?: string;
 }) {
   const turn = useLoop(120000, still, { yoyo: false });
-  const ringRadius = size * 0.355;
-  const circumference = 2 * Math.PI * ringRadius;
-  const core = size * 0.62;
+  const core = size * 0.7;
   const centre = size / 2;
   const breath = (from: number, to: number) => scale.interpolate({ inputRange: [small, 1], outputRange: [from, to], extrapolate: 'clamp' });
   return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
     <Animated.View pointerEvents="none" style={[styles.absolute, { width: size * 0.92, height: size * 0.92, borderRadius: size, backgroundColor: palette.sunGlow, opacity: breath(0, 0.8), transform: [{ scale: breath(0.75, 1) }] }]} />
-    <Animated.View pointerEvents="none" style={[styles.absolute, { width: size, height: size, transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }, { scale: breath(0.86, 1.04) }] }]}>
+    <Animated.View pointerEvents="none" style={[styles.absolute, { width: size, height: size, transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }, { scale: breath(0.7, 1.04) }] }]}>
       <Svg width={size} height={size}>
         {RAYS.map((angle) => {
           const inner = size * 0.41, outer = size * 0.48;
@@ -86,15 +79,6 @@ export function BreathingSun({ scale, small, size, still, progress, fraction, ri
       </Svg>
     </Animated.View>
     <Animated.View testID={testID} style={{ width: core, height: core, borderRadius: core / 2, backgroundColor: palette.sunCore, transform: [{ scale }] }} />
-    {/* How long this step lasts: the ring fills once per breath-in, hold, breath-out or rest. */}
-    {ring && <Svg testID="breathing-ring" width={size} height={size} style={[styles.absolute, { transform: [{ rotate: '-90deg' }] }]} pointerEvents="none">
-      <Circle cx={centre} cy={centre} r={ringRadius} stroke={palette.ringTrack} strokeWidth={5} fill="none" />
-      {Platform.OS === 'web'
-        ? <Circle cx={centre} cy={centre} r={ringRadius} stroke={ringColor} strokeWidth={5} fill="none" strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - Math.min(1, Math.max(0, fraction)))} />
-        : <AnimatedCircle cx={centre} cy={centre} r={ringRadius} stroke={ringColor} strokeWidth={5} fill="none" strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={progress.interpolate({ inputRange: [0, 1], outputRange: [circumference, 0] })} />}
-    </Svg>}
     <View style={[StyleSheet.absoluteFill, styles.centre]} pointerEvents="none">{children}</View>
   </View>;
 }

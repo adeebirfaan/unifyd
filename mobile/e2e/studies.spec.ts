@@ -117,20 +117,94 @@ test('priority tasks follow the rules, show at most five incomplete tasks, and V
   const sheet = page.getByTestId('all-tasks-sheet');
   await expect(sheet.getByRole('heading', { name: 'All tasks' })).toBeVisible();
   await expect(sheet.getByTestId('all-tasks-count')).toHaveText('8 tasks');
-  await expect(sheet.getByText('To do (7)')).toBeVisible();
-  await expect(sheet.getByText('Completed (1)')).toBeVisible();
+  // Groups by due time (2026-12-23); Completed starts folded and its heading opens it.
+  const group = (key: string) => sheet.getByTestId(`all-tasks-group-${key}`);
+  await expect(group('overdue')).toHaveAttribute('aria-label', 'Overdue (2)');
+  await expect(group('today')).toHaveAttribute('aria-label', 'Due today (1)');
+  await expect(group('week')).toHaveAttribute('aria-label', 'Next 7 days (4)');
+  await expect(group('done')).toHaveAttribute('aria-label', 'Completed (1)');
+  await expect(group('done')).toHaveAttribute('aria-expanded', 'false');
+  await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(7);
+  await group('done').click();
   await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(8);
   await expect(sheet.getByRole('button', { name: 'Reopen task Done essay' })).toBeVisible();
-  // Search and the time chips narrow the list (2026-12-06); both reset when the sheet opens again.
+  // The sheet keeps one height whatever the list holds (2026-12-23); only the list inside scrolls.
+  const fullHeight = (await sheet.boundingBox())!.height;
+  expect(fullHeight, 'nearly the full screen').toBeGreaterThan(page.viewportSize()!.height * 0.85);
   await sheet.getByTestId('all-tasks-search').fill('high in');
   await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(2);
+  expect((await sheet.boundingBox())!.height, 'same height after a search').toBeCloseTo(fullHeight, 0);
   await sheet.getByTestId('all-tasks-search-clear').click();
-  await sheet.getByTestId('all-tasks-filter-overdue').click();
-  await expect(sheet.getByTestId('all-tasks-filter-overdue')).toHaveAttribute('aria-checked', 'true');
+  await sheet.getByTestId('all-tasks-filter').click();
+  await sheet.getByTestId('all-tasks-due-overdue').click();
+  await expect(sheet.getByTestId('all-tasks-due-overdue')).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByTestId('all-tasks-filter-apply')).toHaveText('Show 2 tasks');
+  await sheet.getByTestId('all-tasks-filter-apply').click();
+  await expect(sheet.getByTestId('all-tasks-filter-panel')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: /^Open task / })).toHaveCount(2);
-  await sheet.getByTestId('all-tasks-filter-all').click();
+  expect((await sheet.boundingBox())!.height, 'same height with a filter on').toBeCloseTo(fullHeight, 0);
+  await sheet.getByTestId('all-tasks-tag-due').click();
+  await expect(sheet.getByTestId('all-tasks-count')).toHaveText('8 tasks');
   await sheet.getByTestId('all-tasks-close').click();
   await expect(page.getByTestId('all-tasks-sheet')).toHaveCount(0);
+});
+
+test('All tasks folds by due time and filters by due and subject together', async ({ page }) => {
+  await mockStudies(page, { tasks: [
+    { title: 'Maths late', priority: 'high', deadline: at(-HOUR), subject: 'Maths' },
+    { title: 'Physics late', priority: 'high', deadline: at(-2 * HOUR), subject: 'Physics' },
+    { title: 'Maths far', priority: 'low', deadline: at(20 * 24 * HOUR), subject: 'Maths' },
+    { title: 'Maths done', priority: 'low', deadline: at(-30 * HOUR), status: 'completed', subject: 'Maths' },
+  ] });
+  await openStudies(page);
+  await visible(page, 'view-all-tasks').click();
+  const sheet = page.getByTestId('all-tasks-sheet');
+  const rows = sheet.getByRole('button', { name: /^Open task / });
+  const later = sheet.getByTestId('all-tasks-group-later');
+  // Later and Completed start folded, with their counts showing; a heading folds and opens its group.
+  await expect(later).toHaveAttribute('aria-label', 'Later (1)');
+  await expect(rows).toHaveCount(2);
+  await later.click();
+  await expect(later).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows).toHaveCount(3);
+  await sheet.getByTestId('all-tasks-group-overdue').click();
+  await expect(rows).toHaveCount(1);
+  expect((await later.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // A search opens every group with a match, even a folded one, then the folds return.
+  await sheet.getByTestId('all-tasks-search').fill('maths');
+  await expect(rows).toHaveCount(3);
+  await sheet.getByTestId('all-tasks-search-clear').click();
+  await expect(rows).toHaveCount(1);
+
+  // Choices are a draft until applied: closing the panel (here with Escape, as Android back) keeps the list and the sheet.
+  const panel = sheet.getByTestId('all-tasks-filter-panel');
+  await sheet.getByTestId('all-tasks-filter').click();
+  await panel.getByRole('radio', { name: 'Physics' }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(sheet.getByTestId('all-tasks-count')).toHaveText('4 tasks');
+
+  // Due and subject together.
+  await sheet.getByTestId('all-tasks-filter').click();
+  await panel.getByRole('radio', { name: 'Overdue' }).click();
+  await expect(sheet.getByTestId('all-tasks-filter-apply')).toHaveText('Show 2 tasks');
+  await panel.getByRole('radio', { name: 'Maths' }).click();
+  await expect(sheet.getByTestId('all-tasks-filter-apply')).toHaveText('Show 1 task');
+  await sheet.getByTestId('all-tasks-filter-apply').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAccessibleName(/^Open task Maths late/);
+  await expect(sheet.getByTestId('all-tasks-filter-dot')).toBeVisible();
+
+  // Removing one tag keeps the other; Clear in the panel drops everything.
+  await sheet.getByTestId('all-tasks-tag-due').click();
+  await expect(rows).toHaveCount(3);
+  await expect(sheet.getByTestId('all-tasks-tag-subject')).toBeVisible();
+  await sheet.getByTestId('all-tasks-filter').click();
+  await sheet.getByTestId('all-tasks-filter-reset').click();
+  await sheet.getByTestId('all-tasks-filter-apply').click();
+  await expect(sheet.getByTestId('all-tasks-filter-dot')).toHaveCount(0);
+  await expect(sheet.getByTestId('all-tasks-count')).toHaveText('4 tasks');
 });
 
 test('the Studies deck: Tasks on the gradient with a hint, then Today and Study time in one stable place, above the shortcuts', async ({ page }) => {
@@ -151,7 +225,7 @@ test('the Studies deck: Tasks on the gradient with a hint, then Today and Study 
 
   // Card 1 (default): Next up, the urgent counts, this week's progress, and a hint naming the cards behind.
   await frontCard(page, 'Academic focus');
-  const focus = visible(page, 'studies-focus');
+  const focus = visible(page, 'studies-deck-card-tasks').getByTestId('studies-focus');
   await expect(focus.getByTestId('studies-next-task')).toHaveAttribute('aria-label', /^Next up: Overdue oldest\./);
   await expect(focus.getByTestId('studies-focus-overdue')).toHaveAttribute('aria-label', 'Overdue: 2');
   await expect(focus.getByTestId('studies-focus-today')).toHaveAttribute('aria-label', 'Due today: 1');
@@ -204,7 +278,7 @@ test('no tasks, no timetable, and no focus time stay calm and usable', async ({ 
   await openStudies(page);
   await expect(visible(page, 'priority-empty')).toContainText('No tasks yet.');
   await expect(visible(page, 'view-all-tasks')).toHaveCount(0);
-  await expect(visible(page, 'studies-focus')).toContainText('Nothing to track yet');
+  await expect(visible(page, 'studies-deck-card-tasks').getByTestId('studies-focus')).toContainText('Nothing to track yet');
   await dot(page, 'Study time').click();
   await expect(visible(page, 'studies-study')).toContainText('No focus time this week yet');
   await dot(page, 'Today').click();

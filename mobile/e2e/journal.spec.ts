@@ -78,12 +78,26 @@ test('Journal scrapbook validates, creates, edits, filters, reopens, deletes, an
     await expect(row).toContainText(title);
     await expect(visibleText('Today')).toBeVisible();
 
-    await page.getByTestId('journal-filter-study').click();
+    // The filter button (2026-12-23): a choice applies only with "Show entries", and shows as a removable tag.
+    const choose = async (id: string) => {
+      await page.getByTestId('journal-filter').click();
+      await page.getByTestId(`journal-filter-${id}`).click();
+      await page.getByRole('button', { name: 'Show entries' }).click();
+      await expect(page.getByTestId('journal-filter-panel')).toHaveCount(0);
+    };
+    await choose('study');
+    await expect(page.getByTestId('journal-tag')).toContainText('Study');
     await expect(row).toBeVisible();
-    await page.getByTestId('journal-filter-health').click();
+    // An empty Health list whatever the account holds (the sample data has Health entries of its own).
+    const healthOnly = (url: URL) => url.pathname.endsWith('/rest/v1/journal_entries') && url.searchParams.get('category') === 'eq.health';
+    await page.route(healthOnly, (route) => route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '[]' }) : route.continue());
+    await choose('health');
+    await expect(page.getByTestId('journal-tag')).toContainText('Health');
     await expect(page.getByTestId('journal-empty')).toBeVisible();
     await expect(row).toHaveCount(0);
-    await page.getByTestId('journal-filter-all').click();
+    await page.getByRole('button', { name: 'Remove filter: Health' }).click();
+    await expect(page.getByTestId('journal-tag')).toHaveCount(0);
     await expect(row).toBeVisible();
 
     await row.click();

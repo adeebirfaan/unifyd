@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { STANDARD_DECK_CARD_HEIGHT } from '@/components/home/InsightDeck';
-import { MOOD_ICONS, STRESS_SHADES_ON_DARK, stressShade } from '@/components/mind/levelIcons';
+import { MOOD_ICONS, MOOD_POOFS, STRESS_SHADES_ON_DARK, stressShade } from '@/components/mind/levelIcons';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { moodLabelKey, stressLabelKey } from '@/lib/moodEntries';
@@ -23,7 +23,7 @@ export type TrendLoad = { state: 'loading' } | { state: 'error' } | { state: 're
 const onBlue = { text: colors.white, muted: 'rgba(255,255,255,0.85)', tile: 'rgba(255,255,255,0.18)' };
 const moodKeys = { higher: 'mind.moodHigher', lower: 'mind.moodLower', similar: 'mind.moodSimilar' } as const satisfies Record<Direction, TranslationKey>;
 const stressKeys = { higher: 'mind.stressHigher', lower: 'mind.stressLower', similar: 'mind.stressSimilar' } as const satisfies Record<Direction, TranslationKey>;
-const BAR_HEIGHT = 72;
+const BAR_HEIGHT = 112; // fills the shared 296 pt card without an empty band above the chart
 // Stress is drawn in amber so it reads as a different thing from the white mood faces (owner request 2026-12-08: the
 // chart was confusing). Since 2026-12-09 the bar also deepens from pale yellow to orange as stress rises, so a heavy
 // day stands out at a glance; the height still carries the value.
@@ -51,11 +51,13 @@ function Failed({ onRetry, onHero = false }: { onRetry: () => void; onHero?: boo
 
 /**
  * Card 1, on the brand gradient (Wellbeing polish 2026-12-07): the week's mood as the student's own level word with
- * its face, stress as a word, and how often they checked in. The averages are read aloud, not shown (owner rule:
- * few, simple words). The hint names the cards behind it.
+ * Poof wearing that mood (2026-12-23; mood only, stress stays a chip), stress as a word, and how often they checked
+ * in. The averages are read aloud, not shown (owner rule: few, simple words). The hint names the cards behind it.
  */
 export function WeekDeckCard({ load, onRetry, hint }: { load: TrendLoad; onRetry: () => void; hint?: ReactNode }) {
   const { language, t } = useI18n();
+  // On a very narrow phone the chips drop their icons, so both stay on one line and the card keeps the shared height.
+  const chipIcons = useWindowDimensions().width >= 360;
   const eyebrow = <Eyebrow icon="happy-outline" onHero>{t('mind.weekEyebrow')}</Eyebrow>;
   if (load.state === 'loading') return <View style={styles.card}>{eyebrow}<Loading onHero />{hint}</View>;
   if (load.state === 'error') return <View style={styles.card}>{eyebrow}<Failed onHero onRetry={onRetry} />{hint}</View>;
@@ -82,15 +84,15 @@ export function WeekDeckCard({ load, onRetry, hint }: { load: TrendLoad; onRetry
   return <View testID="mind-week" style={styles.card}>
     {eyebrow}
     <View testID="mind-week-summary" accessible accessibilityLabel={t('mind.weekA11y', { moodWord, mood: score(trend.mood), stressWord, stress: score(trend.stress), checkIns, days })} style={styles.weekMain}>
-      <View style={[styles.face, { backgroundColor: onBlue.tile }]}><Ionicons name={MOOD_ICONS[moodLevel - 1]} size={34} color={onBlue.text} /></View>
       <View style={styles.flex}>
         <Text style={[styles.small, { color: onBlue.muted }]}>{t('mind.weekMoodLabel')}</Text>
         <Text testID="mind-week-mood" numberOfLines={1} adjustsFontSizeToFit style={[styles.moodWord, { color: onBlue.text }]}>{moodWord}</Text>
       </View>
+      <View style={styles.poofRoom}><Image testID={`mind-week-poof-${moodLevel}`} source={MOOD_POOFS[moodLevel - 1]} resizeMode="contain" style={styles.poof} accessibilityIgnoresInvertColors /></View>
     </View>
     <View style={styles.chips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View testID="mind-week-stress" style={[styles.chip, { backgroundColor: onBlue.tile }]}><Ionicons name="pulse-outline" size={14} color={onBlue.text} /><Text style={[styles.chipText, { color: onBlue.text }]}>{t('mind.stressIs', { level: stressWord })}</Text></View>
-      <View testID="mind-week-count" style={[styles.chip, { backgroundColor: onBlue.tile }]}><Ionicons name="checkmark-done-outline" size={14} color={onBlue.text} /><Text style={[styles.chipText, { color: onBlue.text }]}>{checkIns} · {t('mind.daysOfSeven', { count: days })}</Text></View>
+      <View testID="mind-week-stress" style={[styles.chip, { backgroundColor: onBlue.tile }]}>{chipIcons && <Ionicons name="pulse-outline" size={14} color={onBlue.text} />}<Text style={[styles.chipText, { color: onBlue.text }]}>{t('mind.stressIs', { level: stressWord })}</Text></View>
+      <View testID="mind-week-count" style={[styles.chip, { backgroundColor: onBlue.tile }]}>{chipIcons && <Ionicons name="checkmark-done-outline" size={14} color={onBlue.text} />}<Text style={[styles.chipText, { color: onBlue.text }]}>{t('mind.daysOfSeven', { count: days })}</Text></View>
     </View>
     {comparison ? <Text testID="mind-week-comparison" style={[styles.small, { color: onBlue.text }]}>{comparison}</Text> : null}
     {hint}
@@ -166,7 +168,7 @@ export function IdeasDeckCard({ latest, onBreathe }: { latest: Pick<TrendEntry, 
 
 const styles = StyleSheet.create({
   // Every card fills the deck's standard height and spreads its parts, as on Finance and Studies.
-  card: { padding: spacing.space4, gap: spacing.space3, minHeight: STANDARD_DECK_CARD_HEIGHT, justifyContent: 'space-between' },
+  card: { padding: spacing.space4, gap: spacing.space2, minHeight: STANDARD_DECK_CARD_HEIGHT, justifyContent: 'space-between' },
   flex: { flex: 1, minWidth: 0 }, block: { gap: spacing.space1 },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   eyebrow: { ...typography.label, fontWeight: '700', letterSpacing: 1.2 },
@@ -175,10 +177,13 @@ const styles = StyleSheet.create({
   small: { ...typography.label, lineHeight: 18 },
   status: { flex: 1, minHeight: 96, justifyContent: 'center', alignItems: 'flex-start', gap: spacing.space2 },
   retry: { minHeight: 44, justifyContent: 'center' }, retryText: { ...typography.body, fontWeight: '700' },
-  weekMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4 },
-  face: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  weekMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  // Full-figure Poof on the right (owner request 2026-12-23), rising a little beside the eyebrow so the card stays
+  // the same height. Fixed points: a percentage width with an aspect ratio sized him wrongly on phone and web.
+  poofRoom: { width: 104, height: 84 },
+  poof: { position: 'absolute', right: 0, bottom: 0, width: 104, height: 97 },
   moodWord: { ...typography.display },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.space2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.space2, rowGap: spacing.space1 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, paddingVertical: 6 },
   chipText: { ...typography.label, fontWeight: '600' },
   dailyTop: { gap: spacing.space1 },

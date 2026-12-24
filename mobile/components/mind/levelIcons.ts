@@ -3,6 +3,14 @@ import { levelFromAverage } from '@/lib/wellbeingOverview';
 
 // Five different icons per row, because the check-in shows icons without words (filled = the stronger end).
 export const MOOD_ICONS = ['sad', 'sad-outline', 'remove-circle-outline', 'happy-outline', 'happy'] as const;
+/** Poof's face for each mood (owner request 2026-12-23), Very low to Very good; made by scripts/prepare-poof-moods.py. */
+export const MOOD_POOFS = [
+  require('../../assets/mascots/poof/mood-1.png'),
+  require('../../assets/mascots/poof/mood-2.png'),
+  require('../../assets/mascots/poof/mood-3.png'),
+  require('../../assets/mascots/poof/mood-4.png'),
+  require('../../assets/mascots/poof/mood-5.png'),
+] as const satisfies readonly number[];
 export const STRESS_ICONS = ['leaf', 'leaf-outline', 'pulse-outline', 'flame-outline', 'flame'] as const;
 
 /**

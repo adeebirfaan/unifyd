@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { academicFocus, completedTasks, dueDescriptor, filterTasks, taskFilterCounts, taskSubjects, minutesUntilClass, priorityGroup, priorityTasks, taskUrgency, todaySchedule, weekFocusSubjects, weekTasks } from '../lib/studiesOverview.ts';
+import { academicFocus, completedTasks, dueDescriptor, filterTasks, taskBucket, taskGroups, taskSubjects, minutesUntilClass, priorityGroup, priorityTasks, taskUrgency, todaySchedule, weekFocusSubjects, weekTasks } from '../lib/studiesOverview.ts';
 
 // Tests run with TZ=Asia/Kuala_Lumpur; "now" is Tue 13 Oct 2026, 10:00 local.
 const now = new Date(2026, 9, 13, 10, 0);
@@ -106,7 +106,7 @@ test('focus by subject this week only, most time first', () => {
   assert.deepEqual(weekFocusSubjects(rows, now), [{ label: 'Maths', seconds: 1500 }, { label: null, seconds: 1200 }]);
 });
 
-test('all tasks filters: time chips show open tasks only, subjects any status, search on every word', () => {
+test('all tasks filters: due and subject combine, subjects any status, search on every word', () => {
   const tasks = [
     task('late', { deadline: at(12, 8), subject: 'Maths' }),
     task('today', { deadline: at(13, 17), subject: 'Physics', description: 'Lab réport' }),
@@ -115,13 +115,31 @@ test('all tasks filters: time chips show open tasks only, subjects any status, s
     task('done', { status: 'completed', completed_at: at(12), deadline: at(13, 18), subject: 'Physics' }),
   ];
   const ids = (filter, query = '') => filterTasks(tasks, filter, query, now).map((item) => item.id);
-  assert.deepEqual(ids({ kind: 'overdue' }), ['late']);
-  assert.deepEqual(ids({ kind: 'today' }), ['today']);
-  assert.deepEqual(ids({ kind: 'week' }), ['today', 'soon']);
-  assert.deepEqual(ids({ kind: 'subject', subject: 'Maths' }), ['late', 'soon', 'far']);
-  assert.deepEqual(ids({ kind: 'subject', subject: 'Physics' }), ['today', 'done']);
-  assert.deepEqual(ids({ kind: 'all' }, 'LAB report'), ['today']);
-  assert.deepEqual(ids({ kind: 'all' }, 'maths soon'), ['soon']);
-  assert.deepEqual(taskFilterCounts(tasks, now), { overdue: 1, today: 1, week: 2 });
+  assert.deepEqual(ids({ due: 'overdue', subject: null }), ['late']);
+  assert.deepEqual(ids({ due: 'today', subject: null }), ['today']);
+  assert.deepEqual(ids({ due: 'week', subject: null }), ['soon']);
+  assert.deepEqual(ids({ due: null, subject: 'Maths' }), ['late', 'soon', 'far']);
+  assert.deepEqual(ids({ due: null, subject: 'Physics' }), ['today', 'done']);
+  assert.deepEqual(ids({ due: null, subject: null }, 'LAB report'), ['today']);
+  assert.deepEqual(ids({ due: null, subject: null }, 'maths soon'), ['soon']);
+  assert.deepEqual(ids({ due: 'later', subject: 'Maths' }), ['far']);
+  assert.deepEqual(ids({ due: 'done', subject: 'Maths' }), []);
+  assert.deepEqual(ids({ due: 'week', subject: 'Maths' }, 'far'), []);
   assert.deepEqual(taskSubjects(tasks), ['Maths', 'Physics']);
+});
+
+test('all tasks groups: by due time, empty ones left out, Later and Completed folded unless nothing is more urgent', () => {
+  // now is 13 Oct: the 7th day from today is 20 Oct (last minute still "week"), and 21 Oct is "later".
+  assert.equal(taskBucket(task('a', { deadline: at(20, 23, 59) }), now), 'week');
+  assert.equal(taskBucket(task('b', { deadline: at(21, 0, 0) }), now), 'later');
+  assert.equal(taskBucket(task('c', { deadline: '' }), now), 'later');
+  assert.equal(taskBucket(task('d', { deadline: at(1), status: 'completed' }), now), 'done');
+  const later = task('later', { deadline: at(25) });
+  const done = task('done', { status: 'completed', completed_at: at(12) });
+  const view = (tasks) => taskGroups(tasks, now).map((group) => [group.key, group.tasks.map((item) => item.id), group.defaultOpen]);
+  assert.deepEqual(view([done, later, task('soon', { deadline: at(16) }), task('today', { deadline: at(13, 17) }), task('late', { deadline: at(12) })]),
+    [['overdue', ['late'], true], ['today', ['today'], true], ['week', ['soon'], true], ['later', ['later'], false], ['done', ['done'], false]]);
+  assert.deepEqual(view([done, later]), [['later', ['later'], true], ['done', ['done'], false]]);
+  assert.deepEqual(view([done]), [['done', ['done'], true]]);
+  assert.deepEqual(view([]), []);
 });

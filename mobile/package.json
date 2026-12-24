@@ -49,6 +49,7 @@
   },
   "scripts": {
     "start": "expo start",
+    "demo": "node --no-warnings --env-file=.env --env-file=.env.test scripts/demo-data.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",

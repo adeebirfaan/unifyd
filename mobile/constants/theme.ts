@@ -41,7 +41,7 @@ export const priorityPalette = {
 export const breathingScene = {
   skyTop: '#CFE5FF', skyMiddle: '#E2EFFF', skyBottom: '#F0F7FF',
   cloud: '#FFFFFF',
-  sunCore: '#FFE7A3', sunRay: '#FFD56B', sunGlow: '#FFF3CF', ringTrack: 'rgba(255,255,255,0.7)',
+  sunCore: '#FFE7A3', sunRay: '#FFD56B', sunGlow: '#FFF3CF',
   hillBack: '#CDEBD4', hillMiddle: '#B3E1BF', hillFront: '#9AD6AB',
   grass: '#5DBB7A', stem: '#4FAE6C', petal: '#FFFFFF', flowerCentre: '#FFCF4A',
 } as const;

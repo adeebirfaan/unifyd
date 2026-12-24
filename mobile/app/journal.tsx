@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { FilterPanel } from '@/components/FilterPanel';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { CheckInHistory } from '@/components/mind/CheckInHistory';
@@ -31,7 +32,7 @@ const PAGE = 30;
 
 /**
  * Journal (2026-12-08, owner decision): the student's private diary, opened from the Wellbeing Journal tile. Two tabs:
- * Journal (entries grouped by day, newest first, with category chips) and Check-ins (the former /mood-history page).
+ * Journal (entries grouped by day, newest first, with a category filter button) and Check-ins (the former /mood-history page).
  * Entries never go to Poof AI or the weekly summary. The back button stays fixed above the scrolling list.
  */
 export default function JournalScreen() {
@@ -44,6 +45,9 @@ export default function JournalScreen() {
   const { tab: tabParam, result } = useLocalSearchParams<{ tab?: string; result?: string }>();
   const [tab, setTab] = useState<Tab>(tabParam === 'checkins' ? 'checkins' : 'journal');
   const [category, setCategory] = useState<JournalCategory | null>(null);
+  // The choice in the open filter panel; it applies with "Show entries".
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draft, setDraft] = useState<JournalCategory | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [hasMore, setHasMore] = useState(false);
@@ -133,16 +137,21 @@ export default function JournalScreen() {
           </View>
           <JournalSticker id="poof-happy" size={88} />
         </LinearGradient>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
-          {([null, ...JOURNAL_CATEGORIES] as const).map((option) => {
-            const selected = category === option;
-            return <Pressable key={option ?? 'all'} testID={`journal-filter-${option ?? 'all'}`} accessibilityRole="button" accessibilityState={{ selected }} aria-pressed={selected} onPress={() => setCategory(option)}
-              style={({ pressed }) => [styles.chip, { backgroundColor: selected ? tokens.brandBlue : tokens.cardBackground, borderColor: selected ? tokens.brandBlue : tokens.border }, pressed && styles.pressed]}>
-              {option && <Ionicons name={JOURNAL_CATEGORY_ICON[option]} size={14} color={selected ? colors.white : JOURNAL_CATEGORY_COLOUR[option]} />}
-              <Text style={[styles.chipText, { color: selected ? colors.white : tokens.cardText }]}>{option ? t(`journal.cat.${option}`) : t('journal.filterAll')}</Text>
-            </Pressable>;
-          })}
-        </ScrollView>
+        {/* The filter button (2026-12-23, as in All expenses): shown once there is something to narrow. */}
+        {(category || entries.length > 0) ? <View style={styles.filterRow}>
+          <Text accessibilityRole="header" style={[styles.entriesTitle, { color: tokens.screenText }]}>{t('journal.entries')}</Text>
+          <Pressable testID="journal-filter" accessibilityRole="button" accessibilityLabel={category ? `${t('journal.filterOpen')}, ${t(`journal.cat.${category}`)}` : t('journal.filterOpen')}
+            onPress={() => { setDraft(category); setFilterOpen(true); }}
+            style={({ pressed }) => [styles.filterButton, { backgroundColor: tokens.cardBackground, borderColor: category ? tokens.brandCyan : tokens.border }, pressed && styles.pressed]}>
+            <Ionicons name="options-outline" size={20} color={category ? tokens.brandCyan : tokens.cardText} />
+            {category && <View testID="journal-filter-dot" style={[styles.dot, { backgroundColor: tokens.brandBlue, borderColor: tokens.cardBackground }]} />}
+          </Pressable>
+        </View> : <View style={styles.filterGap} />}
+        {category && <Pressable testID="journal-tag" accessibilityRole="button" accessibilityLabel={t('studies.filterRemove', { name: t(`journal.cat.${category}`) })} hitSlop={4} onPress={() => setCategory(null)}
+          style={({ pressed }) => [styles.tag, { backgroundColor: `${tokens.brandBlue}1A` }, pressed && styles.pressed]}>
+          <Text numberOfLines={1} style={[styles.tagText, { color: tokens.screenText }]}>{t(`journal.cat.${category}`)}</Text>
+          <Ionicons name="close" size={16} color={tokens.screenText} />
+        </Pressable>}
       </View>}
       ListEmptyComponent={loadState === 'loading'
         ? <View style={stateCard}><ActivityIndicator size="large" color={tokens.pageAccent} /><Text style={[styles.body, { color: tokens.cardMutedText }]}>{t('journal.loading')}</Text></View>
@@ -179,6 +188,16 @@ export default function JournalScreen() {
         </View>
       </View>}
     />}
+    {/* A Modal here (this is a page, not a sheet), so Android back closes the panel first. Every category is offered:
+        older entries load in pages, so the ones in use are not all known, and there is no count for the same reason. */}
+    <Modal visible={filterOpen} transparent animationType="fade" onRequestClose={() => setFilterOpen(false)}>
+      <FilterPanel idPrefix="journal" bottom={insets.bottom} onClose={() => setFilterOpen(false)} onClear={() => setDraft(null)}
+        onApply={() => { setCategory(draft); setFilterOpen(false); }} applyLabel={t('journal.filterShow')}
+        groups={[{ label: t('journal.category'), options: [
+          { id: 'filter-all', label: t('journal.filterAll'), selected: draft === null, onPress: () => setDraft(null) },
+          ...JOURNAL_CATEGORIES.map((id) => ({ id: `filter-${id}`, label: t(`journal.cat.${id}`), selected: draft === id, onPress: () => setDraft(id), icon: { name: JOURNAL_CATEGORY_ICON[id], color: JOURNAL_CATEGORY_COLOUR[id] } })),
+        ] }]} />
+    </Modal>
     <FinanceToast testID="journal-toast" toast={toast} onDone={() => setToast(null)} />
   </View>;
 }
@@ -196,10 +215,13 @@ const styles = StyleSheet.create({
   heroTitle: { ...typography.sectionTitle, color: colors.white }, heroBody: { ...typography.label, color: colors.white, opacity: 0.92 },
   heroButton: { marginTop: spacing.space3, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space2, paddingHorizontal: spacing.space4, borderRadius: radius.radiusFull, backgroundColor: colors.white },
   heroButtonText: { ...typography.body, fontWeight: '700', color: colors.brandBlue },
-  chipScroll: { marginHorizontal: -spacing.space6, marginTop: spacing.space4, marginBottom: spacing.space4 },
-  chips: { gap: spacing.space2, paddingHorizontal: spacing.space6 },
-  chip: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
-  chipText: { ...typography.label, fontWeight: '600' },
+  filterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.space5, marginBottom: spacing.space3 },
+  filterGap: { height: spacing.space4 },
+  entriesTitle: { ...typography.sectionTitle },
+  filterButton: { width: 44, height: 44, borderRadius: radius.radiusFull, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: radius.radiusFull, borderWidth: 2 },
+  tag: { alignSelf: 'flex-start', minHeight: 36, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, marginBottom: spacing.space3 },
+  tagText: { ...typography.label, fontWeight: '600', flexShrink: 1 },
   body: { ...typography.body, lineHeight: 23 },
   stateCard: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },
   group: { marginBottom: spacing.space4, gap: spacing.space2 },

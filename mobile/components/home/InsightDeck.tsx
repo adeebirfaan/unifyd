@@ -25,9 +25,10 @@ export type InsightDeckCard = {
 };
 
 // One card height for every module's deck (Wallet, Studies, Mind), so the pages look the same (owner request 2026-11-15).
-// It fits the fullest Studies card (Academic focus with tasks) at normal text size; a card only grows past it when
-// large system text needs more room, so nothing is ever cut off.
-export const STANDARD_DECK_CARD_HEIGHT = 272;
+// It fits the fullest card of all three modules at normal text size (296 since 2026-12-23: at 272 Finance and Wellbeing
+// outgrew it and no longer matched Studies); a card only grows past it when large system text needs more room, so
+// nothing is ever cut off. A card that gains content must still fit here.
+export const STANDARD_DECK_CARD_HEIGHT = 296;
 
 /**
  * A page's insight cards (Wallet's Finance cards, the Studies cards) in the same stacked, swipeable deck as Home

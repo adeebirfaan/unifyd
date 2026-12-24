@@ -518,7 +518,7 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await addExpense(page, `${runPrefix} Budget Food`, '30.00', 'Food');
     await addExpense(page, `${runPrefix} Budget Transport`, '20.00', 'Transport');
     await expect(visibleTestId(page, 'budget-amount')).toHaveText('RM 500.00');
-    await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 50.00');
+    await expect(visibleTestId(page, 'budget-spent')).toHaveText('−RM 50.00');
     await expect(visibleTestId(page, 'budget-remaining')).toContainText('RM 450.00');
     // The share used is read with the bar (2026-12-22: the card shows three figures; the % is on the Budget page).
     await expect(visibleTestId(page, 'budget-pace')).toHaveAttribute('aria-label', /^10% of the budget used/);
@@ -539,7 +539,7 @@ test('current monthly and weekly budgets use only their period expenses', async 
       const outsideWeek = await client.from('expenses').insert({ user_id: userId, title: `${runPrefix} Earlier this month`, amount: 9, category: 'other', expense_date: dates.monthStart, notes: null });
       if (outsideWeek.error) throw new Error('Could not create the outside-week E2E expense.');
       await page.reload();
-      await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 59.00');
+      await expect(visibleTestId(page, 'budget-spent')).toHaveText('−RM 59.00');
       await expect(visibleTestId(page, 'budget-category-other')).toContainText('RM 9.00');
     }
 
@@ -556,20 +556,20 @@ test('current monthly and weekly budgets use only their period expenses', async 
     await expect(page.getByTestId('budget-overlay-success')).toContainText('Weekly budget');
     await page.getByRole('button', { name: 'Tap anywhere to continue' }).click();
     await expect(visibleTestId(page, 'budget-amount')).toHaveText('RM 75.00');
-    await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 50.00');
+    await expect(visibleTestId(page, 'budget-spent')).toHaveText('−RM 50.00');
     await expect(visibleTestId(page, 'budget-remaining')).toContainText('RM 25.00');
     await addExpense(page, `${runPrefix} Budget Personal`, '30.00', 'Personal');
-    await expect(visibleTestId(page, 'budget-spent')).toHaveText('RM 80.00');
-    await expect(visibleTestId(page, 'budget-overspent')).toContainText('Over budget');
+    await expect(visibleTestId(page, 'budget-spent')).toHaveText('−RM 80.00');
+    await expect(visibleTestId(page, 'budget-overspent')).toContainText('over budget');
     await expect(visibleTestId(page, 'budget-overspent')).toContainText('RM 5.00');
-    // Over budget is written as the card's label, never colour alone, and the budget chip reads "Adjust".
+    // Over budget is written beside the amount, never colour alone, and the budget chip reads "Adjust".
     await expect(visibleTestId(page, 'budget-manage')).toContainText('Adjust');
     await expect(visibleTestId(page, 'budget-summary').getByText('Remaining', { exact: true })).toHaveCount(0);
     await expect(visibleTestId(page, 'budget-pace')).toHaveAttribute('aria-label', /^106\.7% of the budget used/);
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
     await expect(visibleTestId(page, 'budget-amount')).toHaveText('RM 500.00');
-    await expect(visibleTestId(page, 'budget-spent')).toHaveText(dates.monthStart < dates.weekStart ? 'RM 89.00' : 'RM 80.00');
+    await expect(visibleTestId(page, 'budget-spent')).toHaveText(dates.monthStart < dates.weekStart ? '−RM 89.00' : '−RM 80.00');
     await expect(visibleTestId(page, 'budget-category-personal')).toContainText('RM 30.00');
   } finally {
     try {

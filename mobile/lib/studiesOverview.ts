@@ -180,45 +180,50 @@ export function weekFocusSubjects(records: readonly FocusRecord[], now: Date): {
     .sort((a, b) => b.seconds - a.seconds || Number(a.label === null) - Number(b.label === null) || (a.label ?? '').localeCompare(b.label ?? ''));
 }
 
-// ---- All tasks sheet filters (2026-12-06) ----
+// ---- All tasks sheet groups and filters (2026-12-06; folded groups and combined filter 2026-12-23) ----
 
-export type TaskFilter = { kind: 'all' } | { kind: 'overdue' } | { kind: 'today' } | { kind: 'week' } | { kind: 'subject'; subject: string };
+/** The All tasks groups, in display order. "week" is after today, within the next 7 days; "later" includes undated tasks. */
+export const TASK_BUCKETS = ['overdue', 'today', 'week', 'later', 'done'] as const;
+export type TaskBucket = (typeof TASK_BUCKETS)[number];
 
-/** Whether an open task is due from now through the next 7 days (today included, overdue not). */
-const dueWithinWeek = (task: TaskRecord, now: Date) => {
+export function taskBucket(task: Pick<TaskRecord, 'deadline' | 'priority' | 'status'>, now: Date): TaskBucket {
+  if (!isOpen(task)) return 'done';
+  const group = priorityGroup(task, now);
+  if (group === 'overdue' || group === 'today') return group;
   const time = deadlineTime(task);
-  return time !== null && time >= now.getTime() && time < addDays(now, 8).getTime();
-};
+  return time !== null && time < addDays(now, 8).getTime() ? 'week' : 'later';
+}
+
+export type TaskGroup<T> = { key: TaskBucket; tasks: T[]; defaultOpen: boolean };
 
 /**
- * The All tasks sheet's chips and search. Time chips (overdue, today, next 7 days) show open tasks only; a subject chip
- * shows that subject's tasks of any status. Search needs every word somewhere in the title, subject or description
- * (case- and accent-insensitive), together with the chip.
+ * Tasks by due time, leaving out empty groups. Open tasks keep the Priority tasks order inside a group; Completed is most
+ * recent first. Later and Completed start folded, unless nothing more urgent is listed: then the first group opens.
+ */
+export function taskGroups<T extends TaskRecord>(tasks: readonly T[], now: Date): TaskGroup<T>[] {
+  const ordered = [...priorityTasks(tasks, now), ...completedTasks(tasks)];
+  const groups = TASK_BUCKETS.map((key) => ({ key, tasks: ordered.filter((task) => taskBucket(task, now) === key) })).filter((group) => group.tasks.length > 0);
+  return groups.map((group, index) => ({ ...group, defaultOpen: index === 0 || (group.key !== 'later' && group.key !== 'done') }));
+}
+
+/** One group and one subject at most; both must match. */
+export type TaskFilter = { due: TaskBucket | null; subject: string | null };
+export const NO_TASK_FILTER: TaskFilter = { due: null, subject: null };
+
+/**
+ * The All tasks sheet's filter and search. Search needs every word somewhere in the title, subject or description
+ * (case- and accent-insensitive), together with the filter.
  */
 export function filterTasks<T extends TaskRecord>(tasks: readonly T[], filter: TaskFilter, query: string, now: Date): T[] {
-  const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   return tasks.filter((task) => {
-    switch (filter.kind) {
-      case 'overdue': if (!isOpen(task) || priorityGroup(task, now) !== 'overdue') return false; break;
-      case 'today': if (!isOpen(task) || priorityGroup(task, now) !== 'today') return false; break;
-      case 'week': if (!isOpen(task) || !dueWithinWeek(task, now)) return false; break;
-      case 'subject': if (task.subject.trim() !== filter.subject) return false; break;
-      case 'all': break;
-    }
+    if (filter.due !== null && taskBucket(task, now) !== filter.due) return false;
+    if (filter.subject !== null && task.subject.trim() !== filter.subject) return false;
     if (!words.length) return true;
     const text = fold(`${task.title} ${task.subject} ${task.description ?? ''}`);
     return words.every((word) => text.includes(word));
   });
-}
-
-/** How many tasks each time chip would show, so empty chips can be left out. */
-export function taskFilterCounts(tasks: readonly TaskRecord[], now: Date): { overdue: number; today: number; week: number } {
-  return {
-    overdue: filterTasks(tasks, { kind: 'overdue' }, '', now).length,
-    today: filterTasks(tasks, { kind: 'today' }, '', now).length,
-    week: filterTasks(tasks, { kind: 'week' }, '', now).length,
-  };
 }
 
 /** The subjects the student's tasks use (trimmed, non-empty), most tasks first, then by name. */

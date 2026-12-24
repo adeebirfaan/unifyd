@@ -102,7 +102,7 @@ export function SpendingBreakdownCard({ period, spentCents, categories, previous
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space4, gap: spacing.space3 },
   // In the deck the card fills the standard height and spreads its parts.
-  embedded: { padding: spacing.space4, gap: spacing.space3, minHeight: STANDARD_DECK_CARD_HEIGHT },
+  embedded: { padding: spacing.space4, gap: spacing.space2, minHeight: STANDARD_DECK_CARD_HEIGHT },
   emptyCard: { justifyContent: 'space-between' },
   header: { gap: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   compare: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
   flex: { flex: 1 }, flexShrink: { flexShrink: 1 }, small: { ...typography.label },
   // The rows take the card's spare height and spread evenly, so there is no empty band between the total and the bars.
-  rows: { flexGrow: 1, justifyContent: 'space-evenly', gap: spacing.space3 },
+  rows: { flexGrow: 1, justifyContent: 'space-evenly', gap: spacing.space2 },
   row: { gap: 6 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   name: { ...typography.label, fontWeight: '600' },

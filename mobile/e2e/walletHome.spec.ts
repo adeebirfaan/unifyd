@@ -14,7 +14,7 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
 const iso = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 type Data = {
-  expenses?: { amount: number; category: string; title?: string; daysAgo?: number }[];
+  expenses?: { amount: number; category: string; title?: string; daysAgo?: number; note?: string }[];
   budget?: number | null;
   renewals?: { name: string; days: number }[];
   owed?: number;
@@ -25,7 +25,7 @@ type Data = {
 async function mockWallet(page: Page, data: Data) {
   const expenses = (data.expenses ?? []).map((expense, index) => ({
     id: `00000000-0000-4000-9400-${String(index + 1).padStart(12, '0')}`, title: expense.title ?? `Mock ${index + 1}`, amount: expense.amount,
-    category: expense.category, expense_date: iso(-(expense.daysAgo ?? 0)), notes: null, created_at: new Date(Date.now() - index * 1000).toISOString(),
+    category: expense.category, expense_date: iso(-(expense.daysAgo ?? 0)), notes: expense.note ?? null, created_at: new Date(Date.now() - index * 1000).toISOString(),
   }));
   await page.route('**/rest/v1/expenses?*', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -75,14 +75,17 @@ const sample: Data = {
 test('sections appear in priority order with real figures, and recent expenses start on the first screen', async ({ page }) => {
   await mockWallet(page, sample);
   await openWallet(page);
-  // Overview (2026-12-22): three things only: available (largest), the bar (its % read aloud), two labelled columns Spent / Per day left, and the budget amount on the Budget button.
-  await expect(visible(page, 'budget-remaining')).toContainText('Available this month');
-  await expect(visible(page, 'budget-remaining')).toContainText('RM 411.00');
+  // Overview (2026-12-22): three things only: what is left (largest) with the amount a day, the bar (its % read aloud), and spent (a minus amount) against the Budget button. One word each since 2026-12-23.
+  await expect(visible(page, 'budget-remaining')).toHaveText(/^RM 411\.00left/);
+  await expect(visible(page, 'budget-remaining').getByLabel('Available this month, RM 411.00')).toBeVisible();
   await expect(visible(page, 'budget-amount')).toHaveText('RM 500.00');
-  await expect(visible(page, 'budget-spent')).toHaveText('RM 89.00');
+  await expect(visible(page, 'budget-spent')).toHaveText('−RM 89.00');
+  await expect(visible(page, 'budget-spent')).toHaveAttribute('aria-label', 'Spent, RM 89.00');
   await expect(visible(page, 'budget-pace')).toHaveAttribute('aria-label', /^17\.8% of the budget used, day \d+ of \d+$/);
+  await expect(visible(page, 'budget-pace-fill')).toHaveCSS('background-color', 'rgb(22, 163, 74)');
   await expect(visible(page, 'budget-per-day')).toBeVisible();
-  for (const label of ['Spent', 'Per day left']) await expect(visible(page, 'budget-summary')).toContainText(label);
+  await expect(visible(page, 'budget-remaining')).toContainText('a day');
+  for (const label of ['Available', 'Spent', 'Per day left']) await expect(visible(page, 'budget-summary')).not.toContainText(label);
   await expect(visible(page, 'budget-manage')).toContainText('RM 500.00');
   await expect(visible(page, 'budget-used')).toHaveCount(0);
   await expect(visible(page, 'budget-daily-average')).toHaveCount(0);
@@ -219,17 +222,19 @@ test('no budget and no expenses show compact empty states', async ({ page }) => 
 test('near and over budget are written out on the card, and "Adjust" opens Manage budget', async ({ page }) => {
   await mockWallet(page, { budget: 100, expenses: [{ amount: 85, category: 'food' }] });
   await openWallet(page);
-  // Near the limit the label itself says so (no separate tag beside the amount).
+  // Near the limit it is written in words under the amount.
   await expect(visible(page, 'budget-status')).toContainText('Almost used up');
-  await expect(visible(page, 'budget-remaining')).not.toContainText('Available this month');
+  await expect(visible(page, 'budget-pace-fill')).toHaveCSS('background-color', 'rgb(245, 158, 11)');
+  await expect(visible(page, 'budget-remaining')).toContainText('RM 15.00left');
   await expect(visible(page, 'budget-manage')).toContainText('Budget');
 
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await mockWallet(page, { budget: 75, expenses: [{ amount: 80, category: 'food' }], owed: 12 });
   await page.reload();
-  await expect(visible(page, 'budget-overspent')).toContainText('Over budget');
+  await expect(visible(page, 'budget-overspent')).toContainText('over budget');
   await expect(visible(page, 'budget-overspent')).toContainText('RM 5.00');
   await expect(visible(page, 'budget-pace')).toHaveAttribute('aria-label', /^106\.7% of the budget used/);
+  await expect(visible(page, 'budget-pace-fill')).toHaveCSS('background-color', 'rgb(220, 38, 38)');
   // Nothing per day is left when over, so that figure is left out rather than shown as zero.
   await expect(visible(page, 'budget-per-day')).toHaveCount(0);
   await expect(visible(page, 'budget-manage')).toContainText('Adjust');
@@ -326,16 +331,33 @@ test('more than three expenses: the home shows three and "See all 8 expenses" op
   // The all-time total lives here now.
   await expect(sheet.getByTestId('all-expenses-count')).toHaveText('8 expenses recorded · RM 108.00');
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(8);
-  // Category chips: only the categories in use; one narrows the list and shows its total.
-  await expect(sheet.getByRole('radio')).toHaveCount(3);
-  await sheet.getByRole('radio', { name: 'Transport' }).click();
+  // The filter button (2026-12-23, as in All tasks): no choices on the page itself until it is opened.
+  await expect(sheet.getByRole('radio')).toHaveCount(0);
+  // The sheet keeps one height whatever the list holds (2026-12-23); only the list inside scrolls.
+  const fullHeight = (await sheet.boundingBox())!.height;
+  expect(fullHeight, 'nearly the full screen').toBeGreaterThan(page.viewportSize()!.height * 0.85);
+  await sheet.getByRole('button', { name: 'Filter expenses' }).click();
+  const panel = sheet.getByTestId('all-expenses-filter-panel');
+  // Only the categories in use, plus "All categories". Closing the panel drops the choice.
+  await expect(panel.getByRole('radio')).toHaveCount(3);
+  await panel.getByRole('radio', { name: 'Transport' }).click();
+  await panel.getByRole('button', { name: 'Close filter' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(sheet.getByTestId('all-expenses-count')).toHaveText('8 expenses recorded · RM 108.00');
+  await sheet.getByRole('button', { name: 'Filter expenses' }).click();
+  await expect(panel.getByRole('radio', { name: 'All categories' })).toHaveAttribute('aria-checked', 'true');
+  await panel.getByRole('radio', { name: 'Transport' }).click();
+  await panel.getByRole('button', { name: 'Show 4 expenses' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Filter expenses, Transport' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(4);
   await expect(sheet.getByTestId('all-expenses-count')).toHaveText('4 expenses recorded · RM 56.00');
-  // Search narrows by title, together with the chip; no match says so; clearing brings every row back.
+  // Search narrows by title, together with the filter; no match says so; clearing brings every row back.
   const search = sheet.getByRole('textbox', { name: 'Search expenses by title or note' });
   await search.fill('recent 3');
   await expect(sheet.getByTestId('all-expenses-empty')).toHaveText('No expenses match “recent 3”.');
-  await sheet.getByRole('radio', { name: 'All' }).click();
+  expect((await sheet.boundingBox())!.height, 'same height with an empty list').toBeCloseTo(fullHeight, 0);
+  await sheet.getByRole('button', { name: 'Remove filter: Transport' }).click();
   await expect(sheet.getByRole('button', { name: /^Open details for Recent / })).toHaveCount(1);
   await expect(sheet.getByTestId('all-expenses-count')).toHaveText('1 expense recorded · RM 12.00');
   await sheet.getByRole('button', { name: 'Clear search' }).click();
@@ -439,19 +461,22 @@ test('the history sheet follows a downward touch drag: a short drag settles back
 test('the preview shows short dates with no day headers; the full-history sheet groups by day with day totals', async ({ page }) => {
   // One today, one yesterday, then three days ago; newest first, as the history query returns them.
   const days = [0, 1, 3, 3, 3, 3, 3];
-  await mockWallet(page, { budget: 500, expenses: days.map((daysAgo, index) => ({ amount: 10 + index, category: 'food', title: `Day ${index + 1}`, daysAgo })) });
+  await mockWallet(page, { budget: 500, expenses: days.map((daysAgo, index) => ({ amount: 10 + index, category: 'food', title: `Day ${index + 1}`, daysAgo, note: index === 1 ? 'Lunch with Amir' : undefined })) });
   await openWallet(page);
   const today = iso(0); const yesterday = iso(-1); const older = iso(-3);
   const headers = page.locator('[data-testid^="expense-day-"]:not([data-testid^="expense-day-total-"])').filter({ visible: true });
 
-  // Preview (2026-12-22): three rows, no day headers; each row says its own short date.
+  // Preview (2026-12-22): three rows, no day headers; each row says only its short date (the icon shows the category).
   const rows = visible(page, 'recent-expense');
   await expect(rows).toHaveCount(3);
   await expect(headers).toHaveCount(0);
-  await expect(rows.nth(0)).toContainText('Food · Today');
-  await expect(rows.nth(1)).toContainText('Food · Yesterday');
+  await expect(rows.nth(0)).toContainText('Today');
+  await expect(rows.nth(0)).not.toContainText('Food');
+  await expect(rows.nth(0)).toContainText('RM 10.00');
+  await expect(rows.nth(1)).toContainText('Yesterday');
+  await expect(rows.nth(1)).not.toContainText('Lunch with Amir');
   const short = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', ...(older.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${older}T00:00:00Z`));
-  await expect(rows.nth(2)).toContainText(`Food · ${short}`);
+  await expect(rows.nth(2)).toContainText(short);
   await expect(visible(page, 'view-all-expenses')).toContainText('See all 7 expenses');
   // A4 (2026-12-22): the icon sits in a soft circle of the Food colour (Light #EA580C or the shade #FDBA74), not the old grey square.
   const iconCircle = await rows.nth(0).locator('div').first().evaluate((el) => {
@@ -473,10 +498,11 @@ test('the preview shows short dates with no day headers; the full-history sheet 
   }
   const formatted = new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${older}T00:00:00Z`));
   await expect(sheet.getByTestId(`expense-day-${older}`)).toContainText(formatted);
-  // Day headers give the date, so sheet rows say only the category (or the note).
+  // Day headers give the date, so sheet rows say the category, plus the note when there is one.
   const sheetRow = sheet.getByRole('button', { name: /^Open details for Day 1\./ });
   await expect(sheetRow).toContainText('Food');
   await expect(sheetRow).not.toContainText('·');
+  await expect(sheet.getByRole('button', { name: /^Open details for Day 2\./ })).toContainText('Food · Lunch with Amir');
   // Rows keep their behaviour.
   await sheet.getByRole('button', { name: /^Open details for Day 7\./ }).click();
   await expect(page).toHaveURL(/\/expense-detail/);

@@ -199,6 +199,7 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   // The week shows words; the averages are read aloud only (Wellbeing polish).
   await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Low, average 2.0 out of 5. Stress Very heavy, average 5.0 out of 5. 1 check-in on 1 of 7 days.');
   await expect(page.getByTestId('mind-week-mood')).toHaveText('Low');
+  await expect(page.getByTestId('mind-week-poof-2')).toBeVisible();
   await expect(page.getByTestId('mind-week-comparison')).toHaveCount(0);
 
   stage = 'populated';
@@ -206,10 +207,17 @@ test('recent trends show only dated owned check-ins and keep notes out of summar
   await page.getByRole('tab', { name: 'Wellbeing' }).click();
   await expect(page.getByTestId('mind-week-summary')).toHaveAttribute('aria-label', 'This week: mood Good, average 3.7 out of 5. Stress Moderate, average 3.0 out of 5. 3 check-ins on 2 of 7 days.');
   await expect(page.getByTestId('mind-week-mood')).toHaveText('Good');
+  const poof = page.getByTestId('mind-week-poof-4');
+  await expect(poof).toBeVisible();
+  const [poofBox, weekBox] = [(await poof.boundingBox())!, (await week.boundingBox())!];
+  expect(Math.round(poofBox.width)).toBe(104);
+  expect(Math.round(poofBox.height)).toBe(97);
+  expect(poofBox.y).toBeGreaterThanOrEqual(weekBox.y);
+  expect(poofBox.x + poofBox.width).toBeLessThanOrEqual(weekBox.x + weekBox.width);
   await expect(page.getByTestId('mind-week-stress').getByText('Stress: Moderate', { exact: true })).toBeVisible();
   await expect(page.getByTestId('mind-daily-legend')).toContainText('Mood');
   await expect(page.getByTestId('mind-daily-legend')).toContainText('Stress (taller = heavier)');
-  await expect(page.getByTestId('mind-week-count').getByText('3 check-ins · 2 of 7 days', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('mind-week-count').getByText('2 of 7 days', { exact: true })).toBeVisible();
   await expect(page.getByTestId('mind-week-comparison')).toHaveText('Mood is higher. Stress is lower.');
   await expect(daily.getByTestId('mind-trend-day-6')).toHaveAttribute('aria-label', /average mood 3\.0 out of 5; average stress 4\.0 out of 5/);
   await expect(daily.getByTestId('mind-trend-day-5')).toHaveAttribute('aria-label', /no check-ins/);

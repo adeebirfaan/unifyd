@@ -60,6 +60,16 @@ export function whatsAppNumber(phone: string): string {
 /** Opens a WhatsApp chat with the message filled in; the student still presses Send. */
 export const whatsAppUrl = (contact: Pick<TrustedContact, 'phone'>, message: string) => `https://wa.me/${whatsAppNumber(contact.phone)}?text=${encodeURIComponent(message)}`;
 
+/** A Google Maps link to one point (no API key). Five decimals is about one metre. */
+export const mapUrl = (latitude: number, longitude: number) => `https://www.google.com/maps/search/?api=1&query=${latitude.toFixed(5)}%2C${longitude.toFixed(5)}`;
+
+/** How close a reading is, always rounded up so it never promises too much: "20 m", "1.5 km". Null when the phone gives no figure. */
+export function areaLabel(metres: number | null | undefined): string | null {
+  if (typeof metres !== 'number' || !Number.isFinite(metres) || metres <= 0) return null;
+  const rounded = Math.ceil(metres / 10) * 10;
+  return rounded < 1000 ? `${rounded} m` : `${Math.ceil(metres / 100) / 10} km`;
+}
+
 /** Reads the saved list; anything broken or extra is dropped, so a bad entry can never stop the help screen from showing. */
 export function parseTrustedContacts(raw: string | null): TrustedContact[] {
   if (!raw) return [];

@@ -13,7 +13,7 @@ async function signInToWellbeing(page: Page, sent: string[]) {
     const url = request.url();
     // Only data requests count (Supabase or the app's API); the screen's own code bundle has "trusted" in its name.
     const dataRequest = url.includes('/rest/v1/') || url.includes('/api/') || url.includes('/functions/v1/');
-    if (/012-?345|Mak|Ibu|0111111111/.test(body) || (dataRequest && /trusted/i.test(url))) sent.push(url);
+    if (/012-?345|Mak|Ibu|0111111111|3\.543|103\.42/.test(body) || (dataRequest && /trusted/i.test(url))) sent.push(url);
   });
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
@@ -163,6 +163,27 @@ test('I need help: a ready message to one of My people, opened in WhatsApp and n
   await button.click();
   await expect(sheet.getByRole('radio', { name: 'Mak, Mother' })).toHaveAttribute('aria-checked', 'true');
   await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Mak, I need some help. Can you call me?');
+
+  // Location starts off; turned on, it adds how close, the time and a map link to this message only.
+  const toggle = sheet.getByRole('switch', { name: 'Include my location' });
+  await expect(toggle).not.toBeChecked();
+  await page.context().setGeolocation({ latitude: 3.54321, longitude: 103.4289, accuracy: 18 });
+  await page.context().grantPermissions(['geolocation']);
+  await toggle.click();
+  await expect(sheet.getByTestId('need-help-location-status')).toHaveText('Found, within about 20 m');
+  await expect(sheet.getByTestId('need-help-message')).toContainText(/I'm around here \(within about 20 m, \d{1,2}:\d{2}.*\):/);
+  await expect(sheet.getByTestId('need-help-link')).toBeVisible();
+  await sheet.getByTestId('need-help-whatsapp').click();
+  await expect.poll(() => page.evaluate(() => decodeURIComponent((window as unknown as { opened: string[] }).opened[0] ?? '')))
+    .toMatch(/^https:\/\/wa\.me\/60123456789\?text=Hi Mak, [\s\S]*\nhttps:\/\/www\.google\.com\/maps\/search\/\?api=1&query=3\.54321%2C103\.42890$/);
+  await page.evaluate(() => { (window as unknown as { opened: string[] }).opened = []; });
+
+  // Off removes it again, and the next opening starts off.
+  await toggle.click();
+  await expect(sheet.getByTestId('need-help-link')).toHaveCount(0);
+  await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Mak, I need some help. Can you call me?');
+  await toggle.click();
+  await expect(sheet.getByTestId('need-help-link')).toBeVisible();
   await sheet.getByTestId('need-help-close').click();
   await expect(sheet).toHaveCount(0);
 
@@ -171,6 +192,7 @@ test('I need help: a ready message to one of My people, opened in WhatsApp and n
   await page.getByTestId('people-add').click();
   await fillContact(page, 'Ali', 'Friend', '0111111111');
   await button.click();
+  await expect(toggle).not.toBeChecked();
   await sheet.getByRole('radio', { name: 'Ali, Friend' }).click();
   await expect(sheet.getByRole('radio', { name: 'Mak, Mother' })).toHaveAttribute('aria-checked', 'false');
   await expect(sheet.getByTestId('need-help-message')).toHaveText('Hi Ali, I need some help. Can you call me?');

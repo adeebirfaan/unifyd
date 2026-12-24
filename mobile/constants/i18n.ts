@@ -135,7 +135,10 @@ const en = {
   'people.removeBody': 'They will no longer show in My people. This does not delete them from your phone contacts.', 'people.cancel': 'Cancel',
   'needHelp.title': 'I need help', 'needHelp.hint': 'Message someone you trust', 'needHelp.close': 'Close', 'needHelp.who': 'Who should know?', 'needHelp.preview': 'Your message',
   'needHelp.message': 'Hi {name}, I need some help. Can you call me?', 'needHelp.whatsApp': 'Open WhatsApp', 'needHelp.sms': 'SMS', 'needHelp.call': 'Call',
-  'needHelp.noSms': 'This device cannot send SMS. Try WhatsApp or Call.', 'needHelp.footer': 'You press Send yourself.', 'needHelp.empty': 'Add someone you trust first. Then you can message them from here.',
+  'needHelp.noSms': 'This device cannot send SMS. Try WhatsApp or Call.', 'needHelp.footer': "You press Send yourself. Unifyd doesn't save your location.",
+  'needHelp.location': 'Include my location', 'needHelp.locationOff': 'Only for this message', 'needHelp.locationFinding': 'Finding you…', 'needHelp.locationFound': 'Found', 'needHelp.locationFoundArea': 'Found, within about {area}',
+  'needHelp.locationDenied': 'Location is off. You can still send the message.', 'needHelp.locationFailed': 'Could not find you. You can still send the message.',
+  'needHelp.here': "I'm around here ({time}):", 'needHelp.hereArea': "I'm around here (within about {area}, {time}):", 'needHelp.empty': 'Add someone you trust first. Then you can message them from here.',
   'people.full': 'You can keep up to 3 people.', 'people.private': 'Saved on this phone only.',
 
   'wellbeing.breathe.title': 'Breathing break',
@@ -1566,7 +1569,10 @@ const ms: Record<TranslationKey, string> = {
   'people.removeBody': 'Mereka tidak lagi dipaparkan dalam Orang terdekat. Ini tidak memadam mereka daripada kenalan telefon anda.', 'people.cancel': 'Batal',
   'needHelp.title': 'Saya perlukan bantuan', 'needHelp.hint': 'Mesej orang yang anda percaya', 'needHelp.close': 'Tutup', 'needHelp.who': 'Siapa yang patut tahu?', 'needHelp.preview': 'Mesej anda',
   'needHelp.message': 'Hai {name}, saya perlukan bantuan. Boleh telefon saya?', 'needHelp.whatsApp': 'Buka WhatsApp', 'needHelp.sms': 'SMS', 'needHelp.call': 'Telefon',
-  'needHelp.noSms': 'Peranti ini tidak boleh menghantar SMS. Cuba WhatsApp atau Telefon.', 'needHelp.footer': 'Anda sendiri yang menekan Hantar.', 'needHelp.empty': 'Tambah orang yang anda percaya dahulu. Kemudian anda boleh mesej mereka dari sini.',
+  'needHelp.noSms': 'Peranti ini tidak boleh menghantar SMS. Cuba WhatsApp atau Telefon.', 'needHelp.footer': 'Anda sendiri yang menekan Hantar. Unifyd tidak menyimpan lokasi anda.',
+  'needHelp.location': 'Sertakan lokasi saya', 'needHelp.locationOff': 'Untuk mesej ini sahaja', 'needHelp.locationFinding': 'Mencari lokasi anda…', 'needHelp.locationFound': 'Dijumpai', 'needHelp.locationFoundArea': 'Dijumpai, dalam lingkungan {area}',
+  'needHelp.locationDenied': 'Lokasi dimatikan. Anda masih boleh menghantar mesej.', 'needHelp.locationFailed': 'Lokasi tidak dijumpai. Anda masih boleh menghantar mesej.',
+  'needHelp.here': 'Saya di sekitar sini ({time}):', 'needHelp.hereArea': 'Saya di sekitar sini (dalam lingkungan {area}, {time}):', 'needHelp.empty': 'Tambah orang yang anda percaya dahulu. Kemudian anda boleh mesej mereka dari sini.',
   'people.full': 'Anda boleh simpan sehingga 3 orang.', 'people.private': 'Disimpan dalam telefon ini sahaja.',
 
   'wellbeing.breathe.title': 'Rehat bernafas',

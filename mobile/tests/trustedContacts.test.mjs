@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   CONTACT_RELATIONS, MAX_TRUSTED_CONTACTS, dialNumber, isValidPhone, parseTrustedContacts, removeContact, smsUrl, telUrl, upsertContact, validateContact,
-  whatsAppNumber, whatsAppUrl,
+  areaLabel, mapUrl, whatsAppNumber, whatsAppUrl,
 } from '../lib/trustedContacts.ts';
 
 const mum = { id: 'a', name: 'Mak', relation: 'mother', phone: '012-345 6789' };
@@ -32,6 +32,12 @@ test('WhatsApp numbers carry the country code; one without it is Malaysian', () 
   for (const phone of ['012-345 6789', '+60 12-345 6789', '60123456789', '+60 (0)12-345 6789', '0060 12-345 6789']) assert.equal(whatsAppNumber(phone), '60123456789', phone);
   assert.equal(whatsAppNumber('+65 9123 4567'), '6591234567');
   assert.equal(whatsAppUrl(mum, 'Hi Mak & Abah, call me?'), 'https://wa.me/60123456789?text=Hi%20Mak%20%26%20Abah%2C%20call%20me%3F');
+});
+
+test('the map link and how close it is, never rounded down', () => {
+  assert.equal(mapUrl(3.543210987, 103.4289), 'https://www.google.com/maps/search/?api=1&query=3.54321%2C103.42890');
+  assert.deepEqual([4.2, 20, 20.1, 990, 991, 1001, 5000].map(areaLabel), ['10 m', '20 m', '30 m', '990 m', '1 km', '1.1 km', '5 km']);
+  for (const none of [null, undefined, 0, -1, Number.NaN]) assert.equal(areaLabel(none), null);
 });
 
 test('validation names each missing or wrong field', () => {

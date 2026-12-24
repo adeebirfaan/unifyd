@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import * as Location from 'expo-location';
 import * as SMS from 'expo-sms';
 import { useCallback, useRef, useState } from 'react';
-import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
 import { useSheetDrag } from '@/hooks/useSheetDrag';
-import { dialNumber, telUrl, whatsAppUrl } from '@/lib/trustedContacts';
+import { areaLabel, dialNumber, mapUrl, telUrl, whatsAppUrl } from '@/lib/trustedContacts';
 import type { TrustedContact } from '@/lib/trustedContacts';
 import { readTrustedContacts } from '@/lib/trustedContactsStorage';
 import { useAuth } from '@/providers/AuthProvider';
@@ -18,17 +19,21 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 const ACCENT = profileAccents.programme;
 
+type Place = { status: 'off' | 'finding' | 'denied' | 'failed' } | { status: 'found'; url: string; area: string | null; time: string };
+const OFF: Place = { status: 'off' };
+
 /**
  * "I need help" (Get help, 2026-12-24, lecturer feedback): one blue button that opens a sheet with a ready message to one of
  * "My people". WhatsApp and SMS open with the message filled in and the student presses Send there; Call opens the dialler.
  * Unifyd sends nothing itself, and names and numbers never go to our server. The app cannot tell who uses WhatsApp, so SMS is always
- * offered. Calm by design: brand blue, no alarm colours.
+ * offered. The location switch starts off on every opening: turning it on asks the phone's permission, takes one reading and adds a
+ * Google Maps link to this message. The reading is only held while the sheet is open; it is never stored or sent to our server. Calm by design: brand blue, no alarm colours.
  */
 export function NeedHelp() {
   const { session } = useAuth();
   const userId = session?.user.id;
   const { tokens } = useAppearance();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [visible, setVisible] = useState(false);
@@ -37,7 +42,11 @@ export function NeedHelp() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<'link' | 'sms' | null>(null);
   const busy = useRef(false);
-  const close = useCallback(() => setVisible(false), []);
+  const [place, setPlace] = useState<Place>(OFF);
+  // Turning the switch off, closing or reopening drops a reading that is still on its way.
+  const reading = useRef(0);
+  const clearPlace = useCallback(() => { ++reading.current; setPlace(OFF); }, []);
+  const close = useCallback(() => { setVisible(false); clearPlace(); }, [clearPlace]);
   const { opening, offset, reduceMotion, headerHandlers, listHandlers, onListScroll } = useSheetDrag(visible, close);
 
   // Read on every opening, so people just added, edited or removed are right.
@@ -46,11 +55,30 @@ export function NeedHelp() {
     setContacts(list);
     setSelectedId(list?.[0]?.id ?? null);
     setProblem(null);
+    clearPlace();
     setVisible(true);
   }
 
   const person = contacts?.find((contact) => contact.id === selectedId);
-  const message = person ? t('needHelp.message', { name: person.name }) : '';
+  const greeting = person ? t('needHelp.message', { name: person.name }) : '';
+  const here = place.status !== 'found' ? null : place.area ? t('needHelp.hereArea', { area: place.area, time: place.time }) : t('needHelp.here', { time: place.time });
+  const message = place.status === 'found' ? `${greeting}\n${here}\n${place.url}` : greeting;
+  const placeHint = place.status === 'found' ? (place.area ? t('needHelp.locationFoundArea', { area: place.area }) : t('needHelp.locationFound'))
+    : t(place.status === 'finding' ? 'needHelp.locationFinding' : place.status === 'denied' ? 'needHelp.locationDenied' : place.status === 'failed' ? 'needHelp.locationFailed' : 'needHelp.locationOff');
+
+  async function findPlace() {
+    const current = ++reading.current;
+    const finish = (next: Place) => { if (current === reading.current) setPlace(next); };
+    setPlace({ status: 'finding' });
+    try {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) { finish({ status: 'denied' }); return; }
+      if (current !== reading.current) return;
+      const { coords, timestamp } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const time = new Intl.DateTimeFormat(language === 'ms' ? 'ms-MY' : 'en-MY', { hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+      finish({ status: 'found', url: mapUrl(coords.latitude, coords.longitude), area: areaLabel(coords.accuracy), time });
+    } catch { finish({ status: 'failed' }); }
+  }
 
   function openLink(url: string) {
     setProblem(null);
@@ -97,7 +125,7 @@ export function NeedHelp() {
           </View>
           <View {...listHandlers} style={styles.shrink}>
             <ScrollView style={styles.scroll} scrollEventThrottle={16} onScroll={onListScroll}
-              contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.space4) + spacing.space2 }]}>
+              contentContainerStyle={[styles.content, { paddingBottom: person ? spacing.space2 : Math.max(insets.bottom, spacing.space4) + spacing.space2 }]}>
               {!contacts ? <Text testID="need-help-load-error" accessibilityRole="alert" style={[styles.body, { color: tokens.cardErrorText }]}>{t('people.loadError')}</Text>
                 : !person ? <>
                   <Text testID="need-help-empty" style={[styles.body, { color: tokens.cardText }]}>{t('needHelp.empty')}</Text>
@@ -124,22 +152,37 @@ export function NeedHelp() {
                       })}
                     </View>
                   </View>
+                  <View style={[styles.place, { borderColor: tokens.border }]}>
+                    <View style={[styles.tile, { backgroundColor: `${tokens.brandBlue}1A` }]}><Ionicons name={place.status === 'found' ? 'location' : 'location-outline'} size={19} color={tokens.brandBlue} /></View>
+                    <View style={styles.flex}>
+                      <Text style={[styles.name, { color: tokens.cardText }]}>{t('needHelp.location')}</Text>
+                      <Text testID="need-help-location-status" accessibilityLiveRegion="polite" style={[styles.meta, { color: tokens.cardMutedText }]}>{placeHint}</Text>
+                    </View>
+                    <Switch testID="need-help-location" accessibilityLabel={t('needHelp.location')} value={place.status === 'finding' || place.status === 'found'}
+                      onValueChange={(on) => { if (on) void findPlace(); else clearPlace(); }}
+                      trackColor={{ false: tokens.cardElevated, true: tokens.brandBlue }} thumbColor={colors.white} ios_backgroundColor={tokens.cardElevated} />
+                  </View>
                   <View style={styles.group}>
                     <Text style={[styles.label, { color: tokens.cardText }]}>{t('needHelp.preview')}</Text>
-                    <View style={[styles.message, { backgroundColor: tokens.cardElevated }]}><Text testID="need-help-message" style={[styles.body, { color: tokens.cardText }]}>{message}</Text></View>
-                  </View>
-                  <View style={styles.actions}>
-                    <AppButton testID="need-help-whatsapp" icon="logo-whatsapp" label={t('needHelp.whatsApp')} onPress={() => openLink(whatsAppUrl(person, message))} />
-                    <View style={styles.pair}>
-                      <AppButton testID="need-help-sms" variant="secondary" icon="chatbubble-outline" label={t('needHelp.sms')} style={styles.half} onPress={() => { void openSms(person); }} />
-                      <AppButton testID="need-help-call" variant="secondary" icon="call-outline" label={t('needHelp.call')} accessibilityLabel={t('people.callA11y', { name: person.name, relation: t(`people.relation.${person.relation}`) })} style={styles.half} onPress={() => openLink(telUrl(person))} />
+                    <View style={[styles.message, { backgroundColor: tokens.cardElevated }]}>
+                      <Text testID="need-help-message" style={[styles.body, { color: tokens.cardText }]}>{here ? `${greeting}\n${here}` : greeting}</Text>
+                      {/* The full link is long and unreadable, so the preview shortens it. */}
+                      {here && <Text testID="need-help-link" numberOfLines={1} style={[styles.body, { color: tokens.pageAccent }]}>google.com/maps/…</Text>}
                     </View>
                   </View>
-                  {problem && <Text testID="need-help-problem" accessibilityRole="alert" style={[styles.note, { color: tokens.cardErrorText }]}>{t(problem === 'sms' ? 'needHelp.noSms' : 'wellbeing.help.linkError')}</Text>}
-                  <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('needHelp.footer')}</Text>
                 </>}
             </ScrollView>
           </View>
+          {/* Outside the scroll, so the ways to reach someone are always on screen, also on a small phone. */}
+          {person && <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
+            <AppButton testID="need-help-whatsapp" icon="logo-whatsapp" label={t('needHelp.whatsApp')} onPress={() => openLink(whatsAppUrl(person, message))} />
+            <View style={styles.pair}>
+              <AppButton testID="need-help-sms" variant="secondary" icon="chatbubble-outline" label={t('needHelp.sms')} style={styles.half} onPress={() => { void openSms(person); }} />
+              <AppButton testID="need-help-call" variant="secondary" icon="call-outline" label={t('needHelp.call')} accessibilityLabel={t('people.callA11y', { name: person.name, relation: t(`people.relation.${person.relation}`) })} style={styles.half} onPress={() => openLink(telUrl(person))} />
+            </View>
+            {problem && <Text testID="need-help-problem" accessibilityRole="alert" style={[styles.note, { color: tokens.cardErrorText }]}>{t(problem === 'sms' ? 'needHelp.noSms' : 'wellbeing.help.linkError')}</Text>}
+            <Text style={[styles.note, { color: tokens.cardMutedText }]}>{t('needHelp.footer')}</Text>
+          </View>}
         </Animated.View>
       </View>
     </Modal>
@@ -170,7 +213,9 @@ const styles = StyleSheet.create({
   name: { ...typography.body, fontWeight: '600' }, meta: { ...typography.label },
   message: { borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
   body: { ...typography.body, lineHeight: 23 },
-  actions: { gap: spacing.space3 }, pair: { flexDirection: 'row', gap: spacing.space3 }, half: { flex: 1, paddingHorizontal: spacing.space3 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3, borderWidth: 1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space3, paddingVertical: spacing.space3 },
+  tile: { width: 36, height: 36, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: spacing.space3, paddingHorizontal: spacing.space5, paddingTop: spacing.space3 }, pair: { flexDirection: 'row', gap: spacing.space3 }, half: { flex: 1, paddingHorizontal: spacing.space3 },
   note: { ...typography.label, lineHeight: 18, textAlign: 'center' },
   pressed: { opacity: 0.75 },
 });

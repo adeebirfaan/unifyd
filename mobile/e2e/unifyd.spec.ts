@@ -344,6 +344,8 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await expect(page.getByText(/Final Year Project at UMPSA/)).toBeVisible();
     await purpose.click();
     await expect(page.getByText(/Final Year Project at UMPSA/)).toHaveCount(0);
+    await page.getByRole('button', { name: 'I need help and location' }).click();
+    await expect(page.getByText(/We never save it or send it to our server/)).toBeVisible();
     const privacyEnd = page.getByRole('heading', { name: 'Prototype limitation' });
     await privacyEnd.scrollIntoViewIfNeeded();
     await expect(privacyEnd).toBeInViewport();

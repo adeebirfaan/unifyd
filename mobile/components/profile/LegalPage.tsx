@@ -33,6 +33,7 @@ const documents: Record<'privacy' | 'terms', LegalDocument> = {
       { title: 'legal.privacy.purpose.title', body: 'legal.privacy.purpose.body', icon: 'information-circle-outline', accent: A.university },
       { title: 'legal.privacy.collected.title', body: 'legal.privacy.collected.body', icon: 'person-circle-outline', accent: A.programme },
       { title: 'legal.privacy.device.title', body: 'legal.privacy.device.body', icon: 'phone-portrait-outline', accent: A.tour },
+      { title: 'legal.privacy.needHelp.title', body: 'legal.privacy.needHelp.body', icon: 'location-outline', accent: A.language },
       { title: 'legal.privacy.use.title', body: 'legal.privacy.use.body', icon: 'checkmark-done-outline', accent: A.faculty },
       { title: 'legal.privacy.storage.title', body: 'legal.privacy.storage.body', icon: 'server-outline', accent: A.university },
       { title: 'legal.privacy.ocr.title', body: 'legal.privacy.ocr.body', icon: 'scan-outline', accent: A.language },

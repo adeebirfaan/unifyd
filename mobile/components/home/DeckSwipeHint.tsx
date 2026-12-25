@@ -27,7 +27,7 @@ export function DeckSwipeHint({ label, play, onPress, testID }: { label: string;
   }, [play, reduceMotion, nudge]);
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-    <Text numberOfLines={1} style={styles.text}>{label}</Text>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.text}>{label}</Text>
     <Animated.View style={{ transform: [{ translateX: nudge.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }}>
       <Ionicons name="chevron-forward" size={16} color={colors.white} />
     </Animated.View>

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
@@ -9,6 +9,7 @@ import { STREAK_CHIP_HEIGHT, StreakChip } from '@/components/home/StreakStrip';
 import { PoofBandMascot } from '@/components/poof/PoofBandMascot';
 import type { BandPoofArt } from '@/components/poof/PoofBandMascot';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useStreakCount } from '@/hooks/useStreak';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useAuth } from '@/providers/AuthProvider';

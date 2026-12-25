@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -9,6 +9,7 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SplitBillForm } from '@/components/finance/SplitBillForm';
 import type { SplitBillInput, SplitPersonInput, SplitSaveResult } from '@/components/finance/SplitBillForm';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { SPLIT_BILL_COLUMNS, recentParticipantNames } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
 import { supabase } from '@/lib/supabase';
@@ -145,7 +146,7 @@ export default function SplitBillEntryScreen() {
     </View>}
   </>;
 
-  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     {state === 'ready' && (!id || bill) ? <SplitBillForm key={bill?.id ?? 'new'} initial={bill ?? undefined} onSave={save} onDone={() => after.current?.()} header={header} recentNames={recentNames} />
       : <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}>
         <View style={styles.inner}>

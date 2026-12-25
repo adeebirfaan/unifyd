@@ -177,7 +177,7 @@ export default function JournalEntryScreen() {
     </Pressable>);
   const divider = (key: string) => <View key={key} style={[styles.divider, { backgroundColor: tokens.border }]} />;
   // The sheet rises above the keyboard on iOS (Android resizes the window itself), as on Add task.
-  const sheet = (testID: string, onClose: () => void, children: React.ReactNode) => <KeyboardAvoidingView style={styles.sheetRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  const sheet = (testID: string, onClose: () => void, children: React.ReactNode) => <KeyboardAvoidingView style={styles.sheetRoot} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <Pressable style={[styles.scrim, { backgroundColor: tokens.modalScrim }]} onPress={onClose} accessibilityLabel={t('mind.cancel')} />
     <View testID={testID} style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space4) }]} accessibilityViewIsModal>
       <View style={[styles.handle, { backgroundColor: tokens.sheetHandle }]} />

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import type { ComponentRef } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -10,6 +10,7 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { PaymentRequestPicture } from '@/components/finance/PaymentRequestPicture';
 import { Screen } from '@/components/Screen';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { readPaymentQr } from '@/lib/paymentQrStorage';
 import type { SavedPaymentQr } from '@/lib/paymentQrStorage';
 import { sharePicture } from '@/lib/sharePicture';

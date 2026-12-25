@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as SMS from 'expo-sms';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useSheetDrag } from '@/hooks/useSheetDrag';
 import { areaLabel, dialNumber, isRoughArea, mapUrl, telUrl, whatsAppUrl } from '@/lib/trustedContacts';
 import type { TrustedContact } from '@/lib/trustedContacts';

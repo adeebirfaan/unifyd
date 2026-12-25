@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +13,7 @@ import { LevelChoices } from '@/components/mind/LevelChoices';
 import { MOOD_ICONS, STRESS_ICONS } from '@/components/mind/levelIcons';
 import { MoodTrendCard } from '@/components/mind/MoodTrendCard';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { CHECK_IN_LEVELS, formatCheckInDate, moodLabelKey, stressLabelKey } from '@/lib/moodEntries';
 import type { CheckInLevel, MoodEntry } from '@/lib/moodEntries';
 import { moodPeriodBounds, summarizeMoodTrend } from '@/lib/moodTrends';

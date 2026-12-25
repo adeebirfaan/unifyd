@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 
@@ -37,7 +37,7 @@ const webSnapPage = (isWeb ? { scrollSnapAlign: 'start', scrollSnapStop: 'always
  * or visible to screen readers.
  */
 export type DeckOptions = {
-  /** Card height (default: the Home deck's 404 pt). */
+  /** Card height (default: the Home deck's 404 pt). The deck grows past it when a card's text needs more room (large phone text). */
   height?: number;
   /** Test ID of the deck; each card is `${testID}-card-${key}` (default: Home's `card-deck` / `deck-card-${key}`). */
   testID?: string;
@@ -56,11 +56,19 @@ export type DeckOptions = {
   onIndexChange?: (index: number) => void;
 };
 
-export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false, flat = false, indicator = 'tabs', onIndexChange }: { cards: DeckCard[] } & DeckOptions) {
+export function CardDeck({ cards, height: baseHeight = DECK_CARD_HEIGHT, testID, dotLabel, stableFront = false, flat = false, indicator = 'tabs', onIndexChange }: { cards: DeckCard[] } & DeckOptions) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
+  // The tallest card's real height, so larger phone text is never cut off (2026-12-25). Measured again when the text size changes.
+  const { fontScale } = useWindowDimensions();
+  const [grown, setGrown] = useState({ fontScale, height: 0 });
+  const height = Math.max(baseHeight, grown.fontScale === fontScale ? grown.height : 0);
+  const measure = (event: LayoutChangeEvent) => {
+    const next = Math.ceil(event.nativeEvent.layout.height);
+    if (next > height) setGrown((current) => current.fontScale === fontScale && current.height >= next ? current : { fontScale, height: next });
+  };
   const [scrollX] = useState(() => new Animated.Value(0));
   // Tell the parent when a different card reaches the front (the effect event always calls the latest callback).
   const reportIndex = useEffectEvent((front: number) => onIndexChange?.(front));
@@ -122,7 +130,7 @@ export function CardDeck({ cards, height = DECK_CARD_HEIGHT, testID, dotLabel, s
                   <Animated.View testID={testID ? `${testID}-card-${card.key}` : `deck-card-${card.key}`} aria-hidden={!front} importantForAccessibility={front ? 'auto' : 'no-hide-descendants'}
                     accessibilityElementsHidden={!front} pointerEvents={front ? 'auto' : 'box-none'}
                     style={[styles.card, { height, opacity, transform: [{ translateX }, { translateY }, { scale }], transformOrigin: 'top' }]}>
-                    <View pointerEvents={front ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>{card.render({ goTo, front })}</View>
+                    <View pointerEvents={front ? 'auto' : 'none'} style={StyleSheet.absoluteFill}><View onLayout={measure} style={styles.content}>{card.render({ goTo, front })}</View></View>
                     {/* The peeking edge of a waiting card brings it to the front. */}
                     {peeking && <Pressable style={styles.peek} onPress={() => goTo(position)} />}
                   </Animated.View>
@@ -171,6 +179,8 @@ const styles = StyleSheet.create({
   scroller: { flex: 1, overflow: 'visible' },
   page: { paddingTop: PEEK * STACK_DEPTH },
   card: { borderRadius: radius.radiusLg, overflow: 'hidden' },
+  // At least the card's height, and taller when its content needs it.
+  content: { flexGrow: 1, flexShrink: 0 },
   peek: { position: 'absolute', left: 0, right: 0, top: 0, height: PEEK + spacing.space2 },
   // The selected word has a brand outline, like a secondary button; the others are muted words.
   tabs: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.space1, marginTop: spacing.space2 },

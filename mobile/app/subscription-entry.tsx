@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -9,6 +9,7 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { SubscriptionEntryForm } from '@/components/finance/SubscriptionEntryForm';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { createSubscription, retryReminder } from '@/lib/subscriptionCreate';
 import { refreshSubscriptionReminder } from '@/lib/subscriptionReminders';
 import type { SubscriptionReminderIssue } from '@/lib/subscriptionReminders';
@@ -101,7 +102,7 @@ export default function SubscriptionEntryScreen() {
     finally { setDeleting(false); }
   }
 
-  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     {state === 'ready' && subscription
       ? <SubscriptionEntryForm key={subscription.id} initial={subscription} onBack={() => router.back()}
         onSave={(input) => createSubscription(input, update, reminder)} onRetryReminder={(input) => retryReminder(input, reminder)}

@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { unseenNotifications } from '@/lib/notifications';
 import { loadNotifications, readSeenNotifications } from '@/lib/notificationsData';
 

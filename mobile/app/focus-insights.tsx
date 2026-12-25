@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { buttonColors, buttonStyle } from '@/components/AppButton';
@@ -10,6 +9,7 @@ import { FocusSuggestionsCard } from '@/components/focus/FocusCompanion';
 import { FocusGoalCard, FocusHistoryRow, FocusSubjects, FocusWeekHero } from '@/components/focus/FocusInsightCards';
 import { TaskPageHeader } from '@/components/planner/TaskPage';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { loadFocusHistoryPage, loadFocusRecords, readFocusGoal, writeFocusGoal } from '@/lib/focusHistory';
 import { focusSuggestions, insightsFetchSince, mergeFocusRecords, recordFromBlock, summarizeFocus } from '@/lib/focusInsights';
 import type { FocusGoal, FocusRecord, SuggestionTask } from '@/lib/focusInsights';

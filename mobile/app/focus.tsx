@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { buttonStyle } from '@/components/AppButton';
@@ -17,6 +17,7 @@ import { FocusSetup } from '@/components/focus/FocusSetup';
 import { TaskPageHeader } from '@/components/planner/TaskPage';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useFocusSession } from '@/hooks/useFocusSession';
 import { loadFocusRecords } from '@/lib/focusHistory';
 import { insightsFetchSince, mergeFocusRecords, recordFromBlock, summarizeFocus } from '@/lib/focusInsights';

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { TaskPageHeader } from '@/components/planner/TaskPage';
 import { ReminderHistorySections } from '@/components/notifications/ReminderHistorySections';
 import type { TranslationKey } from '@/constants/i18n';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useReminderHistory } from '@/hooks/useReminderHistory';
 import { openCheckIn } from '@/lib/openCheckIn';
 import { formatExpenseDate } from '@/lib/expenseHistory';

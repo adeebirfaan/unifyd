@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +7,7 @@ import { Text } from '@/components/AppText';
 import { HelpRow, HelpSection, HelpSeparator } from '@/components/mind/HelpSection';
 
 import { profileAccents, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { MAX_TRUSTED_CONTACTS, smsUrl, telUrl } from '@/lib/trustedContacts';
 import type { TrustedContact } from '@/lib/trustedContacts';
 import { readTrustedContacts } from '@/lib/trustedContactsStorage';

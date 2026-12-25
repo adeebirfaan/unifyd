@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { useCallback, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { SettlementBadge } from '@/components/finance/SplitBillRow';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
 import { SPLIT_BILL_COLUMNS, collectedCents, isBillSettled, orderParticipants, outstandingCents, sharesMismatch, unpaidCount } from '@/lib/splitBills';
 import type { ParticipantRecord, SplitBillRecord } from '@/lib/splitBills';

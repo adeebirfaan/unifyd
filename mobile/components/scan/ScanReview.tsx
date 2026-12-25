@@ -110,7 +110,7 @@ export function ScanReview({ imageUri, result, onSave, onDone, onBack, onRetake 
     {flagged(field) && <ReviewFlag testID={`scan-flag-${field}`} />}
   </View>;
 
-  return <KeyboardAvoidingView testID="scan-review" style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView testID="scan-review" style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space2 }]} keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
       <View style={styles.header}>

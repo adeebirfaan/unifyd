@@ -1,8 +1,9 @@
-import { useFocusEffect, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { ScrollViewInstance, SectionListInstance } from 'react-native';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 /**

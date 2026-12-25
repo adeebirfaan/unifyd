@@ -47,7 +47,7 @@ export function AuthScaffold({ title, subtitle, children }: PropsWithChildren<{ 
   const sheetStyle = { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] };
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <StatusBar style="light" />
       <ScrollView style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View testID="auth-hero" style={[styles.hero, { paddingTop: insets.top + spacing.space8 }]}>

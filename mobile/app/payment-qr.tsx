@@ -134,7 +134,7 @@ export default function PaymentQrScreen() {
     if (ok) { setConfirming(false); router.back(); } else setSaveError(true);
   }
 
-  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <Screen>
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}>
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />

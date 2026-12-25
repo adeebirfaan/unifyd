@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
@@ -21,6 +21,7 @@ import { MOOD_ICONS, STRESS_ICONS } from '@/components/mind/levelIcons';
 import { DailyDeckCard, IdeasDeckCard, WeekDeckCard } from '@/components/mind/MindCards';
 import type { TrendLoad } from '@/components/mind/MindCards';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { CARD_SHADES } from '@/lib/cardShades';
 import { CHECK_IN_LEVELS, isCheckInLevel, moodLabelKey, stressLabelKey } from '@/lib/moodEntries';
 import type { CheckInLevel } from '@/lib/moodEntries';

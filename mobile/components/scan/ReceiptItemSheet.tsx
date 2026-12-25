@@ -41,7 +41,7 @@ function ItemForm({ editing, onDone, onRemove, onClose }: { editing: ItemEditing
     if (parsed.item) onDone(parsed.item);
   }
 
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('scan.itemClose')} onPress={onClose} />
     <View testID="scan-item-sheet" accessibilityViewIsModal aria-modal style={[styles.sheet, { backgroundColor: tokens.cardBackground, borderColor: tokens.border, paddingBottom: Math.max(insets.bottom, spacing.space4) + spacing.space2 }]}>
       <View style={styles.header}>

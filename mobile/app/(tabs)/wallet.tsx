@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import type { SectionListInstance } from 'react-native';
@@ -19,6 +19,7 @@ import { FinanceQuickActions } from '@/components/wallet/FinanceQuickActions';
 import { SpendingBreakdownCard } from '@/components/wallet/SpendingBreakdownCard';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useFinancePlans } from '@/hooks/useFinancePlans';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
 import { elapsedPeriodDays } from '@/lib/budgetPeriod';
 import type { BudgetPeriodType, BudgetRecord } from '@/lib/budgetPeriod';

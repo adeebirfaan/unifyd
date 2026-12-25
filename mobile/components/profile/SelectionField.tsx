@@ -55,7 +55,7 @@ export function SelectionField({ label, value, placeholder, options, onSelect, e
       </>}
       {error && <Text style={[styles.error, { color: labelOnCard ? tokens.cardErrorText : tokens.errorText }]}>{error}</Text>}
       <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-        <KeyboardAvoidingView style={styles.modalRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.modalRoot} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
           <Pressable style={styles.scrim} accessibilityLabel={t('common.closeChoices')} onPress={close} />
           <View style={[styles.sheet, { backgroundColor: tokens.cardBackground, paddingBottom: Math.max(insets.bottom, spacing.space4) }]}>
             <View style={styles.sheetHeader}>

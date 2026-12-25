@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -17,6 +17,7 @@ import { SubscriptionDetailsSheet } from '@/components/finance/SubscriptionDetai
 import type { SheetConfirm } from '@/components/finance/SubscriptionDetailsSheet';
 import { SubscriptionListItem } from '@/components/finance/SubscriptionListItem';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { localDateISO } from '@/lib/expenseForm';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
 import { REMINDER_ISSUE_TEXT, isReminderIssue, refreshSubscriptionReminder } from '@/lib/subscriptionReminders';

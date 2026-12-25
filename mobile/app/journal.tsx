@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { JOURNAL_CATEGORY_COLOUR, JOURNAL_CATEGORY_ICON } from '@/components/min
 import { JournalSticker } from '@/components/mind/JournalSticker';
 import { NotebookPage } from '@/components/mind/NotebookPage';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { bodyPreview, categoryDisplay, JOURNAL_CATEGORIES, layoutFromEntry } from '@/lib/journal';
 import type { JournalCategory, JournalEntry } from '@/lib/journal';
 import { loadJournalPage } from '@/lib/journalData';

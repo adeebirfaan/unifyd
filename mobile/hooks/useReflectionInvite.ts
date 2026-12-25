@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { localDateKey } from '@/lib/wellbeing';
 
 // Reflection invitation snooze (SRS-FR-1106): the local date of the last Not now, per student, on the device.

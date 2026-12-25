@@ -188,7 +188,7 @@ export function PoofAssistant({ visible, onClose }: { visible: boolean; onClose:
     <Modal visible={visible} transparent animationType={reduceMotion ? 'fade' : 'slide'} onShow={handleShow} onRequestClose={close} statusBarTranslucent>
       <View style={styles.root}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: tokens.modalScrim }]} accessibilityLabel={t('poof.close')} onPress={() => { if (shown.current) close(); }} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoid} pointerEvents="box-none">
+        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={styles.avoid} pointerEvents="box-none">
           <View testID="poof-assistant" accessibilityViewIsModal style={[styles.sheet, { marginTop: insets.top + spacing.space6 }]}>
             {/* The header and the composer area are Unifyd blue, as the Home band (owner request 2026-12-09); the thread stays white. */}
             <View testID="poof-header" style={styles.top}>

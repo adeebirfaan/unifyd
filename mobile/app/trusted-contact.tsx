@@ -86,7 +86,7 @@ export default function TrustedContactScreen() {
   };
   const full = !editing && list !== null && list.length >= MAX_TRUSTED_CONTACTS;
 
-  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <Screen>
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back}>
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />

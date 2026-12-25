@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -10,6 +10,7 @@ import { Text } from '@/components/AppText';
 import { BreathingHill, BreathingSky, BreathingSun } from '@/components/mind/BreathingScene';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { BREATH_LENGTHS, BREATH_PATTERNS, DEFAULT_BREATHING_PREFS, LEAD_IN_MS, breathStep, formatTimeLeft, patternById } from '@/lib/breathing';
 import type { BreathLength, BreathPhase, BreathPatternId, BreathingPrefs } from '@/lib/breathing';

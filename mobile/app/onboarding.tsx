@@ -87,7 +87,7 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <ScrollView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space6, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
           <Text style={[styles.eyebrow, { color: tokens.pageAccent }]}>{t('onboarding.welcome')}</Text>

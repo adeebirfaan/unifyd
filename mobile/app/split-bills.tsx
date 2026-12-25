@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { useCallback, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { AppButton } from '@/components/AppButton';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { SplitBillRow } from '@/components/finance/SplitBillRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { formatRinggit } from '@/lib/expenseHistory';
 import { SPLIT_BILL_COLUMNS, isBillSettled, totalOutstandingCents } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';

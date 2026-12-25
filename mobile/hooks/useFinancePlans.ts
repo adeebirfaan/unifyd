@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { localDateISO } from '@/lib/expenseForm';
 import { totalOutstandingCents } from '@/lib/splitBills';
 import type { OutstandingParticipant } from '@/lib/splitBills';

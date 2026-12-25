@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import type { ExpenseDetail } from '@/lib/expenseHistory';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';

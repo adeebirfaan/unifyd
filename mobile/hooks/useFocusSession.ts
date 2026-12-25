@@ -1,8 +1,8 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import type { LanguagePreference } from '@/constants/i18n';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { syncFocusAlerts } from '@/lib/focusNotifications';
 import type { FocusAlertResult } from '@/lib/focusNotifications';
 import { keepFocusBlocks, loadFocusState, saveFocusState } from '@/lib/focusStorage';

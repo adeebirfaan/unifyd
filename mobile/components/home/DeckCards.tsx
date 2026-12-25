@@ -30,12 +30,13 @@ import { useI18n } from '@/providers/LanguageProvider';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 const ringgit = (cents: number) => formatRinggit(cents / 100);
 
+/** Study time in words; `short` is the compact form for a narrow tile ("1h 45m"). */
 function useMinutes() {
   const { t } = useI18n();
-  return (total: number) => {
+  return (total: number, short = false) => {
     const hours = Math.floor(total / 60);
     const minutes = total % 60;
-    return hours ? t('focus.durationHM', { hours, minutes }) : t('focus.durationM', { minutes });
+    return hours ? t(short ? 'home.focusShortHM' : 'focus.durationHM', { hours, minutes }) : t('focus.durationM', { minutes });
   };
 }
 
@@ -82,8 +83,8 @@ function RingTile({ testID, label, a11y, fraction, color, value, money = false }
 }) {
   return <View testID={testID} accessible accessibilityLabel={a11y} style={styles.ringTile}>
     <Ring size={60} stroke={6} fraction={fraction} color={color} track="rgba(255,255,255,0.22)">
-      {money ? <FinanceNumber maxFontSizeMultiplier={1.2} style={styles.ringValue}>{value}</FinanceNumber>
-        : <Text maxFontSizeMultiplier={1.2} style={styles.ringValue}>{value}</Text>}
+      {money ? <FinanceNumber maxFontSizeMultiplier={1} style={styles.ringValue}>{value}</FinanceNumber>
+        : <Text maxFontSizeMultiplier={1} style={styles.ringValue}>{value}</Text>}
     </Ring>
     <Text numberOfLines={2} style={styles.ringLabel}>{label}</Text>
   </View>;
@@ -160,16 +161,16 @@ function ModuleCard({ title, icon, shade, onOverview, onCustomise, openLabel, on
 }
 
 /** A small figure with a coloured icon; money values use the finance font. */
-function Tile({ testID, icon, accent, label, value, money = false, tone = 'normal' }: {
-  testID?: string; icon: IconName; accent: string; label: string; value: string; money?: boolean; tone?: 'normal' | 'danger';
+function Tile({ testID, icon, accent, label, value, spoken = value, money = false, tone = 'normal' }: {
+  testID?: string; icon: IconName; accent: string; label: string; value: string; spoken?: string; money?: boolean; tone?: 'normal' | 'danger';
 }) {
   const valueStyle = [styles.tileValue, tone === 'danger' && styles.danger];
   return (
-    <View testID={testID} accessible accessibilityLabel={`${label}: ${value}`} style={styles.tile}>
+    <View testID={testID} accessible accessibilityLabel={`${label}: ${spoken}`} style={styles.tile}>
       {/* Icon beside the value, the label under it on up to two lines, so narrow tiles never cut the word. */}
       <View style={styles.tileTop}>
         <Ionicons name={icon} size={15} color={accent} />
-        {money ? <FinanceNumber fit style={[valueStyle, styles.flexShrink]}>{value}</FinanceNumber> : <Text numberOfLines={1} style={[valueStyle, styles.flexShrink]}>{value}</Text>}
+        {money ? <FinanceNumber fit style={[valueStyle, styles.flexShrink]}>{value}</FinanceNumber> : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[valueStyle, styles.flexShrink]}>{value}</Text>}
       </View>
       <Text numberOfLines={2} style={styles.tileLabel}>{label}</Text>
     </View>
@@ -244,7 +245,7 @@ export function StudiesCard({ facts, cards, shade, onOverview, onCustomise, onOp
       <View style={styles.tiles}>
         <Tile testID="studies-overdue" icon="alert-circle-outline" accent={homeDeckPalette.overdue} label={t('home.overdue')} value={String(academic.overdue)} tone={academic.overdue > 0 ? 'danger' : 'normal'} />
         <Tile testID="studies-today" icon="time-outline" accent={homeDeckPalette.today} label={t('home.dueToday')} value={String(dueToday)} />
-        <Tile testID="studies-focus" icon="hourglass-outline" accent={homeDeckPalette.focus} label={t('home.focusWeek')} value={minutes(focus.focusMinutes)} />
+        <Tile testID="studies-focus" icon="hourglass-outline" accent={homeDeckPalette.focus} label={t('home.focusWeek')} value={minutes(focus.focusMinutes, true)} spoken={minutes(focus.focusMinutes)} />
       </View>
       <View style={styles.rows}>
         <Text style={styles.caption}>{t('home.upNext')}</Text>
@@ -320,14 +321,15 @@ export function WellbeingCard({ facts, cards, shade, onOverview, onCustomise, on
 const ON_SHADE = { muted: 'rgba(255,255,255,0.82)', danger: '#FFD5D0', warning: '#FFE08A' } as const;
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, borderRadius: radius.radiusLg },
+  // The cards grow with their text (no fixed or hidden overflow), so CardDeck can fit the tallest one.
+  fill: { flexGrow: 1, borderRadius: radius.radiusLg },
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
   pressed: { opacity: 0.8 },
   rotated: { position: 'absolute', transform: [{ rotate: '-90deg' }] },
   ringCentre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // 16 padding and 12 gaps leave room for the swipe hint at the foot (2026-12-08).
-  cardBody: { flex: 1, padding: spacing.space4, paddingHorizontal: spacing.space5, gap: spacing.space3 },
+  cardBody: { flexGrow: 1, padding: spacing.space4, paddingHorizontal: spacing.space5, gap: spacing.space3 },
   overviewLabel: { ...typography.label, color: colors.white, letterSpacing: 1.5, opacity: 0.85 },
   overviewCaption: { ...typography.label, color: colors.white, opacity: 0.85 },
   overviewAmount: { fontSize: 32, fontWeight: '700', color: colors.white, marginTop: spacing.space1, fontVariant: ['tabular-nums'] },
@@ -345,7 +347,7 @@ const styles = StyleSheet.create({
   iconWrap: { width: 40, height: 40, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   title: { ...typography.sectionTitle, color: colors.white, flex: 1 },
   overviewButton: { width: 44, height: 44, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
-  moduleBody: { flex: 1, gap: spacing.space3, overflow: 'hidden', justifyContent: 'space-between' },
+  moduleBody: { flexGrow: 1, gap: spacing.space3, justifyContent: 'space-between' },
   openButton: { minHeight: 44, borderRadius: radius.radiusFull, borderWidth: 1.5, borderColor: colors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2 },
   openText: { ...typography.body, fontWeight: '700', color: colors.white },
   caption: { ...typography.label, color: ON_SHADE.muted },

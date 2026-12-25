@@ -2737,7 +2737,7 @@ const ms: Record<TranslationKey, string> = {
   'wallet.spentShort': 'Belanja',
   'wallet.dailyAverageShort': 'Purata harian',
   'wallet.setBudgetAction': 'Tetapkan satu bajet',
-  'wallet.actionAdd': 'Tambah belanja',
+  'wallet.actionAdd': 'Tambah',
   'wallet.actionScan': 'Imbas resit',
   'wallet.breakdownMonthly': 'Bulan ini mengikut kategori',
   'wallet.breakdownWeekly': 'Minggu ini mengikut kategori',

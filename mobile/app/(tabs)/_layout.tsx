@@ -7,6 +7,7 @@ import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react
 import type { ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PillTabBar, pillBarHeight } from '@/components/PillTabBar';
+import { PoofBandPreload } from '@/components/poof/PoofBandMascot';
 import { QuickActionsSheet } from '@/components/QuickActions';
 import { colors } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -85,6 +86,7 @@ export default function TabLayout() {
 
   return (
     <View style={[styles.shell, { backgroundColor: tokens.screenBackground }]}>
+      {Platform.OS !== 'web' && <PoofBandPreload />}
       <Tabs screenListeners={{ tabPress: () => { if (quickOpen) setQuick(false); } }} screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade' }}
         tabBar={(props) => (
           <View pointerEvents="box-none" style={styles.navigation}>

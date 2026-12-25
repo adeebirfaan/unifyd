@@ -21,7 +21,7 @@ export function PoofNudgeCard({ nudge, onDismiss, testID }: { nudge: Nudge; onDi
   const { t } = useI18n();
   return <View testID={testID} style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <View style={styles.top}>
-      <Image source={POOF_IMAGE} resizeMode="contain" accessibilityIgnoresInvertColors style={styles.poof} />
+      <Image source={POOF_IMAGE} fadeDuration={0} resizeMode="contain" accessibilityIgnoresInvertColors style={styles.poof} />
       <View style={styles.text}>
         <Text accessibilityRole="header" style={[styles.title, { color: tokens.cardText }]}>{t(nudge.title)}</Text>
         <Text style={[styles.body, { color: tokens.cardMutedText }]}>{t(nudge.body, nudge.params)}</Text>

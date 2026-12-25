@@ -22,7 +22,7 @@ export function PoofPill({ onPress }: { onPress: () => void }) {
       onPress={onPress} style={({ pressed }) => [styles.wrap, pressed && styles.pressed]}>
       <View pointerEvents="none" style={styles.glow} />
       <View style={[styles.pill, { backgroundColor: tokens.cardBackground }]}>
-        <Image source={require('../../assets/mascots/poof/poof.png')} style={styles.poof} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <Image source={require('../../assets/mascots/poof/poof.png')} fadeDuration={0} style={styles.poof} resizeMode="contain" accessibilityIgnoresInvertColors />
         <Text style={[styles.name, { color: tokens.pageAccent }]}>{t('poof.name')}</Text>
       </View>
     </Pressable>

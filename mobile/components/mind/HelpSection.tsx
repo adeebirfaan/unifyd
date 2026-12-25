@@ -28,7 +28,7 @@ export function HelpSection({ icon, accent = profileAccents.university, art, tit
   return <View testID={testID} style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
     <Pressable testID={`${testID}-toggle`} accessibilityRole="button" accessibilityLabel={hint ? `${title}. ${hint}` : title} disabled={alwaysOpen}
       accessibilityState={{ expanded, disabled: alwaysOpen }} aria-expanded={expanded} onPress={onToggle ?? (() => setOwnOpen((value) => !value))} style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
-      {art ? <Image source={art} resizeMode="contain" style={styles.art} accessible={false} accessibilityIgnoresInvertColors />
+      {art ? <Image source={art} fadeDuration={0} resizeMode="contain" style={styles.art} accessible={false} accessibilityIgnoresInvertColors />
         : icon && <View style={[styles.tile, { backgroundColor: `${accent}1A` }]}><Ionicons name={icon} size={19} color={accent} /></View>}
       <View style={styles.flex}>
         <Text style={[styles.title, { color: tokens.cardText }]}>{title}</Text>

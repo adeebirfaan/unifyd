@@ -18,6 +18,16 @@ const ART: Record<BandPoofArt, number> = {
   studies: require('../../assets/mascots/poof/poof-studies.png'),
   wellbeing: require('../../assets/mascots/poof/poof-wellbeing.png'),
 };
+/**
+ * Opens the three band pictures once, out of sight, when the tabs start, so Poof is there as soon as a page opens
+ * (2026-12-25: on Android each one was opened and faded in only on the page's first visit).
+ */
+export function PoofBandPreload() {
+  return <View pointerEvents="none" style={styles.preload} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {Object.values(ART).map((source) => <Image key={source} source={source} fadeDuration={0} style={styles.preloadArt} />)}
+  </View>;
+}
+
 /** Poof leans in from the right edge, tilted like a peek (AEON method, owner request 2026-12-06). */
 const TILT = '-14deg';
 /** The outline's thickness in points. */
@@ -43,11 +53,11 @@ export function PoofBandMascot({ art, testID = 'band-poof' }: { art: BandPoofArt
         onPress={() => setOpen(true)} style={({ pressed }) => [styles.button, { width, height: BAND_POOF_HEIGHT }, pressed && styles.pressed]}>
         <View style={[StyleSheet.absoluteFill, styles.tilt]}>
           {OFFSETS.map(([x, y], index) => (
-            <Image key={index} source={source} resizeMode="contain"
+            <Image key={index} source={source} resizeMode="contain" fadeDuration={0}
               style={[StyleSheet.absoluteFill, styles.silhouette, { transform: [{ translateX: x }, { translateY: y }] }]} />
           ))}
           <View style={StyleSheet.absoluteFill}>
-            <Image source={source} resizeMode="contain" style={styles.art} accessibilityIgnoresInvertColors />
+            <Image source={source} resizeMode="contain" fadeDuration={0} style={styles.art} accessibilityIgnoresInvertColors />
           </View>
         </View>
       </Pressable>
@@ -62,6 +72,7 @@ const styles = StyleSheet.create({
   button: { position: 'absolute', right: -26, bottom: 2 },
   tilt: { transform: [{ rotate: TILT }] },
   pressed: { opacity: 0.85 },
+  preload: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }, preloadArt: { position: 'absolute', width: 1, height: 1 },
   art: { width: '100%', height: '100%' },
   silhouette: { width: '100%', height: '100%', tintColor: '#FFFFFF' },
 });

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { useFocusEffect } from '@/hooks/useFocusEffect';
-import { loadActiveDays, readCelebratedMilestone, saveCelebratedMilestone } from '@/lib/streakData';
+import { homeActiveDays, loadActiveDays, readCelebratedMilestone, saveCelebratedMilestone } from '@/lib/streakData';
 import { goalReachedToday } from '@/lib/rewards';
 import type { RewardGoal } from '@/lib/rewards';
 import { currentStreak, longestStreakBefore, milestoneKey, milestoneToCelebrate, weekStrip } from '@/lib/streaks';
@@ -24,7 +24,7 @@ export function useStreak(userId: string | undefined): [StreakSummary | null, ()
     void (async () => {
       try {
         const now = new Date();
-        const [days, celebrated] = await Promise.all([loadActiveDays(userId, now), readCelebratedMilestone(userId)]);
+        const [days, celebrated] = await Promise.all([homeActiveDays.open(userId), readCelebratedMilestone(userId)]);
         const streak = currentStreak(days, now);
         const goal = goalReachedToday(streak, longestStreakBefore(days, now));
         const voucher = goal && celebrated !== milestoneKey(goal, now) ? goal : null;

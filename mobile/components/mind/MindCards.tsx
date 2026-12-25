@@ -88,7 +88,7 @@ export function WeekDeckCard({ load, onRetry, hint }: { load: TrendLoad; onRetry
         <Text style={[styles.small, { color: onBlue.muted }]}>{t('mind.weekMoodLabel')}</Text>
         <Text testID="mind-week-mood" numberOfLines={1} adjustsFontSizeToFit style={[styles.moodWord, { color: onBlue.text }]}>{moodWord}</Text>
       </View>
-      <View style={styles.poofRoom}><Image testID={`mind-week-poof-${moodLevel}`} source={MOOD_POOFS[moodLevel - 1]} resizeMode="contain" style={styles.poof} accessibilityIgnoresInvertColors /></View>
+      <View style={styles.poofRoom}><Image testID={`mind-week-poof-${moodLevel}`} source={MOOD_POOFS[moodLevel - 1]} fadeDuration={0} resizeMode="contain" style={styles.poof} accessibilityIgnoresInvertColors /></View>
     </View>
     <View style={styles.chips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View testID="mind-week-stress" style={[styles.chip, { backgroundColor: onBlue.tile }]}>{chipIcons && <Ionicons name="pulse-outline" size={14} color={onBlue.text} />}<Text style={[styles.chipText, { color: onBlue.text }]}>{t('mind.stressIs', { level: stressWord })}</Text></View>

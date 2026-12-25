@@ -66,6 +66,8 @@ export default function WalletScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const requestVersion = useRef(0);
   const periodRequestVersion = useRef(0);
+  // The period whose figures are on screen: coming back to it keeps them while they are read again (2026-12-25).
+  const shownPeriod = useRef<string | null>(null);
   const listRef = useRef<SectionListInstance>(null);
   useScrollTopOnLeave(listRef);
   const plans = useFinancePlans(userId);
@@ -74,21 +76,24 @@ export default function WalletScreen() {
 
   const loadPeriod = useCallback(async () => {
     const version = ++periodRequestVersion.current;
-    setPeriodState('loading');
-    setBudget(null);
-    setPeriodExpenses([]);
-    setPreviousExpenses(null);
-    if (!userId) { setPeriodState('error'); return; }
     const dates = budgetPeriodAt(selectedPeriod, periodOffset);
+    const key = `${userId}:${selectedPeriod}:${dates.start}`;
+    if (shownPeriod.current !== key) {
+      shownPeriod.current = null;
+      setPeriodState('loading');
+      setBudget(null);
+      setPeriodExpenses([]);
+      setPreviousExpenses(null);
+    }
+    if (!userId) { setPeriodState('error'); return; }
     try {
-      const budgetResult = await supabase.from('budgets')
+      // Both reads start together, so the cards wait for one round trip instead of two.
+      const budgetRequest = supabase.from('budgets')
         .select('id,amount,period_type,period_start')
         .eq('user_id', userId)
         .eq('period_type', selectedPeriod)
         .eq('period_start', dates.start)
-        .maybeSingle();
-      if (version !== periodRequestVersion.current) return;
-      if (budgetResult.error) throw budgetResult.error;
+        .maybeSingle().then((result) => result);
       const loaded: PeriodExpense[] = [];
       for (let offset = 0; ; offset += PAGE_SIZE) {
         const { data, error } = await supabase.from('expenses')
@@ -104,11 +109,15 @@ export default function WalletScreen() {
         loaded.push(...page);
         if (page.length < PAGE_SIZE) break;
       }
+      const budgetResult = await budgetRequest;
+      if (version !== periodRequestVersion.current) return;
+      if (budgetResult.error) throw budgetResult.error;
+      shownPeriod.current = key;
       setBudget(budgetResult.data as BudgetRecord | null);
       setPeriodExpenses(loaded);
       setPeriodState('ready');
     } catch {
-      if (version === periodRequestVersion.current) { setBudget(null); setPeriodExpenses([]); setPeriodState('error'); }
+      if (version === periodRequestVersion.current) { shownPeriod.current = null; setBudget(null); setPeriodExpenses([]); setPeriodState('error'); }
       return;
     }
     // One extra query for the comparison; if it fails, the card simply shows no changes.
@@ -136,7 +145,7 @@ export default function WalletScreen() {
   const loadWallet = useCallback(async (kind: 'initial' | 'refresh' = 'initial') => {
     const version = ++requestVersion.current;
     if (kind === 'refresh') setRefreshing(true);
-    else setState('loading');
+    else setState((current) => current === 'ready' ? current : 'loading');
     if (!userId) {
       setState('error');
       setRefreshing(false);

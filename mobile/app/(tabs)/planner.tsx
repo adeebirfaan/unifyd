@@ -81,7 +81,8 @@ export default function PlannerScreen() {
   const loadTasks = useCallback(async (refresh = false) => {
     const request = ++version.current;
     if (refresh) setRefreshing(true);
-    else setState('loading');
+    // Coming back keeps the tasks on screen while they are read again, as Home does (2026-12-25).
+    else setState((current) => current === 'ready' ? current : 'loading');
     if (!userId) { setState('error'); setRefreshing(false); return; }
     try {
       const loaded: TaskRecord[] = [];

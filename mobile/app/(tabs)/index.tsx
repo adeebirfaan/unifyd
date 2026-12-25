@@ -57,7 +57,7 @@ import type {
   CardShadeChoice,
   ModuleCardKey,
 } from "@/lib/cardShades";
-import { loadHomeDashboard } from "@/lib/dashboardData";
+import { homeDashboard, loadHomeDashboard } from "@/lib/dashboardData";
 import type { HomeCards } from "@/lib/homeCards";
 import { greetingKey } from "@/lib/greeting";
 import { localDateKey, shouldInviteReflection } from "@/lib/wellbeing";
@@ -170,7 +170,7 @@ export default function HomeScreen() {
           current.status === "ready" ? current : { status: "loading" },
         );
       try {
-        const { facts, cards } = await loadHomeDashboard(userId);
+        const { facts, cards } = await (pull ? loadHomeDashboard(userId) : homeDashboard.open(userId));
         if (request === factsRequest.current)
           setFactsState({ status: "ready", facts, cards });
       } catch {
@@ -275,6 +275,7 @@ export default function HomeScreen() {
                 <Image
                   testID="home-logo"
                   source={require("../../assets/brand/unifyd-logo-mark.png")}
+                  fadeDuration={0}
                   style={[styles.logo, { tintColor: colors.white }]}
                   resizeMode="contain"
                 />

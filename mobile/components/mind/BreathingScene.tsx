@@ -143,7 +143,7 @@ export function BreathingHill({ scale, small, still, breathing, celebrate, heigh
     <View style={[styles.absolute, { right: '18%', bottom: bottomInset + height * 0.08 }]}><Grass /></View>
     <View style={[styles.absolute, { right: '4%', bottom: bottomInset + height * 0.5 }]}><Grass size={16} /></View>
     <Animated.View testID="breathing-poof" style={[styles.absolute, { alignSelf: 'center', left: 0, right: 0, alignItems: 'center', bottom: bottomInset + height * 0.04, transform: [{ translateY: rise }, { scale: grow }] }]}>
-      <Image source={POOF} style={{ width: poofWidth, height: poofWidth * 0.8 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      <Image source={POOF} fadeDuration={0} style={{ width: poofWidth, height: poofWidth * 0.8 }} resizeMode="contain" accessibilityIgnoresInvertColors />
     </Animated.View>
   </View>;
 }

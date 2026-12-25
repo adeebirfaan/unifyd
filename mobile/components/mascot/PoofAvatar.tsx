@@ -12,7 +12,7 @@ export function PoofAvatar({ size = 32 }: { size?: number }) {
   const art = size * 0.78;
   return (
     <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Image source={POOF_IMAGE} resizeMode="contain" style={{ width: art * POOF_ASPECT, height: art }} />
+      <Image source={POOF_IMAGE} fadeDuration={0} resizeMode="contain" style={{ width: art * POOF_ASPECT, height: art }} />
     </View>
   );
 }

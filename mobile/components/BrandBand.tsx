@@ -69,7 +69,7 @@ function BandLogo() {
   const { t } = useI18n();
   return <Pressable testID="band-logo" accessibilityRole="button" accessibilityLabel={t('welcome.openFromLogo')} onPress={() => router.push('/welcome')} hitSlop={10}
     style={({ pressed }) => [styles.logoButton, pressed && styles.logoPressed]}>
-    <Image source={require('../assets/brand/unifyd-logo-mark.png')} resizeMode="contain" style={[styles.logo, { tintColor: colors.white }]} />
+    <Image source={require('../assets/brand/unifyd-logo-mark.png')} fadeDuration={0} resizeMode="contain" style={[styles.logo, { tintColor: colors.white }]} />
   </Pressable>;
 }
 

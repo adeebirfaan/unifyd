@@ -13,7 +13,7 @@ export function Avatar({ id, size = 64 }: { id: string | null | undefined; size?
   const avatar = getAvatar(id);
   return (
     <View style={[styles.frame, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Image source={avatar.source} style={{ width: size, height: size }} resizeMode="contain"
+      <Image source={avatar.source} fadeDuration={0} style={{ width: size, height: size }} resizeMode="contain"
         accessibilityRole="image" accessibilityLabel={t('avatar.image', { name: t(avatar.labelKey) })} />
     </View>
   );

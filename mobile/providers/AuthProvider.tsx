@@ -2,6 +2,8 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 
+import { homeDashboard } from '@/lib/dashboardData';
+import { homeActiveDays } from '@/lib/streakData';
 import { supabase } from '@/lib/supabase';
 
 export type Profile = {
@@ -117,6 +119,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const versions = requestVersion;
     if (!userId) { ++versions.current; return; }
     let active = true;
+    homeDashboard.start(userId);
+    homeActiveDays.start(userId);
     void Promise.resolve().then(() => { if (active) return loadProfile(userId); });
     return () => { active = false; ++versions.current; };
   }, [sessionChecked, userId, loadProfile]);

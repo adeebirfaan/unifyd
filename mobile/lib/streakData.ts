@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { earlyRead } from '@/lib/earlyRead';
 import { activeDays } from '@/lib/streaks';
 import { supabase } from '@/lib/supabase';
 
@@ -46,6 +47,9 @@ export async function loadActiveDays(userId: string, now = new Date()): Promise<
     ...tasks.map((row) => row.completed_at), ...focus.map((row) => row.ended_at),
   ]);
 }
+
+/** Home's first streak read, started with the cards so they appear together and the page does not jump. */
+export const homeActiveDays = earlyRead((userId: string) => loadActiveDays(userId));
 
 export async function readCelebratedMilestone(userId: string): Promise<string | null> {
   try { return await AsyncStorage.getItem(milestoneStorageKey(userId)); } catch { return null; }

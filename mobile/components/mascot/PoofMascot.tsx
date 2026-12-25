@@ -156,7 +156,7 @@ export function PoofMascot({ variant = 'welcome', size = 56, interactive = true,
   const dataSet = { dataSet: { phase, reactions: String(reactions), backdrop } } as object;
   const motion = { opacity, transform: [{ translateY }, { rotate }, { scale }] };
   const bubbleScale = size * 1.5 / (2 * BUBBLE.r);
-  const art = <Animated.Image source={POOF_IMAGE} resizeMode="contain" style={{ width: size * POOF_ASPECT, height: size }} />;
+  const art = <Animated.Image source={POOF_IMAGE} fadeDuration={0} resizeMode="contain" style={{ width: size * POOF_ASPECT, height: size }} />;
 
   return (
     <Pressable testID={testID} {...dataSet} disabled={!interactive} onPress={press} hitSlop={8}

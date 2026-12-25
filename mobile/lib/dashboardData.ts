@@ -1,5 +1,6 @@
 import { buildDashboardFacts, dashboardMonth, dashboardWeek, dashboardWellnessWindow } from '@/lib/dashboardFacts';
 import type { DashboardExpense, DashboardFacts, DashboardFocusRound, DashboardMood, DashboardTask } from '@/lib/dashboardFacts';
+import { earlyRead } from '@/lib/earlyRead';
 import { buildHomeCards } from '@/lib/homeCards';
 import type { HomeCards } from '@/lib/homeCards';
 import { supabase } from '@/lib/supabase';
@@ -53,6 +54,9 @@ export async function loadHomeDashboard(userId: string, now = new Date()): Promi
   });
   return { facts, cards: buildHomeCards({ expenses, tasks, moods, monthlyBudget, now }) };
 }
+
+/** Home's first load, started at sign-in (see `earlyRead`). */
+export const homeDashboard = earlyRead((userId: string) => loadHomeDashboard(userId));
 
 async function readFocus(userId: string, week: { start: string; end: string }): Promise<DashboardFocusRound[]> {
   const [year, month, day] = week.start.split('-').map(Number);

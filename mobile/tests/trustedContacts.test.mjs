@@ -28,6 +28,20 @@ test('phone numbers: separators allowed, 7 to 15 digits, + kept for dialling', (
   assert.equal(smsUrl(mum), 'sms:0123456789');
 });
 
+test('pasted phone numbers: invisible marks, special dashes and no-break spaces are cleaned before checking and saving', () => {
+  const pasted = ['+60 18-361 7090', '\u202A+60 18-361 7090\u202C', '\u2068+60\u00A018\u2011361\u00A07090\u2069', '\u200E+60 18\u2013361 7090\n', '(+60) 18-361 7090'];
+  for (const phone of pasted) {
+    assert.equal(isValidPhone(phone), true, JSON.stringify(phone));
+    assert.equal(dialNumber(phone), '+60183617090', JSON.stringify(phone));
+    assert.equal(whatsAppNumber(phone), '60183617090', JSON.stringify(phone));
+  }
+  for (const phone of pasted.slice(0, 4)) {
+    assert.equal(upsertContact([], { name: 'Ali', relation: 'friend', phone }, null, () => 'x')[0].phone, '+60 18-361 7090');
+  }
+  assert.deepEqual(validateContact({ name: 'Ali', relation: 'friend', phone: '\u202A\u202C' }), { phone: 'required' });
+  assert.equal(isValidPhone('\u202A+60 18-abc 7090\u202C'), false);
+});
+
 test('WhatsApp numbers carry the country code; one without it is Malaysian', () => {
   for (const phone of ['012-345 6789', '+60 12-345 6789', '60123456789', '+60 (0)12-345 6789', '0060 12-345 6789']) assert.equal(whatsAppNumber(phone), '60123456789', phone);
   assert.equal(whatsAppNumber('+65 9123 4567'), '6591234567');

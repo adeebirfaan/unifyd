@@ -15,18 +15,30 @@ export function isContactRelation(value: unknown): value is ContactRelation {
   return typeof value === 'string' && (CONTACT_RELATIONS as readonly string[]).includes(value);
 }
 
+/**
+ * A number copied from WhatsApp, Contacts or a web page can carry invisible direction marks, special dashes and
+ * no-break spaces that look normal on screen. This gives the same number in plain characters.
+ */
+export function cleanPhone(phone: string): string {
+  return phone
+    .replace(/[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Digits only, with a leading + kept for international numbers: "+60 12-345 6789" → "+60123456789". */
 export function dialNumber(phone: string): string {
-  const trimmed = phone.trim();
-  const digits = trimmed.replace(/\D/g, '');
-  return trimmed.startsWith('+') ? `+${digits}` : digits;
+  const clean = cleanPhone(phone);
+  const digits = clean.replace(/\D/g, '');
+  return /^\(?\+/.test(clean) ? `+${digits}` : digits;
 }
 
 /** A phone number may use spaces, dashes, dots and brackets, and must have 7 to 15 digits (the ITU limit). */
 export function isValidPhone(phone: string): boolean {
-  const trimmed = phone.trim();
-  if (!/^\+?[\d\s\-().]+$/.test(trimmed)) return false;
-  const count = trimmed.replace(/\D/g, '').length;
+  const clean = cleanPhone(phone);
+  if (!/^\(?\+?[\d\s\-().]+$/.test(clean)) return false;
+  const count = clean.replace(/\D/g, '').length;
   return count >= 7 && count <= 15;
 }
 
@@ -36,7 +48,7 @@ export function validateContact(input: ContactInput): ContactErrors {
   if (!name) errors.name = 'required';
   else if (name.length > CONTACT_NAME_MAX) errors.name = 'tooLong';
   if (!input.relation) errors.relation = 'required';
-  if (!input.phone.trim()) errors.phone = 'required';
+  if (!cleanPhone(input.phone)) errors.phone = 'required';
   else if (!isValidPhone(input.phone)) errors.phone = 'invalid';
   return errors;
 }
@@ -85,7 +97,7 @@ export function parseTrustedContacts(raw: string | null): TrustedContact[] {
       const { id, name, relation, phone } = item as Record<string, unknown>;
       if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof phone !== 'string' || !isContactRelation(relation)) continue;
       if (hasContactErrors(validateContact({ name, relation, phone })) || contacts.some((contact) => contact.id === id)) continue;
-      contacts.push({ id, name: name.trim(), relation, phone: phone.trim() });
+      contacts.push({ id, name: name.trim(), relation, phone: cleanPhone(phone) });
       if (contacts.length === MAX_TRUSTED_CONTACTS) break;
     }
     return contacts;
@@ -95,7 +107,7 @@ export function parseTrustedContacts(raw: string | null): TrustedContact[] {
 /** Adds (no id) or replaces (matching id) one contact; a fourth is refused. Returns null when the input is not valid or the list is full. */
 export function upsertContact(list: readonly TrustedContact[], input: ContactInput, id: string | null, newId: () => string): TrustedContact[] | null {
   if (hasContactErrors(validateContact(input)) || !input.relation) return null;
-  const clean = { name: input.name.trim(), relation: input.relation, phone: input.phone.trim() };
+  const clean = { name: input.name.trim(), relation: input.relation, phone: cleanPhone(input.phone) };
   if (id && list.some((contact) => contact.id === id)) return list.map((contact) => contact.id === id ? { id, ...clean } : contact);
   if (list.length >= MAX_TRUSTED_CONTACTS) return null;
   return [...list, { id: newId(), ...clean }];

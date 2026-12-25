@@ -86,11 +86,15 @@ test('Get help: add, check, edit and remove My people, kept on this phone only',
   await fillContact(page, 'Ali', 'Friend', '0111111111');
   await expect(card.getByTestId('people-contact')).toHaveCount(2);
   await card.getByTestId('people-add').click();
-  await fillContact(page, 'Siti', 'Sibling', '+60 12-222 2222');
+  // As pasted from another app: invisible direction marks around it and a no-break hyphen inside.
+  await fillContact(page, 'Siti', 'Sibling', '\u202A+60 18\u2011361 7090\u202C');
   await expect(card.getByTestId('people-contact')).toHaveCount(3);
   await expect(card.getByTestId('people-add')).toHaveCount(0);
   await expect(card.getByTestId('people-full')).toHaveText('You can keep up to 3 people.');
   await expect(card.getByTestId('people-contact').nth(2)).toContainText('Sibling');
+  await card.getByTestId('people-edit-2').click();
+  await expect(page.getByRole('textbox', { name: 'Phone number', exact: true })).toHaveValue('+60 18-361 7090');
+  await page.goBack();
 
   // Remove asks first, then the list closes up.
   await card.getByTestId('people-edit-0').click();

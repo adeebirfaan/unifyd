@@ -10,14 +10,15 @@ import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { ClassFields, dayShortKey } from '@/components/timetable/ClassFields';
 import type { TranslationKey } from '@/constants/i18n';
 import { radius, spacing, typography } from '@/constants/theme';
 import { isAcademicSession, loadStudentCourses } from '@/lib/semesterCourses';
 import type { Semester } from '@/lib/semesterCourses';
-import { canonicalTime, draftFromCandidate, draftsToSave, draftToRow, emptyDraft, entrySlot, findClashes, validateDraft } from '@/lib/timetable';
+import { canonicalTime, draftFromCandidate, draftsToSave, draftToRow, emptyDraft, entrySlot, findClashes, findInserted, validateDraft } from '@/lib/timetable';
 import type { ClashSlot, ClassDraft, SemesterSubject, TimetableEntry } from '@/lib/timetable';
-import { loadTimetableEntries } from '@/lib/timetableEntries';
+import { deleteTimetableEntries, loadTimetableEntries } from '@/lib/timetableEntries';
 import { fromPhoto, importTimetable, TIMETABLE_MAX_BYTES, TIMETABLE_TYPES, TimetableImportError } from '@/lib/timetableImport';
 import type { TimetableFile, TimetableImportErrorCode } from '@/lib/timetableImport';
 import { supabase } from '@/lib/supabase';
@@ -63,6 +64,17 @@ export default function TimetableImportScreen() {
   const [leftOut, setLeftOut] = useState<Set<string>>(() => new Set());
   // Classes show as one-line summaries; details open only when the student wants to edit.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // A new file usually takes the place of the old timetable, so Replace is chosen first; it always asks before saving.
+  const [mode, setMode] = useState<'replace' | 'add'>('replace');
+  const [confirming, setConfirming] = useState(false);
+  // The new classes are saved but these older ones are still there.
+  const [unfinished, setUnfinished] = useState<string[] | null>(null);
+  // The rows of the last insert: after a failure without a clear answer, they may be saved.
+  const attemptedRef = useRef<ReturnType<typeof draftToRow>[] | null>(null);
+  // Classes saved by an earlier attempt that the student has since changed; removed with the next save.
+  const strayRef = useRef<string[]>([]);
+  const savingRef = useRef(false);
+  const removingRef = useRef(false);
   const nextKey = useRef(0);
   const assetRef = useRef(asset);
   useEffect(() => { assetRef.current = asset; }, [asset]);
@@ -150,37 +162,73 @@ export default function TimetableImportScreen() {
   const toSave = draftsToSave(drafts ?? [], leftOut);
   const notSaved = (drafts?.length ?? 0) - toSave.length;
   const slotOf = (draft: ClassDraft, index: number): ClashSlot => ({ key: draft.key, label: draft.courseCode.trim() || draft.courseName.trim() || t('timetable.classNumber', { number: index + 1 }), day: draft.day, start: draft.start, end: draft.end });
-  const savedSlots = existing.map(entrySlot);
+  const replacing = mode === 'replace' && existing.length > 0;
+  // Classes about to be replaced cannot clash with the new ones.
+  const savedSlots = replacing ? [] : existing.map(entrySlot);
   const keptSlots = (drafts ?? []).map(slotOf).filter((slot) => toSave.some((draft) => draft.key === slot.key));
   const clashes = findClashes([...keptSlots, ...savedSlots]);
   const clashNamesFor = (draft: ClassDraft, index: number) => findClashes([slotOf(draft, index), ...keptSlots.filter((slot) => slot.key !== draft.key), ...savedSlots])
     .filter(([a, b]) => a.key === draft.key || b.key === draft.key).map(([a, b]) => a.key === draft.key ? b.label : a.label);
 
+  const leave = () => router.dismissTo({ pathname: '/timetable', params: { imported: String(toSave.length) } });
+
   async function save() {
-    if (!userId || !drafts || busy) return;
+    if (!userId || !drafts || savingRef.current) return;
     setErrorKey(null);
     if (!toSave.length) { setErrorKey('timetable.noneToSave'); return; }
+    // A ref, not state: a fast second tap arrives before the screen redraws. It stays set once the classes are saved.
+    savingRef.current = true;
+    // Closed before anything else: iOS may not leave a screen well while a dialog is open over it.
+    setConfirming(false);
     setBusy('saving');
     try {
-      const { error } = await supabase.from('timetable_entries').insert(toSave.map((draft) => draftToRow(draft, userId, academicSession, semester)));
-      if (error) throw error;
-      router.dismissTo({ pathname: '/timetable', params: { imported: String(toSave.length) } });
-    } catch { setErrorKey('timetable.saveError'); }
+      // The new classes are saved before the old ones go, so a failure can never leave the student without a timetable.
+      const rows = toSave.map((draft) => draftToRow(draft, userId, academicSession, semester));
+      const savedIds = async (attempt: typeof rows) => findInserted(attempt, new Set([...existing.map((entry) => entry.id), ...strayRef.current]), await loadTimetableEntries(userId, { academicSession, semester }));
+      // A lost reply does not mean a lost save, so look before inserting again. If looking fails, nothing is inserted.
+      const earlier = attemptedRef.current;
+      const earlierIds = earlier && await savedIds(earlier);
+      if (!earlierIds || JSON.stringify(earlier) !== JSON.stringify(rows)) {
+        // The student changed something since: what was saved then is replaced by what is saved now.
+        if (earlierIds) strayRef.current.push(...earlierIds);
+        attemptedRef.current = rows;
+        const { error } = await supabase.from('timetable_entries').insert(rows);
+        if (error && !await savedIds(rows)) throw error;
+      }
+      const outdated = [...(replacing ? existing.map((entry) => entry.id) : []), ...strayRef.current];
+      // From here the review is closed: only the removal can be retried, so nothing is inserted twice.
+      try { await deleteTimetableEntries(userId, outdated); leave(); }
+      catch { setUnfinished(outdated); }
+    } catch { savingRef.current = false; setErrorKey('timetable.saveError'); }
     finally { setBusy(null); }
+  }
+
+  async function finishReplace() {
+    if (!userId || !unfinished || removingRef.current) return;
+    removingRef.current = true;
+    setBusy('saving'); setErrorKey(null);
+    try { await deleteTimetableEntries(userId, unfinished); leave(); }
+    catch { setErrorKey('timetable.finishError'); }
+    finally { removingRef.current = false; setBusy(null); }
   }
 
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
   const warningText = (warning: string) => warning === 'NO_CLASSES_FOUND' ? t('timetable.warnNoClasses') : warning === 'INCOMPLETE_DETAILS' ? t('timetable.warnIncomplete')
     : warning === 'PAGES_TRUNCATED' ? t('timetable.warnTruncated', { count: pagesProcessed }) : null;
 
-  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} disabled={busy === 'saving'} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
-      <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t(drafts ? 'timetable.reviewTitle' : 'timetable.import')}</Text>
+      <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t(unfinished ? 'timetable.finishTitle' : drafts ? 'timetable.reviewTitle' : 'timetable.import')}</Text>
       {!validChoice ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('timetable.needSession')}</Text></View>
         : loadState === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('timetable.loading')}</Text></View>
           : loadState === 'error' ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('timetable.loadError')}</Text><PrimaryButton onPress={() => { void load(); }}>{t('timetable.retry')}</PrimaryButton></View>
-            : !drafts ? <>
+            : unfinished ? <View style={card} testID="timetable-finish">
+              <Text style={[styles.muted, { color: tokens.cardText }]} accessibilityRole="alert">{t('timetable.replaceError')}</Text>
+              {errorKey && <Text style={[styles.error, { color: tokens.cardErrorText }]} accessibilityRole="alert">{t(errorKey)}</Text>}
+              <PrimaryButton onPress={() => { void finishReplace(); }} loading={busy === 'saving'}>{t('timetable.finishAction')}</PrimaryButton>
+              <Pressable accessibilityRole="button" disabled={!!busy} onPress={leave} style={styles.discard}><Text style={[styles.discardText, { color: tokens.cardMutedText }]}>{t('timetable.finishKeep')}</Text></Pressable>
+            </View> : !drafts ? <>
               <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('timetable.importHelper')}</Text>
               <View style={styles.notice}><Ionicons name="lock-closed-outline" size={18} color={tokens.mutedText} /><Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.importPrivacy')}</Text></View>
               <View style={card}>
@@ -199,6 +247,19 @@ export default function TimetableImportScreen() {
               <Text style={[styles.helper, { color: tokens.mutedText }]}>{t('timetable.reviewHelper')}</Text>
               <Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.savingTo', { session: academicSession, semester })}</Text>
               {warnings.map(warningText).filter(Boolean).map((text) => <View key={text} style={[styles.warning, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="alert-circle-outline" size={19} color={tokens.cardErrorText} /><Text style={[styles.warningText, { color: tokens.cardText }]}>{text}</Text></View>)}
+              {existing.length > 0 && <View style={card} accessibilityRole="radiogroup" accessibilityLabel={t('timetable.modeTitle')}>
+                <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{t('timetable.modeTitle')}</Text>
+                {(['replace', 'add'] as const).map((choice) => {
+                  const selected = mode === choice;
+                  return <Pressable key={choice} testID={`timetable-mode-${choice}`} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: !!busy }} aria-checked={selected} disabled={!!busy} onPress={() => setMode(choice)} style={styles.mode}>
+                    <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? tokens.brandCyan : tokens.cardMutedText} />
+                    <View style={styles.modeText}>
+                      <Text style={[styles.summaryTitle, { color: tokens.cardText }]}>{t(choice === 'replace' ? 'timetable.modeReplace' : 'timetable.modeAdd')}</Text>
+                      <Text style={[styles.summaryMeta, { color: tokens.cardMutedText }]}>{t(choice === 'add' ? 'timetable.modeAddHint' : existing.length === 1 ? 'timetable.modeReplaceHintOne' : 'timetable.modeReplaceHintMany', { count: existing.length })}</Text>
+                    </View>
+                  </Pressable>;
+                })}
+              </View>}
               {clashes.length > 0 && <View style={[styles.warning, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}><Ionicons name="time-outline" size={19} color={tokens.cardErrorText} /><Text style={[styles.warningText, { color: tokens.cardText }]}>{t('timetable.reviewClashes')}</Text></View>}
               {drafts.map((draft, index) => {
                 const errors = validateDraft(draft);
@@ -233,10 +294,13 @@ export default function TimetableImportScreen() {
               {notSaved > 0 && toSave.length > 0 && <Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.notSavedCount', { count: notSaved })}</Text>}
               {!toSave.length && <Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.noneToSave')}</Text>}
               {errorKey && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{t(errorKey)}</Text>}
-              <PrimaryButton onPress={() => { void save(); }} loading={busy === 'saving'} disabled={!toSave.length}>{busy === 'saving' ? t('timetable.saving') : t(toSave.length === 1 ? 'timetable.saveOne' : 'timetable.saveAll', { count: toSave.length })}</PrimaryButton>
+              <PrimaryButton onPress={() => { if (replacing) setConfirming(true); else void save(); }} loading={busy === 'saving'} disabled={!toSave.length}>{busy === 'saving' ? t('timetable.saving') : t(replacing ? (toSave.length === 1 ? 'timetable.replaceOne' : 'timetable.replaceAll') : toSave.length === 1 ? 'timetable.saveOne' : 'timetable.saveAll', { count: toSave.length })}</PrimaryButton>
               <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => router.back()} style={styles.discard}><Text style={[styles.discardText, { color: tokens.mutedText }]}>{t('timetable.discard')}</Text></Pressable>
             </>}
     </ScrollView>
+    <ConfirmDialog testID="timetable-replace-dialog" visible={confirming} destructive busy={false} title={t('timetable.replaceConfirm')}
+      body={t(existing.length === 1 ? 'timetable.replaceBodyOne' : 'timetable.replaceBodyMany', { count: existing.length, session: academicSession, semester })}
+      confirmLabel={t('timetable.replaceAction')} cancelLabel={t('timetable.cancel')} onConfirm={() => { void save(); }} onCancel={() => setConfirming(false)} />
   </KeyboardAvoidingView>;
 }
 
@@ -253,6 +317,7 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'flex-start' }, check: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   summaryText: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2, paddingVertical: spacing.space1 }, summaryTitle: { ...typography.body, fontWeight: '700', lineHeight: 21 },
   summaryMeta: { ...typography.label, lineHeight: 19 }, summaryActions: { flexDirection: 'row' }, details: { paddingHorizontal: spacing.space3, paddingTop: spacing.space3, paddingBottom: spacing.space2 },
+  mode: { minHeight: 44, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space3 }, modeText: { flex: 1, gap: 2 },
   includeStatus: { ...typography.label, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, fileName: { ...typography.body, flex: 1 },
   muted: { ...typography.body, lineHeight: 22 }, error: { ...typography.label },

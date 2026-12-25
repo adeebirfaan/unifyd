@@ -7,8 +7,10 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { Screen } from '@/components/Screen';
-import { LANGUAGE_OPTIONS } from '@/constants/i18n';
+import { LANGUAGE_OPTIONS, translate } from '@/constants/i18n';
 import type { LanguagePreference, TranslationKey } from '@/constants/i18n';
 import { APPEARANCE_CHOICE, colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
 import type { ThemePreference } from '@/constants/theme';
@@ -31,14 +33,13 @@ export default function SettingsScreen() {
   const { language, saveLanguage, t } = useI18n();
   const [expandedSection, setExpandedSection] = useState<Expandable | null>(null);
   const [saving, setSaving] = useState<Expandable | null>(null);
-  const [message, setMessage] = useState<TranslationKey | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   function toggle(section: Expandable) {
     if (saving) return;
     setExpandedSection((current) => current === section ? null : section);
     setError(null);
-    setMessage(null);
   }
 
   async function chooseAppearance(value: ThemePreference) {
@@ -49,13 +50,12 @@ export default function SettingsScreen() {
     }
     setSaving('appearance');
     setError(null);
-    setMessage(null);
     try {
       const result = await savePreference(value);
       if (result) setError('settings.saveError');
       else {
         setExpandedSection(null);
-        setMessage('settings.saved');
+        setToast({ id: Date.now(), text: t('settings.saved') });
       }
     } catch {
       setError('settings.saveError');
@@ -72,13 +72,13 @@ export default function SettingsScreen() {
     }
     setSaving('language');
     setError(null);
-    setMessage(null);
     try {
       const saved = await saveLanguage(value);
       if (!saved) setError('settings.languageSaveError');
       else {
         setExpandedSection(null);
-        setMessage('settings.languageSaved');
+        // Said in the language just chosen.
+        setToast({ id: Date.now(), text: translate(value, 'settings.languageSaved') });
       }
     } catch {
       setError('settings.languageSaveError');
@@ -91,6 +91,7 @@ export default function SettingsScreen() {
   const languageLabel = LANGUAGE_OPTIONS.find((option) => option.id === language)?.label ?? LANGUAGE_OPTIONS[0].label;
 
   return (
+    <View style={styles.fill}>
     <Screen>
       <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.backToProfile')} style={styles.back}>
         <Ionicons name="arrow-back" size={22} color={tokens.screenText} />
@@ -121,7 +122,6 @@ export default function SettingsScreen() {
           options={LANGUAGE_OPTIONS.map((option) => ({ id: option.id, label: option.label }))}
           selected={language} onChoose={(id) => { void chooseLanguage(id as LanguagePreference); }} />
       </Section>
-      {message && <View style={styles.status}><Ionicons name="checkmark-circle" size={18} color={tokens.successText} /><Text style={[styles.statusText, { color: tokens.successText }]} accessibilityRole="alert">{t(message)}</Text></View>}
       {error && <View style={styles.status}><Ionicons name="alert-circle" size={18} color={tokens.errorText} /><Text style={[styles.statusText, { color: tokens.errorText }]} accessibilityRole="alert">{t(error)}</Text></View>}
 
       <Section title={t('settings.help')}>
@@ -133,6 +133,8 @@ export default function SettingsScreen() {
         <LinkRow icon="document-text-outline" accent={profileAccents.programme} label={t('legal.termsTitle')} onPress={() => router.push('/terms-of-use')} last />
       </Section>
     </Screen>
+    <FinanceToast testID="settings-toast" toast={toast} onDone={() => setToast(null)} />
+    </View>
   );
 }
 
@@ -189,6 +191,7 @@ function Choice({ icon, accent, title, value, expanded, saving, disabled, onTogg
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -spacing.space3, marginBottom: spacing.space3 },
   title: { ...typography.screenTitle, marginBottom: spacing.space4 },
   about: { flexDirection: 'row', alignItems: 'center', gap: spacing.space4, borderRadius: radius.radiusLg, padding: spacing.space4 },

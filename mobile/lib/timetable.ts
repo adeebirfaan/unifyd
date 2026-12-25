@@ -142,6 +142,23 @@ export function draftToRow(draft: ClassDraft, userId: string, academicSession: s
   };
 }
 
+/**
+ * Whether an insert whose reply was lost was saved after all: the IDs of its rows among the entries read back, or null.
+ * The insert is one statement (all rows or none), so every row must be found, each on its own entry that was not known before.
+ */
+export function findInserted(rows: readonly ReturnType<typeof draftToRow>[], knownIds: ReadonlySet<string>, entries: readonly TimetableEntry[]): string[] | null {
+  const details = (row: Omit<TimetableEntry, 'id' | 'academic_session' | 'semester' | 'student_semester_course_id'>) =>
+    JSON.stringify([row.course_code, row.course_name, row.day_of_week, canonicalTime(row.start_time), canonicalTime(row.end_time), row.location, row.section_label, row.entry_source]);
+  const fresh = entries.filter((entry) => !knownIds.has(entry.id));
+  const ids: string[] = [];
+  for (const row of rows) {
+    const index = fresh.findIndex((entry) => details(entry) === details(row));
+    if (index < 0) return null;
+    ids.push(fresh.splice(index, 1)[0]!.id);
+  }
+  return ids.length ? ids : null;
+}
+
 export type ClashSlot = { key: string; label: string; day: number | null; start: string | null; end: string | null };
 
 /**

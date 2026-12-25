@@ -19,3 +19,17 @@ export async function loadTimetableEntries(userId: string, choice: SemesterChoic
   }
   return sortEntries(entries);
 }
+
+/** Removes the given saved classes in one request (the ones an import replaces). */
+export async function deleteTimetableEntries(userId: string, ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await supabase.from('timetable_entries').delete().eq('user_id', userId).in('id', [...ids]);
+  if (error) throw error;
+}
+
+/** Removes every saved class of one session and semester; other semesters are untouched. */
+export async function clearTimetable(userId: string, choice: SemesterChoice): Promise<void> {
+  const { error } = await supabase.from('timetable_entries').delete()
+    .eq('user_id', userId).eq('academic_session', choice.academicSession).eq('semester', choice.semester);
+  if (error) throw error;
+}

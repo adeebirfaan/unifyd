@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -7,17 +7,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { SelectionField } from '@/components/profile/SelectionField';
 import { dayKey } from '@/components/timetable/ClassFields';
 import { DayList, listDays } from '@/components/timetable/DayList';
 import { WeekGrid } from '@/components/timetable/WeekGrid';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { isAcademicSession, loadCatalogSessions, readSemesterChoice, writeSemesterChoice } from '@/lib/semesterCourses';
 import type { Semester } from '@/lib/semesterCourses';
 import { entrySlot, findClashes, isoWeekday } from '@/lib/timetable';
 import type { TimetableEntry } from '@/lib/timetable';
-import { loadTimetableEntries } from '@/lib/timetableEntries';
+import { clearTimetable, loadTimetableEntries } from '@/lib/timetableEntries';
 import { hasCourseCatalogue } from '@/constants/universities';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
@@ -44,7 +48,9 @@ export default function TimetableScreen() {
   // Day view by default (2026-12-06 owner request: the week grid felt cramped); today is chosen first.
   const [view, setView] = useState<'day' | 'week'>('day');
   const [day, setDay] = useState(() => isoWeekday(new Date()));
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [termOpen, setTermOpen] = useState(false);
+  const [clearing, setClearing] = useState<'asking' | 'busy' | 'failed' | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -79,6 +85,13 @@ export default function TimetableScreen() {
     const versions = version;
     return () => { ++versions.current; };
   }, [load]));
+  // The result a returning screen passed in: the shared pill (leaves by itself), shown once, then the parameter is cleared.
+  useFocusEffect(useCallback(() => {
+    const text = saved ? t('timetable.saved') : updated ? t('timetable.updated') : deleted ? t('timetable.deleted') : imported ? t('timetable.importSaved', { count: imported }) : null;
+    if (!text) return;
+    setToast({ id: Date.now(), text });
+    router.setParams({ saved: undefined, updated: undefined, deleted: undefined, imported: undefined });
+  }, [saved, updated, deleted, imported, t]));
   useEffect(() => {
     if (userId && isAcademicSession(academicSession)) void writeSemesterChoice(userId, { academicSession: academicSession.trim(), semester }).catch(() => undefined);
   }, [userId, academicSession, semester]);
@@ -89,13 +102,22 @@ export default function TimetableScreen() {
   const clashes = findClashes(entries.map(entrySlot));
   const clashing = new Set(clashes.flatMap(([a, b]) => [a.key, b.key]));
   const pad = (value: number) => String(value).padStart(2, '0');
-  const feedback = saved ? t('timetable.saved') : updated ? t('timetable.updated') : deleted ? t('timetable.deleted') : imported ? t('timetable.importSaved', { count: imported }) : null;
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
 
   // A weekend day with no classes is not offered, so fall back to Monday.
   const shownDay = listDays(entries).includes(day) ? day : 1;
   const openEntry = (entry: TimetableEntry) => router.push({ pathname: '/timetable-entry', params: { ...params, id: entry.id } });
   const addClass = () => router.push({ pathname: '/timetable-entry', params: view === 'day' ? { ...params, day: String(shownDay) } : params });
+  async function clearAll() {
+    if (!userId || clearing === 'busy') return;
+    setClearing('busy');
+    try {
+      await clearTimetable(userId, { academicSession: academicSession.trim(), semester });
+      setClearing(null);
+      setToast({ id: Date.now(), text: t('timetable.cleared') });
+      void load();
+    } catch { setClearing('failed'); }
+  }
   const termLine = validSession ? t('studies.semesterLabel', { session: academicSession.trim(), semester }) : t('timetable.chooseTerm');
 
   return <><ScrollView style={{ backgroundColor: tokens.screenBackground }} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]}
@@ -116,7 +138,6 @@ export default function TimetableScreen() {
         <Ionicons name="chevron-down" size={16} color={validSession ? tokens.mutedText : tokens.pageAccent} />
       </Pressable>
     </View>
-    {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
     {!validSession ? <Pressable onPress={() => setTermOpen(true)} style={card}><Ionicons name="calendar-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('timetable.chooseSession')}</Text></Pressable>
       : state === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('timetable.loading')}</Text></View>
         : state === 'error' ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('timetable.loadError')}</Text><PrimaryButton onPress={() => { void load(); }}>{t('timetable.retry')}</PrimaryButton></View>
@@ -143,9 +164,15 @@ export default function TimetableScreen() {
               {clashes.map(([a, b]) => <Text key={`${a.key}-${b.key}`} style={[styles.muted, { color: tokens.cardErrorText }]}>{t('timetable.clashPair', { a: a.label, b: b.label, day: t(dayKey(a.day!)) })}</Text>)}
             </View>}
             <AppButton testID="timetable-add" label={t('timetable.add')} onPress={addClass} />
+            {entries.length > 0 && <AppButton testID="timetable-clear" variant="danger" onPage icon="trash-outline" label={t('timetable.clear')} onPress={() => setClearing('asking')} />}
           </>}
     <View style={styles.notice}><Ionicons name="information-circle-outline" size={19} color={tokens.mutedText} /><Text style={[styles.noticeText, { color: tokens.mutedText }]}>{t('timetable.notOfficial')}</Text></View>
   </ScrollView>
+
+  <ConfirmDialog testID="timetable-clear-dialog" visible={clearing !== null} destructive busy={clearing === 'busy'} title={t('timetable.clearConfirm')}
+    body={t(entries.length === 1 ? 'timetable.clearBodyOne' : 'timetable.clearBodyMany', { count: entries.length, session: academicSession.trim(), semester })}
+    error={clearing === 'failed' ? t('timetable.clearError') : null} confirmLabel={t('timetable.clearAction')} cancelLabel={t('timetable.cancel')}
+    onConfirm={() => { void clearAll(); }} onCancel={() => setClearing(null)} />
 
   {/* Session and semester live in a sheet behind the one-line summary under the title. */}
   <Modal visible={termOpen} transparent animationType="slide" onRequestClose={() => setTermOpen(false)}>
@@ -160,7 +187,8 @@ export default function TimetableScreen() {
         <AppButton label={t('timetable.termDone')} onPress={() => setTermOpen(false)} />
       </View>
     </View>
-  </Modal></>;
+  </Modal>
+  <FinanceToast testID="timetable-toast" toast={toast} onDone={() => setToast(null)} /></>;
 }
 
 const styles = StyleSheet.create({
@@ -182,5 +210,5 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { ...typography.label, flex: 1, lineHeight: 20 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 }, cardTitle: { ...typography.sectionTitle, flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, muted: { ...typography.body, lineHeight: 22 },
-  gridWrap: { marginHorizontal: -spacing.space4 }, dimmed: { opacity: 0.5 }, feedback: { ...typography.label },
+  gridWrap: { marginHorizontal: -spacing.space4 }, dimmed: { opacity: 0.5 },
 });

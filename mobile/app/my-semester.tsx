@@ -7,6 +7,8 @@ import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { SelectionField } from '@/components/profile/SelectionField';
 import { courseColour } from '@/components/timetable/WeekGrid';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
@@ -52,7 +54,8 @@ export default function MySemesterScreen() {
   const [confirm, setConfirm] = useState<StudentSemesterCourse | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const showToast = (text: string) => setToast({ id: Date.now(), text });
   const [termOpen, setTermOpen] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addedCount, setAddedCount] = useState(0);
@@ -103,7 +106,7 @@ export default function MySemesterScreen() {
 
   async function openCatalog() {
     if (!isAcademicSession(academicSession)) { setActionError(t('semester.sessionFormat')); return; }
-    setActionError(null); setFeedback(null); setSearch(''); setAddedCount(0); setPickerOpen(true); setCatalogState('loading');
+    setActionError(null); setSearch(''); setAddedCount(0); setPickerOpen(true); setCatalogState('loading');
     try { setCatalog(await loadCatalogCourses({ academicSession: academicSession.trim(), semester })); setCatalogState('ready'); }
     catch { setCatalogState('error'); }
   }
@@ -134,7 +137,7 @@ export default function MySemesterScreen() {
   function closePicker() {
     if (addingId) return;
     setPickerOpen(false);
-    if (addedCount) setFeedback(addedCount === 1 ? t('semester.subjectSaved') : t('semester.addedCount', { count: addedCount }));
+    if (addedCount) showToast(addedCount === 1 ? t('semester.subjectSaved') : t('semester.addedCount', { count: addedCount }));
   }
 
   /** From the picker's "Can't find it?" link: close the catalogue, then open the custom form. */
@@ -172,7 +175,7 @@ export default function MySemesterScreen() {
           .eq('id', form.id).eq('user_id', userId).select('id').maybeSingle();
         if (error || !data) throw error ?? new Error('not found');
       }
-      setForm(null); setFeedback(t(form === 'new' ? 'semester.subjectSaved' : 'semester.subjectUpdated'));
+      setForm(null); showToast(t(form === 'new' ? 'semester.subjectSaved' : 'semester.subjectUpdated'));
       await loadSelected(true);
     } catch { setActionError(t('semester.saveError')); }
     finally { setBusy(false); }
@@ -185,7 +188,7 @@ export default function MySemesterScreen() {
       const { data, error } = await supabase.from('student_semester_courses').delete()
         .eq('id', confirm.id).eq('user_id', userId).select('id').maybeSingle();
       if (error || !data) throw error ?? new Error('not found');
-      setConfirm(null); setFeedback(t('semester.subjectDeleted'));
+      setConfirm(null); showToast(t('semester.subjectDeleted'));
       await loadSelected(true);
     } catch { setActionError(t('semester.deleteError')); }
     finally { setBusy(false); }
@@ -219,7 +222,6 @@ export default function MySemesterScreen() {
         {validSession && state === 'ready' && summary.knownTotal > 19 && <View style={styles.notice}><Ionicons name="alert-circle-outline" size={18} color={tokens.cardWarningText} /><Text style={[styles.small, styles.noticeText, { color: tokens.cardWarningText }]}>{t('semester.overNineteen')}</Text></View>}
       </View>
       {actionError && !pickerOpen && !form && !confirm && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{actionError}</Text>}
-      {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
       {state === 'error' ? <View style={card}><Text style={[styles.muted, { color: tokens.cardText }]}>{t('semester.loadError')}</Text><PrimaryButton onPress={() => { if (initializationError) { setInitialized(false); setInitializationError(false); setState('loading'); setInitializationAttempt((count) => count + 1); } else void loadSelected(); }}>{t('semester.retry')}</PrimaryButton></View>
         : !initialized || state === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.loading')}</Text></View>
           : !validSession ? <Pressable onPress={() => setTermOpen(true)} style={card}><Ionicons name="calendar-outline" size={28} color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('semester.chooseSession')}</Text></Pressable>
@@ -240,6 +242,8 @@ export default function MySemesterScreen() {
       {state !== 'error' && <AppButton testID="semester-add" icon="add" label={t('semester.add')} disabled={!validSession} onPress={() => { if (catalogue) void openCatalog(); else openForm('new'); }} />}
       <View style={styles.notice}><Ionicons name="information-circle-outline" size={19} color={tokens.mutedText} /><Text style={[styles.small, styles.noticeText, { color: tokens.mutedText }]}>{t(catalogue ? 'semester.helper' : 'semester.helperOwn')}</Text></View>
     </ScrollView>
+
+    <FinanceToast testID="semester-toast" toast={toast} onDone={() => setToast(null)} />
 
     {/* Session and semester live in a sheet behind the one-line summary, as on My timetable. */}
     <Modal visible={termOpen} transparent animationType="slide" onRequestClose={() => setTermOpen(false)}><View style={styles.modalRoot}>
@@ -326,7 +330,7 @@ const styles = StyleSheet.create({
   countText: { ...typography.body, fontWeight: '600', marginTop: spacing.space1 },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 },
   cardTitle: { ...typography.sectionTitle, flex: 1 }, muted: { ...typography.body, lineHeight: 22 }, small: { ...typography.label, lineHeight: 19 },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { flex: 1 }, error: { ...typography.label }, feedback: { ...typography.label },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.space2 }, noticeText: { flex: 1 }, error: { ...typography.label },
   list: { borderRadius: radius.radiusLg, borderWidth: 1, overflow: 'hidden' },
   subjectRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space2 },
   codeDot: { width: 8, height: 8, borderRadius: 4 },

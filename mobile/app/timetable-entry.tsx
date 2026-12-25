@@ -69,7 +69,8 @@ export default function TimetableEntryScreen() {
 
   const errors = validateDraft(draft);
   const clashNames = findClashes([{ key: draft.key, label: '', day: draft.day, start: draft.start, end: draft.end }, ...others.map(entrySlot)])
-    .map(([, other]) => other.label);
+    // Only this class's clashes (it is first in the list, so first in its pairs), not those between other classes.
+    .filter(([own]) => own.key === draft.key).map(([, other]) => other.label);
 
   async function save() {
     if (!userId || busy) return;
@@ -105,7 +106,7 @@ export default function TimetableEntryScreen() {
   }
 
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
-  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: tokens.screenBackground }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.space4, paddingBottom: insets.bottom + spacing.space8 }]} keyboardShouldPersistTaps="handled">
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={22} color={tokens.screenText} /></Pressable>
       <Text style={[styles.title, { color: tokens.screenText }]} accessibilityRole="header">{t(id ? 'timetable.editTitle' : 'timetable.addTitle')}</Text>

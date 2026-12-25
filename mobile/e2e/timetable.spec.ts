@@ -18,6 +18,8 @@ const matches = (row: Row, filters: readonly (readonly [string, string])[]) => f
  */
 async function mockData(page: Page, userId: string) {
   const store: Row[] = [];
+  let nextId = 0;
+  const failures = { deletes: 0, reads: 0, lostReplies: 0 };
   const writes: { method: string; body: unknown }[] = [];
   await page.route('**/rest/v1/catalog_courses*', (route) => json(route, 200, [{ academic_session: session }]));
   await page.route('**/rest/v1/student_semester_courses*', (route) => json(route, 200, [{ ...subject, user_id: userId }]));
@@ -26,12 +28,15 @@ async function mockData(page: Page, userId: string) {
     const filters = eqFilters(request.url());
     const single = (request.headers().accept ?? '').includes('vnd.pgrst.object');
     const respond = (rows: Row[]) => single ? (rows[0] ? json(route, 200, rows[0]) : json(route, 406, { code: 'PGRST116' })) : json(route, 200, rows);
+    if (request.method() === 'GET' && failures.reads > 0) { failures.reads -= 1; return json(route, 400, { message: 'Failed' }); }
     if (request.method() === 'GET') return respond(store.filter((row) => matches(row, filters)));
     if (request.method() === 'POST') {
       const body = request.postDataJSON() as Row | Row[];
       writes.push({ method: 'POST', body });
-      for (const row of Array.isArray(body) ? body : [body]) store.push({ ...row, id: `00000000-0000-4000-9000-${String(store.length + 1).padStart(12, '0')}`, start_time: `${String(row.start_time)}:00`, end_time: `${String(row.end_time)}:00` });
-      return route.fulfill({ status: 201, body: '' });
+      const added = (Array.isArray(body) ? body : [body]).map((row): Row => ({ ...row, id: `00000000-0000-4000-9000-${String(++nextId).padStart(12, '0')}`, start_time: `${String(row.start_time)}:00`, end_time: `${String(row.end_time)}:00` }));
+      store.push(...added);
+      if (failures.lostReplies > 0) { failures.lostReplies -= 1; return route.abort('connectionreset'); }
+      return json(route, 201, added);
     }
     if (request.method() === 'PATCH') {
       const body = request.postDataJSON() as Row;
@@ -42,13 +47,15 @@ async function mockData(page: Page, userId: string) {
     }
     if (request.method() === 'DELETE') {
       writes.push({ method: 'DELETE', body: null });
-      const rows = store.filter((row) => matches(row, filters));
+      if (failures.deletes > 0) { failures.deletes -= 1; return json(route, 400, { message: 'Failed' }); }
+      const ids = /^in\.\((.*)\)$/.exec(new URL(request.url()).searchParams.get('id') ?? '')?.[1]?.split(',');
+      const rows = store.filter((row) => matches(row, filters) && (!ids || ids.includes(String(row.id))));
       for (const row of rows) store.splice(store.indexOf(row), 1);
       return respond(rows.map((row) => ({ id: row.id })));
     }
     return route.fulfill({ status: 405, body: '' });
   });
-  return { store, writes };
+  return { store, writes, failures };
 }
 
 async function mockImport(page: Page, reply: (route: Route) => Promise<void>) {
@@ -160,7 +167,7 @@ test('a partial import is valid: confirmed classes save while wrong and incomple
   await expect(page.getByText('Some classes overlap. You can still save them.')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Add 3 classes to my timetable' }).click();
-  await expect(page.getByText('Timetable saved: 3 classes.')).toBeVisible();
+  await expect(page.getByTestId('timetable-toast')).toContainText('Timetable saved: 3 classes.');
   expect(writes).toHaveLength(1);
   expect(writes[0]!.body).toEqual([
     expect.objectContaining({ academic_session: session, semester: 1, student_semester_course_id: subject.id, course_code: 'BCS3453', course_name: 'INTEGRATED APPLICATION DEVELOPMENT FRAMEWORK', day_of_week: 2, start_time: '08:00', end_time: '09:50', location: 'BZ-01-100', section_label: '01B', entry_source: 'timetable_import' }),
@@ -215,6 +222,88 @@ test('a review with only incomplete candidates saves nothing and can be left wit
   expect(writes).toEqual([]);
 });
 
+test('an import can replace the whole timetable or add to it, and all classes can be removed at once', async ({ page }) => {
+  test.skip(!process.env.EXPO_PUBLIC_OCR_API_URL, 'The OCR API URL is not configured for Expo Web.');
+  await page.clock.setFixedTime(new Date('2026-10-06T07:00:00+08:00')); // Tuesday
+  // With the clock fixed, an animation never ends; Reduce Motion lets the pill leave.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const id = await userId();
+  const { store, writes, failures } = await mockData(page, id);
+  const saved = (rowId: string, name: string, semester: number): Row => ({ id: rowId, user_id: id, academic_session: session, semester, student_semester_course_id: null, course_code: null, course_name: name, day_of_week: 2, start_time: '08:00:00', end_time: '09:50:00', location: null, section_label: null, entry_source: 'manual' });
+  store.push(saved('00000000-0000-4000-8000-0000000000b1', 'Old class A', 1), saved('00000000-0000-4000-8000-0000000000b2', 'Old class B', 1), saved('00000000-0000-4000-8000-0000000000b3', 'Other semester', 2));
+  const names = () => store.map((row) => row.course_name);
+  await mockImport(page, (route) => json(route, 200, {
+    candidates: [{ id: 'c1', courseCode: 'BCS2313', courseName: 'NEW CLASS', dayOfWeek: 2, startTime: '08:00', endTime: '09:50', location: null, sectionLabel: null, confidence: 'medium' }],
+    warnings: ['REVIEW_REQUIRED'], pagesProcessed: 1, totalPages: 1,
+  }));
+  const review = async () => {
+    await page.getByTestId('timetable-import').click();
+    await chooseFile(page, 'Choose from Photos', 'timetable.png', 'image/png');
+    await page.getByRole('button', { name: 'Read timetable' }).click();
+    await expect(page.getByTestId('timetable-mode-replace')).toBeChecked();
+  };
+  const dialog = page.getByTestId('timetable-replace-dialog');
+
+  await openTimetable(page);
+  await review();
+  // Replaced classes are not clashes; keeping them brings the warning back.
+  await expect(page.getByText(/Some classes overlap/)).toHaveCount(0);
+  await page.getByTestId('timetable-mode-add').click();
+  await expect(page.getByText(/Some classes overlap/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add 1 class to my timetable' })).toBeVisible();
+  await page.getByTestId('timetable-mode-replace').click();
+
+  // Cancelling changes nothing.
+  await page.getByRole('button', { name: 'Replace with 1 class' }).click();
+  await expect(dialog).toContainText('Your 2 saved classes for 2026/2027, Semester 1 will be removed');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(writes).toEqual([]);
+
+  // A failed removal keeps everything. Only the removal can be retried: the new classes can never be saved again.
+  // The reply to the save is lost too: the app reads the timetable back, finds the classes, and carries on.
+  failures.deletes = 2;
+  failures.lostReplies = 1;
+  await page.getByRole('button', { name: 'Replace with 1 class' }).click();
+  await dialog.getByRole('button', { name: 'Replace' }).click();
+  await expect(page.getByText(/could not confirm that the old ones were removed/)).toBeVisible();
+  expect(names()).toEqual(['Old class A', 'Old class B', 'Other semester', 'NEW CLASS']);
+  await expect(page.getByTestId('timetable-mode-add')).toHaveCount(0);
+  await expect(page.getByTestId('review-class')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove old classes' }).click();
+  await expect(page.getByText('We could not remove the old classes. Please try again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove old classes' }).click();
+  await expect(page.getByText('Timetable saved: 1 classes.')).toBeVisible();
+  expect(names()).toEqual(['Other semester', 'NEW CLASS']);
+  expect(writes.filter((write) => write.method === 'POST')).toHaveLength(1);
+
+  // Adding keeps the saved classes and asks nothing; two taps in the same moment save once.
+  // Here the reply is lost and reading back fails as well, so an error shows; trying again must not save a second copy.
+  await review();
+  await page.getByTestId('timetable-mode-add').click();
+  failures.lostReplies = 1; failures.reads = 1;
+  await page.getByRole('button', { name: 'Add 1 class to my timetable' }).evaluate((button: HTMLElement) => { button.click(); button.click(); });
+  await expect(page.getByText('We could not save this class. Please try again.')).toBeVisible();
+  expect(failures).toEqual({ deletes: 0, reads: 0, lostReplies: 0 });
+  await page.getByRole('button', { name: 'Add 1 class to my timetable' }).click();
+  await expect(page.getByTestId('timetable-day-class')).toHaveCount(2);
+  expect(names()).toEqual(['Other semester', 'NEW CLASS', 'NEW CLASS']);
+  expect(writes.filter((write) => write.method === 'POST')).toHaveLength(2);
+
+  // Remove all clears this semester only, after a confirmation; a failure is shown in the dialog.
+  failures.deletes = 1;
+  await page.getByTestId('timetable-clear').click();
+  const clear = page.getByTestId('timetable-clear-dialog');
+  await expect(clear).toContainText('All 2 classes for 2026/2027, Semester 1 will be removed.');
+  await clear.getByRole('button', { name: 'Remove all' }).click();
+  await expect(clear.getByText('We could not remove your classes. Please try again.')).toBeVisible();
+  await clear.getByRole('button', { name: 'Remove all' }).click();
+  await expect(page.getByTestId('timetable-toast')).toContainText('All classes removed.');
+  await expect(page.getByTestId('timetable-toast')).toHaveCount(0);
+  await expect(page.getByTestId('timetable-empty')).toBeVisible();
+  await expect(page.getByTestId('timetable-clear')).toHaveCount(0);
+  expect(names()).toEqual(['Other semester']);
+});
+
 test('classes can be added, edited, and deleted by hand; touching times do not clash', async ({ page }) => {
   // Wednesday 7 October 2026, 18:00: the next class is on a later day.
   await page.clock.setFixedTime(new Date('2026-10-07T18:00:00+08:00'));
@@ -265,6 +354,17 @@ test('classes can be added, edited, and deleted by hand; touching times do not c
   expect(patch).not.toHaveProperty('user_id');
   expect(patch).not.toHaveProperty('entry_source');
   await expect(page.getByTestId('timetable-clashes')).toContainText('Algorithms lecture and Algorithms lab overlap on Thursday.');
+
+  // The warning names only the classes this one overlaps, never a clash between two other classes.
+  await page.getByTestId('timetable-add').click();
+  await page.getByRole('button', { name: 'Day: Choose a day' }).click();
+  await page.getByRole('radio', { name: 'Thursday' }).click();
+  await page.getByRole('textbox', { name: 'Start time' }).fill('10:30');
+  await page.getByRole('textbox', { name: 'End time' }).fill('12:00');
+  await expect(page.getByText('Overlaps with Algorithms lab on this day. You can still save it.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Start time' }).fill('11:00');
+  await expect(page.getByText(/Overlaps with/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Edit Algorithms lab, Thursday 09:30–11:00' }).click();
   await page.getByRole('button', { name: 'Delete class' }).click();

@@ -4,6 +4,8 @@ import { Animated, Keyboard, Modal, Pressable, RefreshControl, SectionList, Styl
 import { Text, TextInput } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { bucketLabelKey, TaskFilterPanel } from '@/components/planner/TaskFilterPanel';
 import { TaskRow } from '@/components/planner/TaskRow';
 import { radius, spacing, typography } from '@/constants/theme';
@@ -24,9 +26,10 @@ import { useI18n } from '@/providers/LanguageProvider';
  * A search box and a filter button (`TaskFilterPanel`: due and subject together). Active filters show as removable tags.
  * While searching or filtering every group is open, so a match is never hidden. All of it resets when the sheet opens again.
  */
-export function AllTasksSheet({ visible, tasks, state, now, refreshing, busyId, onRefresh, onClose, onOpenTask, onToggle }: {
+export function AllTasksSheet({ visible, tasks, state, now, refreshing, busyId, onRefresh, onClose, onOpenTask, onToggle, toast, onToastDone }: {
   visible: boolean; tasks: readonly TaskRecord[]; state: 'loading' | 'ready' | 'error'; now: Date; refreshing: boolean; busyId: string | null;
   onRefresh: () => void; onClose: () => void; onOpenTask: (task: TaskRecord) => void; onToggle: (task: TaskRecord) => void;
+  toast: ToastMessage | null; onToastDone: () => void;
 }) {
   const { tokens } = useAppearance();
   const { t } = useI18n();
@@ -45,6 +48,8 @@ export function AllTasksSheet({ visible, tasks, state, now, refreshing, busyId, 
         <SheetBody tasks={tasks} state={state} now={now} refreshing={refreshing} busyId={busyId} onRefresh={onRefresh} onClose={close} filterOpen={filterOpen} onFilterOpen={setFilterOpen}
           onOpenTask={onOpenTask} onToggle={onToggle} headerHandlers={headerHandlers} listHandlers={listHandlers} onListScroll={onListScroll} bottom={insets.bottom} />
       </Animated.View>
+      {/* The page's own pill would sit behind this sheet. */}
+      <FinanceToast testID="studies-toast" toast={toast} onDone={onToastDone} />
     </View>
   </Modal>;
 }

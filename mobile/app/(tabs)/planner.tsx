@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
@@ -7,6 +7,8 @@ import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
+import { FinanceToast } from '@/components/finance/FinanceToast';
+import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { IconQuickActions } from '@/components/IconQuickActions';
 import { DeckSwipeHint } from '@/components/home/DeckSwipeHint';
 import { InsightDeck } from '@/components/home/InsightDeck';
@@ -15,6 +17,7 @@ import { StudyTimeDeckCard, TasksDeckCard, TodayDeckCard } from '@/components/pl
 import type { Loadable } from '@/components/planner/StudiesCards';
 import { TaskRow } from '@/components/planner/TaskRow';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { CARD_SHADES } from '@/lib/cardShades';
 import { loadFocusRecords, readFocusGoal } from '@/lib/focusHistory';
 import { mergeFocusRecords, recordFromBlock, summarizeFocus, weekStart } from '@/lib/focusInsights';
@@ -32,9 +35,18 @@ import { useScrollTopOnLeave } from '@/hooks/useScrollTopOnLeave';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
+import type { TranslationKey } from '@/constants/i18n';
 
 type LoadState = 'loading' | 'ready' | 'error';
 const PAGE_SIZE = 500;
+/** A reminder that was not set: the pill's short second line, and the full sentence for screen readers. */
+const REMINDER_ISSUES: Record<string, { detail: TranslationKey; label: TranslationKey }> = {
+  past: { detail: 'subscription.reminderShort.past', label: 'task.reminderPast' },
+  permissionDenied: { detail: 'subscription.reminderShort.permissionDenied', label: 'task.reminderPermission' },
+  unsupported: { detail: 'subscription.reminderShort.unsupported', label: 'task.reminderWeb' },
+  error: { detail: 'subscription.reminderShort.error', label: 'task.reminderUnavailable' },
+  updateError: { detail: 'task.reminderShortUpdate', label: 'task.reminderUpdateError' },
+};
 
 /**
  * Studies main page (2026-10-13 revamp, matching Wallet; deck revamped 2026-12-06): a compact header, the Studies deck (Tasks, Today, Study time) with
@@ -54,7 +66,7 @@ export default function PlannerScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState(false);
-  const [localReminderIssue, setLocalReminderIssue] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const version = useRef(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollTopOnLeave(scrollRef);
@@ -127,11 +139,22 @@ export default function PlannerScreen() {
     return () => { active = false; };
   }, [userId]));
 
+  const showToast = useCallback((text: string, issue?: string) => {
+    const reminder = issue ? REMINDER_ISSUES[issue] : undefined;
+    setToast({ id: Date.now(), text, ...(reminder ? { detail: t(reminder.detail), detailLabel: t(reminder.label) } : null) });
+  }, [t]);
+  // The result a returning screen passed in: the shared pill (leaves by itself), shown once, then the parameters are cleared.
+  useFocusEffect(useCallback(() => {
+    const text = saved ? t('task.saved') : updated ? t('task.updated') : deleted ? t('task.deleted') : statusChanged === 'completed' ? t('task.completedFeedback') : statusChanged === 'reopened' ? t('task.reopenedFeedback') : null;
+    if (!text) return;
+    showToast(text, reminderIssue);
+    router.setParams({ saved: undefined, updated: undefined, deleted: undefined, statusChanged: undefined, reminderIssue: undefined });
+  }, [saved, updated, deleted, statusChanged, reminderIssue, showToast, t]));
+
   async function toggle(task: TaskRecord) {
     if (!userId || busyId) return;
     setBusyId(task.id);
     setStatusError(false);
-    setLocalReminderIssue(null);
     const completing = task.status !== 'completed';
     try {
       const { data, error } = await supabase.from('tasks').update({ status: completing ? 'completed' : 'pending', completed_at: completing ? new Date().toISOString() : null })
@@ -139,18 +162,12 @@ export default function PlannerScreen() {
       if (error || !data) { setStatusError(true); return; }
       const result = task.reminder_offset_minutes != null
         ? await syncTaskReminders(userId, language, !completing) : 'ok';
-      if (result !== 'ok' && task.reminder_offset_minutes != null && !(completing && result === 'unsupported')) setLocalReminderIssue(completing ? 'updateError' : result);
+      if (result !== 'ok' && task.reminder_offset_minutes != null && !(completing && result === 'unsupported')) showToast(t(completing ? 'task.completedFeedback' : 'task.reopenedFeedback'), completing ? 'updateError' : result);
       await loadTasks(true);
     } catch { setStatusError(true); }
     finally { setBusyId(null); }
   }
 
-  const feedback = saved ? t('task.saved') : updated ? t('task.updated') : deleted ? t('task.deleted') : statusChanged === 'completed' ? t('task.completedFeedback') : statusChanged === 'reopened' ? t('task.reopenedFeedback') : null;
-  const reminderMessage = (localReminderIssue ?? reminderIssue) === 'permissionDenied' ? t('task.reminderPermission')
-    : (localReminderIssue ?? reminderIssue) === 'unsupported' ? t('task.reminderWeb')
-      : (localReminderIssue ?? reminderIssue) === 'past' ? t('task.reminderPast')
-        : (localReminderIssue ?? reminderIssue) === 'updateError' ? t('task.reminderUpdateError')
-        : (localReminderIssue ?? reminderIssue) === 'error' ? t('task.reminderUnavailable') : null;
   const preview = state === 'ready' ? priorityTasks(tasks, now).slice(0, PRIORITY_PREVIEW_LIMIT) : [];
   const openTask = (task: TaskRecord) => router.push({ pathname: '/task-detail', params: { id: task.id } });
   const addTask = () => router.push('/add-task');
@@ -167,9 +184,7 @@ export default function PlannerScreen() {
       {/* 1. Brand band with the page title (2026-12 colour revamp). */}
       <BrandBand poof="studies" streak><Text accessibilityRole="header" style={[styles.heading, { color: colors.white }]}>{t('tab.planner')}</Text></BrandBand>
 
-      {feedback && <Text style={[styles.feedback, { color: tokens.successText }]} accessibilityRole="alert">{feedback}</Text>}
       {statusError && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{t('task.statusError')}</Text>}
-      {reminderMessage && <Text style={[styles.feedback, { color: tokens.errorText }]} accessibilityRole="alert">{reminderMessage}</Text>}
 
       {/* 2. Studies deck, as Wallet's Finance deck (2026-12-06 revamp): Tasks on the brand gradient, then Today and Study
           time on blue shades; sliding dots under the deck, and a hint on the first card naming the cards behind it. */}
@@ -219,9 +234,10 @@ export default function PlannerScreen() {
               busy={busyId === task.id} disabled={!!busyId} onOpen={() => openTask(task)} onToggle={() => { void toggle(task); }} />)}</View>}
     </ScrollView>
     <AllTasksSheet visible={allOpen} tasks={tasks} state={state} now={now} refreshing={refreshing} busyId={busyId}
-      onRefresh={() => { setNow(new Date()); void loadTasks(true); }} onClose={() => setAllOpen(false)}
+      onRefresh={() => { setNow(new Date()); void loadTasks(true); }} onClose={() => { setAllOpen(false); setToast(null); }} toast={toast} onToastDone={() => setToast(null)}
       // iOS refuses to present a screen over an open modal, so the sheet closes first.
-      onOpenTask={(task) => { setAllOpen(false); openTask(task); }} onToggle={(task) => { void toggle(task); }} />
+      onOpenTask={(task) => { setAllOpen(false); setToast(null); openTask(task); }} onToggle={(task) => { void toggle(task); }} />
+    <FinanceToast testID="studies-toast" toast={allOpen ? null : toast} onDone={() => setToast(null)} />
   </>;
 }
 

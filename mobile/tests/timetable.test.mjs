@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { draftFromCandidate, draftsToSave, draftToRow, emptyDraft, findClashes, nextClass, suggestSubject, toMinutes, validateDraft } from '../lib/timetable.ts';
+import { draftFromCandidate, draftsToSave, draftToRow, emptyDraft, findClashes, findInserted, nextClass, suggestSubject, toMinutes, validateDraft } from '../lib/timetable.ts';
 
 const slot = (key, day, start, end) => ({ key, label: key, day, start, end });
 const entry = (id, day, start, end, code = id) => ({
@@ -70,4 +70,16 @@ test('a partial import is valid: incomplete or left-out classes never block savi
   assert.deepEqual(draftsToSave([], new Set()), []);
   assert.deepEqual(draftsToSave([complete('only', 1)], new Set()).length, 1);
   assert.equal(nextClass([]), null);
+});
+
+test('classes saved by an insert whose reply was lost are found, all or none', () => {
+  const row = (name, day = 1) => draftToRow({ ...emptyDraft('x', 'timetable_import'), courseCode: 'bcs 2313', courseName: name, day, start: '8:00', end: '09:50', location: 'BZ-1' }, 'user', '2026/2027', 1);
+  const stored = (id, from) => ({ ...from, id, start_time: `${from.start_time}:00`, end_time: `${from.end_time}:00` });
+  const none = new Set();
+  assert.deepEqual(findInserted([row('A'), row('B')], none, [stored('2', row('B')), stored('1', row('A'))]), ['1', '2']);
+  assert.equal(findInserted([row('A'), row('B')], none, [stored('1', row('A'))]), null, 'a missing row means it was not this insert');
+  assert.equal(findInserted([row('A')], new Set(['1']), [stored('1', row('A'))]), null, 'the same class saved before does not count');
+  assert.equal(findInserted([row('A'), row('A')], none, [stored('1', row('A'))]), null, 'one saved class cannot stand for two');
+  assert.equal(findInserted([row('A', 2)], none, [stored('1', row('A'))]), null);
+  assert.equal(findInserted([], none, []), null);
 });

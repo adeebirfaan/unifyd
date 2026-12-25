@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { dayKey, dayShortKey } from '@/components/timetable/ClassFields';
@@ -113,6 +113,8 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
             {placed.map(({ entry, start, end, lane, lanes }) => {
               const colour = palette[colourIndex(entry.course_code ?? entry.course_name)]!;
               const laneWidth = (dayWidth - 4) / lanes;
+              // Android ignores minimumFontScale and shrinks text to 4 pt, so narrow side-by-side blocks keep their size there and are cut instead.
+              const shrink = Platform.OS !== 'android' || lanes === 1;
               const time = `${shortTime(entry.start_time)}–${shortTime(entry.end_time)}`;
               return <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={t('timetable.openEntry', { name: entry.course_name, day: t(dayKey(day)), time })} onPress={() => onOpen(entry)}
                 style={[styles.block, {
@@ -120,8 +122,8 @@ export function WeekGrid({ entries, clashing, onOpen, onAdd }: {
                   left: 2 + lane * laneWidth, width: laneWidth - 2, backgroundColor: colour.background,
                   borderLeftColor: clashing.has(entry.id) ? tokens.cardErrorText : colour.edge, borderWidth: clashing.has(entry.id) ? 1.5 : 0, borderColor: tokens.cardErrorText,
                 }]}>
-                <Text style={[styles.code, { color: colour.text }]} numberOfLines={entry.course_code ? 1 : 2} adjustsFontSizeToFit={!!entry.course_code} minimumFontScale={0.8}>{entry.course_code ?? entry.course_name}</Text>
-                {entry.location && <Text style={[styles.room, { color: mode === 'dark' ? colour.text : '#212529' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{entry.location}</Text>}
+                <Text style={[styles.code, { color: colour.text }]} numberOfLines={entry.course_code && shrink ? 1 : 2} adjustsFontSizeToFit={shrink && !!entry.course_code} minimumFontScale={0.8}>{entry.course_code ?? entry.course_name}</Text>
+                {entry.location && <Text style={[styles.room, { color: mode === 'dark' ? colour.text : '#212529' }]} numberOfLines={1} adjustsFontSizeToFit={shrink} minimumFontScale={0.75}>{entry.location}</Text>}
               </Pressable>;
             })}
           </View>;

@@ -18,6 +18,9 @@ async function cleanup() {
   } finally { await client.auth.signOut(); }
 }
 
+// A stuck step fails by name instead of using up the whole test time.
+test.use({ actionTimeout: 20_000 });
+
 test('student can create, edit, complete, reopen, and delete an owned task', async ({ page }) => {
   try {
     await page.goto('/');
@@ -37,8 +40,19 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await page.getByTestId('task-add-note').click();
     await page.getByRole('textbox', { name: 'Description (optional)' }).fill('E2E description');
     await page.getByRole('button', { name: 'Save task' }).click();
-    await expect(page.getByText(`${prefix} original`)).toBeVisible();
-    await page.getByRole('button', { name: `Open task ${prefix} original` }).click();
+    // The shared pill says so and leaves by itself.
+    const toast = page.getByTestId('studies-toast').filter({ visible: true });
+    await expect(toast).toContainText('Task saved.');
+    await expect(toast).toHaveCount(0);
+    // Priority tasks shows only the five most urgent, so an account with many tasks may leave this one out: use All tasks.
+    const sheet = page.getByTestId('all-tasks-sheet');
+    const findInAllTasks = async () => {
+      await page.getByTestId('view-all-tasks').filter({ visible: true }).click();
+      // Groups can start folded; a search opens every group with a match.
+      await sheet.getByTestId('all-tasks-search').fill(prefix);
+    };
+    await findInAllTasks();
+    await sheet.getByRole('button', { name: `Open task ${prefix} original` }).click();
     await expect(page.getByText('E2E description')).toBeVisible();
     await page.getByRole('button', { name: 'Edit task' }).click();
     await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(`${prefix} original`);
@@ -49,16 +63,22 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     await page.getByRole('radio', { name: 'High', exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Pending', exact: true })).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('radio', { name: 'Ongoing', exact: true }).click();
+    await page.getByRole('radio', { name: 'At deadline', exact: true }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText(`${prefix} edited`)).toBeVisible();
-    await page.getByRole('button', { name: `Complete task ${prefix} edited` }).click();
-    // A completed task leaves Priority tasks; All tasks lists it under Completed, where it can be reopened.
-    await expect(page.getByRole('button', { name: `Complete task ${prefix} edited` })).toHaveCount(0);
-    await page.getByTestId('view-all-tasks').filter({ visible: true }).click();
-    const sheet = page.getByTestId('all-tasks-sheet');
-    // Completed can start folded; a search opens every group with a match.
-    await sheet.getByTestId('all-tasks-search').fill(prefix);
+    // A reminder that was not set is a short second line in the same pill, never a red paragraph on the page.
+    await expect(toast).toContainText('Task updated.');
+    await expect(toast).toContainText(/Reminder time has passed|Reminders work in the mobile app/);
+    await expect(page.getByText(/no notification was scheduled|Local reminders are available/)).toHaveCount(0);
+    await expect(toast).toHaveCount(0);
+    await findInAllTasks();
+    await sheet.getByRole('button', { name: `Complete task ${prefix} edited` }).click();
+    // A completed task moves to Completed, where it can be reopened.
+    await expect(sheet.getByRole('button', { name: `Complete task ${prefix} edited` })).toHaveCount(0);
     await sheet.getByRole('button', { name: `Reopen task ${prefix} edited` }).click();
+    // The reminder note shows in front of the open sheet: a real click reaches it.
+    await expect(toast).toContainText('Task reopened.');
+    await toast.click();
+    await expect(toast).toHaveCount(0);
     await expect(sheet.getByRole('button', { name: `Complete task ${prefix} edited` })).toBeVisible();
     await sheet.getByRole('button', { name: `Open task ${prefix} edited` }).click();
     await page.getByRole('button', { name: 'Delete task' }).click();

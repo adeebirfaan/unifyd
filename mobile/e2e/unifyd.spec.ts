@@ -327,6 +327,7 @@ test('profile controls, settings preferences, and legal pages', async ({ page })
     await expect(page.getByRole('radio', { name: 'Bahasa Melayu' })).toHaveCount(0);
     await language.click();
     await page.getByRole('radio', { name: 'Bahasa Melayu' }).click();
+    await expect(page.getByTestId('settings-toast')).toContainText('Bahasa disimpan.');
     await expect(page.getByText('Tetapan', { exact: true }).locator('visible=true').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bahasa: Bahasa Melayu' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'English' })).toHaveCount(0);

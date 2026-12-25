@@ -213,7 +213,7 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     await page.getByRole('textbox', { name: 'Subject name' }).fill(`${prefix} Alpha edited`);
     await page.getByRole('textbox', { name: 'Credit hours (optional)' }).fill('3');
     await page.getByRole('button', { name: 'Save subject' }).click();
-    await expect(page.getByText('Subject updated.')).toBeVisible();
+    await expect(page.getByTestId('semester-toast')).toContainText('Subject updated.');
     await expect(page.getByTestId('semester-count')).toContainText(`· ${baseKnown + 7} credits`);
     if (baseKnown + 7 <= 19) await expect(page.getByText(/Known credits exceed 19/)).toHaveCount(0);
     const edited = await client.from('student_semester_courses').select('course_code,course_name,credit_hours,is_custom,user_id')
@@ -230,14 +230,17 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     await page.getByRole('button', { name: `Use ${shortcut} as the task subject` }).click();
     await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue(shortcut);
     await page.getByRole('button', { name: 'Save task' }).click();
-    await expect(page.getByText(`${prefix} snapshot task`)).toBeVisible();
+    // The saved pill, not the list: Priority tasks shows only five, and the form's own title box matches the title too.
+    const saved = page.getByTestId('studies-toast').filter({ visible: true });
+    await expect(saved).toContainText('Task saved.');
+    await expect(saved).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add task' }).click();
     await page.getByRole('textbox', { name: 'Title' }).fill(`${prefix} manual task`);
     await page.getByRole('button', { name: `Use ${prefix} Beta as the task subject` }).click();
     await page.getByRole('textbox', { name: 'Subject' }).fill(`${prefix} typed subject`);
     await page.getByRole('button', { name: 'Save task' }).click();
-    await expect(page.getByText(`${prefix} manual task`)).toBeVisible();
+    await expect(saved).toContainText('Task saved.');
 
     const tasks = await client.from('tasks').select('title,subject').eq('user_id', userId).like('title', `${prefix}%`).order('title');
     expect(tasks.data).toEqual([

@@ -19,8 +19,8 @@ export type ToastMessage = { id: number; text: string; detail?: string; detailLa
  * A brief success toast that slides down over the top of the screen, then leaves by itself. It never moves the
  * page content. Tapping it dismisses it at once. It is announced to screen readers. Under Reduce Motion it
  * appears and leaves without moving. Only for success: errors stay on the page until they are dealt with.
- * The one success notice across Finance (2026-12-06, owner request: every notice looks like "Budget saved.", a bit smaller):
- * Wallet (expense saved/updated/deleted, budget saved), Subscriptions, Split bills, and a split bill's detail.
+ * The one success notice across the app (Finance 2026-12-06; Studies, My timetable, My semester and Settings 2026-12-25),
+ * owner request: every notice looks like "Budget saved.". A reminder that was not set is its short second line.
  */
 export function FinanceToast({ toast, onDone, testID = 'subscriptions-toast' }: { toast: ToastMessage | null; onDone: () => void; testID?: string }) {
   const { tokens } = useAppearance();

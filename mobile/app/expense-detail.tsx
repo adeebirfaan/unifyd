@@ -3,13 +3,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { categoryPalette, radius, spacing, typography } from '@/constants/theme';
 import { useExpenseRecord } from '@/hooks/useExpenseRecord';
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
@@ -20,7 +21,7 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 /**
  * One expense (refined 2026-12-06, matching the split bill detail): Edit at the top right, a centred summary (category
- * icon, big amount, title, then date / category / source chips), the note in its own card, and a quiet Delete at the end
+ * icon, big amount, title, then date / category / source chips), the note in its own card, and Delete at the end
  * that still asks first (the shared `ConfirmDialog`). Queries and the delete are unchanged.
  */
 export default function ExpenseDetailScreen() {
@@ -65,8 +66,8 @@ export default function ExpenseDetailScreen() {
   const date = expense ? formatExpenseDate(expense.expense_date, language) : '';
   const period = budgetPeriod === 'weekly' ? 'weekly' : 'monthly';
   const card = [styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }];
-  const chip = (icon: React.ComponentProps<typeof Ionicons>['name'], text: string, testID?: string) => <View testID={testID} style={[styles.chip, { backgroundColor: tokens.cardElevated }]}>
-    <Ionicons name={icon} size={15} color={tokens.brandCyan} /><Text style={[styles.chipText, { color: tokens.cardText }]} numberOfLines={1}>{text}</Text>
+  const chip = (icon: React.ComponentProps<typeof Ionicons>['name'], text: string, testID?: string, color: string = tokens.brandCyan) => <View testID={testID} style={[styles.chip, { backgroundColor: tokens.cardElevated }]}>
+    <Ionicons name={icon} size={15} color={color} /><Text style={[styles.chipText, { color: tokens.cardText }]} numberOfLines={1}>{text}</Text>
   </View>;
 
   return <Screen>
@@ -86,19 +87,17 @@ export default function ExpenseDetailScreen() {
       </>}
     </View> : <>
       <View testID="expense-summary" style={[card, styles.hero]}>
-        <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={categoryIcons[expense.category]} size={26} color={tokens.brandCyan} /></View>
+        <View style={[styles.iconWrap, { backgroundColor: `${categoryPalette[expense.category]}24` }]}><Ionicons name={categoryIcons[expense.category]} size={26} color={categoryPalette[expense.category]} /></View>
         <FinanceNumber fit style={[styles.amount, { color: tokens.cardText }]}>{amount}</FinanceNumber>
         <Text style={[styles.title, { color: tokens.cardText }]}>{expense.title}</Text>
         <View style={styles.chips}>
           {chip('calendar-outline', date)}
-          {chip(categoryIcons[expense.category], t(`expense.category.${expense.category}`))}
+          {chip(categoryIcons[expense.category], t(`expense.category.${expense.category}`), undefined, categoryPalette[expense.category])}
           {chip(expense.entry_source === 'ocr' ? 'receipt-outline' : 'create-outline', expense.entry_source === 'ocr' ? t('expense.sourceOcr') : t('expense.sourceManual'), 'expense-source')}
         </View>
       </View>
       {expense.notes?.trim() ? <View style={card}><Text style={[styles.label, { color: tokens.cardMutedText }]}>{t('expense.detailNotes')}</Text><Text style={[styles.noteText, { color: tokens.cardText }]}>{expense.notes.trim()}</Text></View> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('expense.delete')} onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('expense.delete')}</Text>
-      </Pressable>
+      <AppButton variant="danger" onPage icon="trash-outline" label={t('expense.delete')} onPress={() => { setDeleteError(false); setConfirmVisible(true); }} style={styles.delete} />
       <ConfirmDialog testID="expense-delete-dialog" visible={confirmVisible} busy={deleting} destructive error={deleteError ? t('expense.deleteError') : null}
         title={t('expense.deleteConfirmTitle')} body={t('expense.deleteConfirmBody', { title: expense.title, amount })}
         confirmLabel={t('expense.delete')} cancelLabel={t('expense.cancel')}
@@ -123,7 +122,6 @@ const styles = StyleSheet.create({
   chip: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3, maxWidth: '100%' },
   chipText: { ...typography.label, fontWeight: '600', flexShrink: 1 },
   muted: { ...typography.body }, label: { ...typography.label }, noteText: { ...typography.body, lineHeight: 23 },
-  delete: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space4 },
-  deleteText: { ...typography.body, fontWeight: '600' },
+  delete: { marginTop: spacing.space4 },
   fullWidth: { width: '100%' },
 });

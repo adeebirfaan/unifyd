@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Text, TextInput } from '@/components/AppText';
 import { financeFontStyle } from '@/components/FinanceNumber';
 import type { ScrollViewInstance, TextInputInstance } from 'react-native';
@@ -195,10 +196,8 @@ export function SubscriptionEntryForm({ initial, onBack, onSave, onRetryReminder
       </View>
       {notificationsEnabled && <Text style={[styles.hint, { color: tokens.mutedText }]}>{t('subscription.notificationsHint')}</Text>}
 
-      {/* Edit only: delete stays quiet at the end and still asks first (the dialog lives on the screen). */}
-      {onDelete && <Pressable accessibilityRole="button" accessibilityLabel={t('subscription.delete')} onPress={onDelete} style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('subscription.delete')}</Text>
-      </Pressable>}
+      {/* Edit only: delete sits at the end and still asks first (the dialog lives on the screen). */}
+      {onDelete && <AppButton variant="danger" onPage icon="trash-outline" label={t('subscription.delete')} onPress={onDelete} style={styles.delete} />}
     </ScrollView>
 
     {/* The save footer stays behind the keyboard (hidden while it is open) instead of riding up over the fields.
@@ -239,8 +238,7 @@ const styles = StyleSheet.create({
   noteRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   noteText: { ...typography.body, fontWeight: '600' },
   hint: { ...typography.label, lineHeight: 18, paddingHorizontal: spacing.space1 },
-  delete: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space4 },
-  deleteText: { ...typography.body, fontWeight: '600' },
+  delete: { marginTop: spacing.space4 },
   pressed: { opacity: 0.6 },
   error: { ...typography.label },
   hidden: { display: 'none' },

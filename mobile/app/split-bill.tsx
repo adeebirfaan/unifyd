@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
@@ -13,22 +14,22 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { ConfirmDialog } from '@/components/finance/ConfirmDialog';
 import { SettlementBadge } from '@/components/finance/SplitBillRow';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { categoryPalette, colors, radius, spacing, typography } from '@/constants/theme';
 import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
 import { SPLIT_BILL_COLUMNS, collectedCents, isBillSettled, orderParticipants, outstandingCents, sharesMismatch, unpaidCount } from '@/lib/splitBills';
 import type { ParticipantRecord, SplitBillRecord } from '@/lib/splitBills';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppearance } from '@/providers/AppearanceProvider';
+import { OnShadeAppearance, useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 
 /**
  * One split bill: who owes what, manual paid/unpaid marking, edit, and delete. Refined 2026-12-06: a progress bar of
- * what is back, one line per person with a Paid / Mark paid pill, "Mark everyone paid", Edit at the top right and a
- * quiet Delete at the end. Unifyd never contacts the people on the bill: the send button on an unpaid person opens a
+ * what is back, one line per person with a Paid / Mark paid pill, "Mark everyone paid", Edit at the top right and
+ * Delete at the end. The summary is on the brand gradient, as on the Split bills list (2026-12-25). Unifyd never contacts the people on the bill: the send button on an unpaid person opens a
  * request picture that the student shares themselves (`/split-request`, 2026-12-22).
  */
 export default function SplitBillDetailScreen() {
@@ -141,25 +142,25 @@ export default function SplitBillDetailScreen() {
         <View style={styles.fullWidth}><PrimaryButton onPress={() => { void load(); }}>{t('split.retry')}</PrimaryButton></View>
       </>}
     </View> : <>
-      <View style={card} testID="split-bill-summary">
+      <OnShadeAppearance shade={colors.brandBlue}><LinearGradient colors={colors.brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary} testID="split-bill-summary">
         <View style={styles.badgeRow}>
           <SettlementBadge settled={settled} />
-          {bill.category && <View style={styles.categoryRow}><Ionicons name={categoryIcons[bill.category]} size={16} color={tokens.brandCyan} /><Text style={[styles.category, { color: tokens.brandCyan }]}>{t(`expense.category.${bill.category}`)}</Text></View>}
+          {bill.category && <View style={styles.categoryRow}><View style={styles.categoryIcon}><Ionicons name={categoryIcons[bill.category]} size={15} color={categoryPalette[bill.category]} /></View><Text style={[styles.category, styles.onBlue]}>{t(`expense.category.${bill.category}`)}</Text></View>}
         </View>
-        <Text style={[styles.cardTitle, { color: tokens.cardText }]}>{bill.title}</Text>
-        <FinanceNumber fit style={[styles.amount, { color: tokens.cardText }]}>{formatRinggit(Number(bill.total_amount))}</FinanceNumber>
-        <View style={styles.infoRow}><Ionicons name="calendar-outline" size={17} color={tokens.brandCyan} /><Text style={[styles.info, { color: tokens.cardMutedText }]}>{formatExpenseDate(bill.bill_date, language)}</Text></View>
-        {bill.notes?.trim() ? <Text style={[styles.notes, { color: tokens.cardText }]}>{bill.notes.trim()}</Text> : null}
+        <Text style={[styles.cardTitle, styles.onBlue]}>{bill.title}</Text>
+        <FinanceNumber fit style={[styles.amount, styles.onBlue]}>{formatRinggit(Number(bill.total_amount))}</FinanceNumber>
+        <View style={styles.infoRow}><Ionicons name="calendar-outline" size={17} color={colors.white} /><Text style={[styles.info, styles.onBlue]}>{formatExpenseDate(bill.bill_date, language)}</Text></View>
+        {bill.notes?.trim() ? <Text style={[styles.notes, styles.onBlue]}>{bill.notes.trim()}</Text> : null}
         {/* What is back so far, as a bar plus words (never the bar alone). */}
         <View style={styles.progressBlock}>
-          <View style={[styles.track, { backgroundColor: tokens.cardElevated }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={[styles.fill, { backgroundColor: settled ? tokens.successText : tokens.brandBlue, width: `${progress.expected ? Math.round((progress.collected / progress.expected) * 100) : 100}%` }]} />
+          <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={[styles.fill, { width: `${progress.expected ? Math.round((progress.collected / progress.expected) * 100) : 100}%` }]} />
           </View>
-          <Text testID="split-bill-progress" style={[styles.progressText, { color: tokens.cardMutedText }]}>{t('split.collected', { collected: formatRinggit(progress.collected / 100), expected: formatRinggit(progress.expected / 100) })}</Text>
+          <Text testID="split-bill-progress" style={[styles.progressText, styles.onBlue]}>{t('split.collected', { collected: formatRinggit(progress.collected / 100), expected: formatRinggit(progress.expected / 100) })}</Text>
         </View>
-        <Text testID="split-bill-outstanding" style={[styles.outstanding, { color: tokens.cardText }]}>{owed > 0 ? t('split.stillOwed', { amount: formatRinggit(owed / 100) }) : t('split.allPaid')}</Text>
-        {sharesMismatch(bill) && <View style={styles.infoRow}><Ionicons name="warning-outline" size={18} color={tokens.cardErrorText} /><Text style={[styles.info, { color: tokens.cardErrorText }]}>{t('split.mismatch')}</Text></View>}
-      </View>
+        <Text testID="split-bill-outstanding" style={[styles.outstanding, styles.onBlue]}>{owed > 0 ? t('split.stillOwed', { amount: formatRinggit(owed / 100) }) : t('split.allPaid')}</Text>
+        {sharesMismatch(bill) && <View style={styles.infoRow}><Ionicons name="warning-outline" size={18} color={colors.white} /><Text style={[styles.info, styles.onBlue]}>{t('split.mismatch')}</Text></View>}
+      </LinearGradient></OnShadeAppearance>
 
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('split.people')}</Text>
       {markError && <Text style={[styles.error, { color: tokens.errorText }]} accessibilityRole="alert">{t('split.markError')}</Text>}
@@ -189,9 +190,7 @@ export default function SplitBillDetailScreen() {
       {unpaid > 0 && <View style={styles.sendHint}><Ionicons name="paper-plane" size={14} color={tokens.pageAccent} /><Text style={[styles.sendHintText, { color: tokens.mutedText }]}>{t('request.hint')}</Text></View>}
       {unpaid > 1 && <AppButton testID="split-mark-all" variant="secondary" onPage icon="checkmark-done-outline" label={t('split.markAllPaid')} loading={busyId === 'all'} disabled={!!busyId && busyId !== 'all'} onPress={() => { void markAllPaid(); }} style={styles.markAll} />}
 
-      <Pressable accessibilityRole="button" accessibilityLabel={t('split.delete')} onPress={() => { setDeleteError(false); setConfirming(true); }} style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}>
-        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('split.delete')}</Text>
-      </Pressable>
+      <AppButton variant="danger" onPage icon="trash-outline" label={t('split.delete')} onPress={() => { setDeleteError(false); setConfirming(true); }} style={styles.delete} />
       <ConfirmDialog testID="split-delete-dialog" visible={confirming} busy={deleting} destructive error={deleteError ? t('split.deleteError') : null}
         title={t('split.deleteTitle')} body={t('split.deleteBody', { title: bill.title })} confirmLabel={t('split.delete')} cancelLabel={t('split.cancel')}
         onConfirm={() => { void confirmDelete(); }} onCancel={() => { if (!deleting) setConfirming(false); }} />
@@ -208,25 +207,27 @@ const styles = StyleSheet.create({
   heading: { ...typography.screenTitle, marginBottom: spacing.space5 },
   root: { flex: 1 },
   card: { borderWidth: 1, borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' },
+  summary: { borderRadius: radius.radiusLg, padding: spacing.space5, gap: spacing.space3, alignItems: 'flex-start' }, onBlue: { color: colors.white },
   muted: { ...typography.body }, cardTitle: { ...typography.sectionTitle, lineHeight: 27 }, fullWidth: { width: '100%' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.space3 },
+  // A white circle keeps the category colour readable on the blue card.
+  categoryIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 }, category: { ...typography.label },
   amount: { ...typography.numeric, fontSize: 34 }, infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 }, info: { ...typography.body, flexShrink: 1 },
   notes: { ...typography.body, lineHeight: 23 },
   progressBlock: { alignSelf: 'stretch', gap: spacing.space2, marginTop: spacing.space1 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.3)' }, fill: { height: 8, borderRadius: 4, backgroundColor: colors.white },
   progressText: { ...typography.label }, outstanding: { ...typography.body, fontWeight: '700' },
   sectionTitle: { ...typography.sectionTitle, marginTop: spacing.space6, marginBottom: spacing.space3 }, error: { ...typography.label, marginBottom: spacing.space3 },
   people: { borderWidth: 1, borderRadius: radius.radiusLg, paddingHorizontal: spacing.space4 },
   person: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingVertical: spacing.space3 },
   initial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, initialText: { ...typography.body, fontWeight: '700' },
   personMain: { flex: 1, gap: 2 }, personName: { ...typography.body, fontWeight: '600' }, share: { fontSize: 14 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, flexShrink: 1, maxWidth: '50%' }, statusText: { ...typography.label },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, flexShrink: 1, maxWidth: '50%' }, statusText: { ...typography.label, flexShrink: 1 },
   pill: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusFull, paddingHorizontal: spacing.space3 },
   pillText: { ...typography.label, fontWeight: '700' },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   sendHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginTop: spacing.space3 }, sendHintText: { ...typography.label, flex: 1 },
   markAll: { marginTop: spacing.space4 },
-  deleteLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, marginTop: spacing.space6 },
-  deleteText: { ...typography.body, fontWeight: '600' },
+  delete: { marginTop: spacing.space6 },
 });

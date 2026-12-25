@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { radius, spacing, typography } from '@/constants/theme';
+import { categoryPalette, radius, spacing, typography } from '@/constants/theme';
 import { formatExpenseDate, formatRinggit } from '@/lib/expenseHistory';
 import { isBillSettled, outstandingCents } from '@/lib/splitBills';
 import type { SplitBillRecord } from '@/lib/splitBills';
@@ -12,9 +12,10 @@ import { useI18n } from '@/providers/LanguageProvider';
 
 /** Open or Settled, shown with an icon and words, never colour alone. */
 export function SettlementBadge({ settled }: { settled: boolean }) {
-  const { tokens } = useAppearance();
+  const { tokens, onShade } = useAppearance();
   const { t } = useI18n();
-  const color = settled ? tokens.successText : tokens.brandCyan;
+  // White on a blue card, where green would be hard to read (`brandCyan` is already white there).
+  const color = settled && !onShade ? tokens.successText : tokens.brandCyan;
   return <View style={[styles.badge, { backgroundColor: tokens.cardElevated }]}>
     <Ionicons name={settled ? 'checkmark-circle-outline' : 'time-outline'} size={14} color={color} />
     <Text style={[styles.badgeText, { color }]}>{t(settled ? 'split.settled' : 'split.openBadge')}</Text>
@@ -28,13 +29,15 @@ export function SettlementBadge({ settled }: { settled: boolean }) {
 export function SplitBillRow({ bill, onPress, first = false }: { bill: SplitBillRecord; onPress: () => void; first?: boolean }) {
   const { tokens } = useAppearance();
   const { language, t } = useI18n();
+  // The category's own colour in a soft circle, as on the expense rows (2026-12-25); blue only without a category.
+  const tint = bill.category ? categoryPalette[bill.category] : null;
   const settled = isBillSettled(bill.split_bill_participants);
   const owed = outstandingCents(bill.split_bill_participants);
   const others = bill.split_bill_participants.filter((participant) => !participant.is_self);
   const paid = others.filter((participant) => participant.is_settled).length;
   return <Pressable testID={`split-bill-${bill.id}`} accessibilityRole="button" accessibilityLabel={t('split.openBill', { title: bill.title })} onPress={onPress}
     style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: tokens.border }, pressed && { backgroundColor: tokens.cardElevated }]}>
-    <View style={[styles.icon, { backgroundColor: tokens.cardElevated }]}><Ionicons name={bill.category ? categoryIcons[bill.category] : 'people-outline'} size={19} color={tokens.brandCyan} /></View>
+    <View style={[styles.icon, { backgroundColor: tint ? `${tint}24` : tokens.cardElevated }]}><Ionicons name={bill.category ? categoryIcons[bill.category] : 'people-outline'} size={20} color={tint ?? tokens.brandCyan} /></View>
     <View style={styles.main}>
       <Text style={[styles.title, { color: tokens.cardText }]} numberOfLines={1}>{bill.title}</Text>
       <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{formatExpenseDate(bill.bill_date, language)} · {t('split.paidOf', { paid, total: others.length })}</Text>

@@ -14,7 +14,7 @@ import type { SwipeOrigin } from '@/components/finance/SwipeToSave';
 import { ExpenseDatePicker } from '@/components/wallet/ExpenseDatePicker';
 import { ExpenseTextField } from '@/components/wallet/ExpenseTextField';
 import { categoryIcons } from '@/components/wallet/ExpenseHistoryRow';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { categoryPalette, colors, radius, spacing, typography } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { EXPENSE_CATEGORIES, isValidISODate, localDateISO, parseExpenseAmount } from '@/lib/expenseForm';
@@ -195,7 +195,7 @@ export function SplitBillForm({ initial, onSave, onDone, header, recentNames = [
           <View style={styles.chips}>
             <ExpenseDatePicker variant="chip" value={billDate} onChange={(value) => { setBillDate(value); setErrors((current) => ({ ...current, date: undefined })); }} error={errors.date} label={t('split.date')} pickerTitle={t('split.datePicker')} />
             <Pressable testID="split-category-chip" accessibilityRole="button" accessibilityLabel={`${t('split.category')}: ${category ? t(`expense.category.${category}`) : t('split.categoryNone')}`} onPress={() => setCategoryOpen(true)} style={({ pressed }) => [chip, pressed && styles.pressed]}>
-              <Ionicons name={category ? categoryIcons[category] : 'pricetag-outline'} size={16} color={tokens.brandCyan} />
+              <Ionicons name={category ? categoryIcons[category] : 'pricetag-outline'} size={16} color={category ? categoryPalette[category] : tokens.brandCyan} />
               <Text style={[styles.chipText, { color: tokens.cardText }]} numberOfLines={1}>{category ? t(`expense.category.${category}`) : t('split.categoryChip')}</Text>
             </Pressable>
             {!notesOpen && <Pressable testID="split-note-chip" accessibilityRole="button" accessibilityLabel={t('split.notes')} onPress={() => setNotesOpen(true)} style={({ pressed }) => [chip, pressed && styles.pressed]}>
@@ -298,7 +298,7 @@ export function SplitBillForm({ initial, onSave, onDone, header, recentNames = [
             const selected = category === id;
             return <Pressable key={id ?? 'none'} accessibilityRole="radio" accessibilityState={{ selected, checked: selected }} aria-checked={selected} onPress={() => { setCategory(id); setCategoryOpen(false); }}
               style={({ pressed }) => [styles.option, selected && { backgroundColor: tokens.cardElevated }, pressed && styles.pressed]}>
-              <Ionicons name={id ? categoryIcons[id] : 'remove-circle-outline'} size={20} color={tokens.brandCyan} />
+              <Ionicons name={id ? categoryIcons[id] : 'remove-circle-outline'} size={20} color={id ? categoryPalette[id] : tokens.brandCyan} />
               <Text style={[styles.optionText, { color: tokens.cardText }]}>{id ? t(`expense.category.${id}`) : t('split.categoryNone')}</Text>
               {selected && <Ionicons name="checkmark" size={20} color={tokens.pageAccent} />}
             </Pressable>;

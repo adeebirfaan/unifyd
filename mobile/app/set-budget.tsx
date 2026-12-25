@@ -3,6 +3,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Text, TextInput } from '@/components/AppText';
 import type { TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -284,11 +285,7 @@ export default function SetBudgetScreen() {
           {balance !== null && balance > 0 && row('budget-per-day', 'speedometer-outline', t('wallet.perDayLeft'), formatRinggit(Math.floor(balance / (total - elapsed + 1)) / 100), true)}
         </View>;
       })()}
-      {loading === 'ready' && record && <Pressable testID="budget-remove" accessibilityRole="button" disabled={busy} onPress={() => { setRemoveError(null); setRemoveOpen(true); }}
-        style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
-        <Ionicons name="trash-outline" size={16} color={tokens.errorText} />
-        <Text style={[styles.removeText, { color: tokens.errorText }]}>{t('budget.remove')}</Text>
-      </Pressable>}
+      {loading === 'ready' && record && <AppButton testID="budget-remove" variant="danger" onPage icon="trash-outline" label={t('budget.remove')} disabled={busy} onPress={() => { setRemoveError(null); setRemoveOpen(true); }} style={styles.remove} />}
     </ScrollView>
 
     {/* The same save footer as Add subscription; hidden while the keyboard is open, back after scrolling dismisses it. */}
@@ -342,8 +339,7 @@ const styles = StyleSheet.create({
   saveError: { ...typography.label, lineHeight: 19, textAlign: 'center', marginBottom: spacing.space1 },
   tapSave: { minHeight: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: spacing.space4 },
   tapSaveText: { ...typography.label, fontSize: 14 },
-  remove: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space2 },
-  removeText: { ...typography.label, fontSize: 14, fontWeight: '600' },
+  remove: { marginTop: spacing.space2 },
   pressed: { opacity: 0.6 },
   soFarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, minHeight: 28 },
   soFarLabel: { ...typography.label, flex: 1 }, soFarValue: { ...typography.label, fontSize: 14, fontWeight: '600' },

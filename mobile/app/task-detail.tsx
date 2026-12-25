@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 
 import { Screen } from '@/components/Screen';
@@ -23,7 +24,7 @@ import { useI18n } from '@/providers/LanguageProvider';
 /**
  * One task (refined 2026-12-06, matching Expense details): Edit at the top right, a centred summary (status icon, title,
  * subject, then due / priority / reminder chips with the full date under them), the note in its own card, one main
- * action (Mark completed or Reopen), and a quiet Delete at the end that still asks first (the shared `ConfirmDialog`).
+ * action (Mark completed or Reopen), and Delete at the end that still asks first (the shared `ConfirmDialog`).
  * Queries, reminder syncing and the routes back to Studies are unchanged.
  */
 export default function TaskDetailScreen() {
@@ -110,10 +111,7 @@ export default function TaskDetailScreen() {
       <View style={styles.main}>
         <PrimaryButton onPress={() => { void toggleComplete(); }} disabled={busy}>{completed ? t('task.reopen') : t('task.markComplete')}</PrimaryButton>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('task.delete')} disabled={busy} onPress={() => { setActionError(null); setConfirm(true); }}
-        style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-        <Ionicons name="trash-outline" size={18} color={tokens.errorText} /><Text style={[styles.deleteText, { color: tokens.errorText }]}>{t('task.delete')}</Text>
-      </Pressable>
+      <AppButton variant="danger" onPage icon="trash-outline" label={t('task.delete')} disabled={busy} onPress={() => { setActionError(null); setConfirm(true); }} style={styles.delete} />
       <ConfirmDialog testID="task-delete-dialog" visible={confirm} busy={busy} destructive error={actionError === 'delete' ? t('task.deleteError') : null}
         title={t('task.deleteConfirm')} body={t('task.deleteBody', { title: task.title })} confirmLabel={t('task.delete')} cancelLabel={t('task.cancel')}
         onConfirm={() => { void deleteTask(); }} onCancel={() => { if (!busy) setConfirm(false); }} />
@@ -139,6 +137,5 @@ const styles = StyleSheet.create({
   label: { ...typography.label }, noteText: { ...typography.body, lineHeight: 23 },
   error: { ...typography.label, marginBottom: spacing.space2 },
   main: { marginTop: spacing.space3 },
-  delete: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space2, alignSelf: 'center', paddingHorizontal: spacing.space4, marginTop: spacing.space3 },
-  deleteText: { ...typography.body, fontWeight: '600' },
+  delete: { marginTop: spacing.space3 },
 });

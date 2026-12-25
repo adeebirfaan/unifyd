@@ -46,9 +46,12 @@ const MODULE_LOOK: Record<NotificationModule, { icon: IconName; titleKey: Transl
   wellbeing: { icon: 'heart-outline', titleKey: 'tab.mind' },
 };
 
+/** A category with more items than this starts folded, so a long one never pushes the others off the page (2026-12-25). */
+const FOLD_ABOVE = 3;
+
 /**
  * The notifications inbox (2026-12-06), opened from the bell on Home: the one home for alerts. **Now** lists what
- * needs attention, grouped by module (Studies, Finance, Wellbeing; most urgent first inside each); **Scheduled** shows
+ * needs attention, grouped by module (Studies, Finance, Wellbeing; most urgent first inside each; each group folds); **Scheduled** shows
  * the task reminders the phone will deliver (the same Reminder history as /reminders). Items are worked out on the
  * device from the student's tasks, subscriptions, budgets and today's check-ins; opening the inbox marks them seen.
  */
@@ -62,11 +65,14 @@ export default function NotificationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
   const [view, setView] = useState<'now' | 'scheduled'>('now');
+  // Categories the student folded or opened on this visit; the rest follow FOLD_ABOVE.
+  const [opened, setOpened] = useState<Partial<Record<NotificationModule, boolean>>>({});
   const reminders = useReminderHistory(userId);
 
   const load = useCallback(async (pull = false) => {
     const version = ++request.current;
-    if (pull) setRefreshing(true); else setState({ status: 'loading' });
+    // Coming back from an item keeps the list (and the place in it) while it is read again.
+    if (pull) setRefreshing(true); else setState((current) => current.status === 'ready' ? current : { status: 'loading' });
     try {
       if (!userId) throw new Error('No session');
       const [items, seen] = await Promise.all([loadNotifications(userId), readSeenNotifications(userId)]);
@@ -103,7 +109,7 @@ export default function NotificationsScreen() {
     }
   };
 
-  const open = (item: NotificationItem) => {
+  const openItem = (item: NotificationItem) => {
     if (item.taskId) router.push({ pathname: '/task-detail', params: { id: item.taskId } });
     else if (item.kind === 'budgetOver' || item.kind === 'budgetNear') router.navigate('/(tabs)/wallet');
     else if (item.kind === 'checkIn') openCheckIn();
@@ -142,28 +148,43 @@ export default function NotificationsScreen() {
     </View>}
 
     {state.status === 'ready' && state.items.length > 0 && <View testID="notifications-list" style={styles.groups}>
-      {groupNotifications(state.items).map((group) => <View key={group.module} testID={`notifications-section-${group.module}`} style={styles.list}>
-      <View accessible accessibilityRole="header" accessibilityLabel={`${t(MODULE_LOOK[group.module].titleKey)}, ${group.items.length}`} style={styles.sectionHead}>
-        <Ionicons name={MODULE_LOOK[group.module].icon} size={16} color={tokens.mutedText} />
-        <Text style={[styles.sectionTitle, { color: tokens.mutedText }]}>{t(MODULE_LOOK[group.module].titleKey).toUpperCase()} · {group.items.length}</Text>
-      </View>
-      {group.items.map((item) => {
-        const { title, detail } = copy(item);
-        const fresh = state.fresh.has(item.id);
-        const look = LOOK[item.kind];
-        return <Pressable key={item.id} testID={`notification-${item.kind}`} accessibilityRole="button"
-          accessibilityLabel={`${fresh ? `${t('notifications.new')}. ` : ''}${title}${/[.?!]$/.test(title) ? '' : '.'} ${detail}`} onPress={() => open(item)}
-          style={({ pressed }) => [styles.item, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
-          <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={look.icon} size={20} color={tone(look.tone)} /></View>
-          <View style={styles.itemCopy}>
-            <Text style={[styles.itemTitle, { color: tokens.cardText }]} numberOfLines={2}>{title}</Text>
-            <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{detail}</Text>
-          </View>
-          {fresh && <View style={[styles.newBadge, { backgroundColor: tokens.cardElevated }]}><Text style={[styles.newText, { color: tokens.brandCyan }]}>{t('notifications.new')}</Text></View>}
-          <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
-        </Pressable>;
+      {groupNotifications(state.items).map((group) => {
+        const name = t(MODULE_LOOK[group.module].titleKey);
+        const open = opened[group.module] ?? group.items.length <= FOLD_ABOVE;
+        const fresh = group.items.filter((item) => state.fresh.has(item.id)).length;
+        const newLabel = fresh > 0 ? t('notifications.newCount', { count: fresh }) : null;
+        const urgent = copy(group.items[0]).title;
+        return <View key={group.module} testID={`notifications-section-${group.module}`} style={[styles.section, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
+          {/* The header folds its list. While folded it still says how many are new and names the most urgent one. */}
+          <Pressable testID={`notifications-toggle-${group.module}`} accessibilityRole="button" accessibilityLabel={[`${name}, ${group.items.length}`, newLabel, open ? null : urgent].filter(Boolean).join('. ')}
+            accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpened((current) => ({ ...current, [group.module]: !open }))}
+            style={({ pressed }) => [styles.sectionHead, pressed && styles.pressed]}>
+            <Ionicons name={MODULE_LOOK[group.module].icon} size={22} color={tokens.brandCyan} />
+            <View style={styles.itemCopy}>
+              <Text style={[styles.sectionTitle, { color: tokens.cardText }]}>{name} · {group.items.length}</Text>
+              {!open && <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>{urgent}</Text>}
+            </View>
+            {newLabel && !open && <View style={[styles.newBadge, { backgroundColor: tokens.cardElevated }]}><Text style={[styles.newText, { color: tokens.brandCyan }]}>{newLabel}</Text></View>}
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={tokens.cardMutedText} />
+          </Pressable>
+          {open && group.items.map((item) => {
+            const { title, detail } = copy(item);
+            const isNew = state.fresh.has(item.id);
+            const look = LOOK[item.kind];
+            return <Pressable key={item.id} testID={`notification-${item.kind}`} accessibilityRole="button"
+              accessibilityLabel={`${isNew ? `${t('notifications.new')}. ` : ''}${title}${/[.?!]$/.test(title) ? '' : '.'} ${detail}`} onPress={() => openItem(item)}
+              style={({ pressed }) => [styles.item, { borderTopColor: tokens.border }, pressed && styles.pressed]}>
+              <View style={[styles.iconWrap, { backgroundColor: tokens.cardElevated }]}><Ionicons name={look.icon} size={20} color={tone(look.tone)} /></View>
+              <View style={styles.itemCopy}>
+                <Text style={[styles.itemTitle, { color: tokens.cardText }]} numberOfLines={2}>{title}</Text>
+                <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={2}>{detail}</Text>
+              </View>
+              {isNew && <View style={[styles.newBadge, { backgroundColor: tokens.cardElevated }]}><Text style={[styles.newText, { color: tokens.brandCyan }]}>{t('notifications.new')}</Text></View>}
+              <Ionicons name="chevron-forward" size={20} color={tokens.cardMutedText} />
+            </Pressable>;
+          })}
+        </View>;
       })}
-      </View>)}
     </View>}
     </>}
   </ScrollView>;
@@ -177,14 +198,14 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: spacing.space3 },
   emptyIcon: { width: 52, height: 52, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { ...typography.sectionTitle, textAlign: 'center' },
-  list: { gap: spacing.space2 },
-  groups: { gap: spacing.space5 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, marginBottom: spacing.space1 },
-  sectionTitle: { ...typography.label, fontWeight: '700', letterSpacing: 1 },
+  groups: { gap: spacing.space3 },
+  section: { borderRadius: radius.radiusLg, borderWidth: 1, overflow: 'hidden' },
+  sectionHead: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3 },
+  sectionTitle: { ...typography.body, fontWeight: '700' },
   switch: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.radiusFull, padding: 4, alignSelf: 'flex-start' },
   switchOption: { minHeight: 40, minWidth: 104, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space4 },
   switchText: { ...typography.body, fontSize: 15, fontWeight: '600' },
-  item: { borderRadius: radius.radiusMd, borderWidth: 1, padding: spacing.space4, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, minHeight: 68 },
+  item: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.space4, paddingVertical: spacing.space3, flexDirection: 'row', alignItems: 'center', gap: spacing.space3, minHeight: 68 },
   pressed: { opacity: 0.85 },
   iconWrap: { width: 40, height: 40, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   itemCopy: { flex: 1, gap: 2 },

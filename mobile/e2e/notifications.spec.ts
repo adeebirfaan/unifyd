@@ -69,15 +69,16 @@ test('the bell shows a dot for unseen items; the inbox lists them in order, mark
   await expect(page).toHaveURL(/\/notifications/);
   const list = page.getByTestId('notifications-list');
   await expect(list).toBeVisible();
-  const rows = list.getByRole('button');
+  const rows = list.locator('[data-testid^="notification-"]');
   await expect(rows).toHaveCount(6);
   // Grouped by module in a fixed order (Studies, Finance, Wellbeing), most urgent first inside each (2026-12-06).
   const kinds = await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
   expect(kinds).toEqual(['notification-taskOverdue', 'notification-taskDue', 'notification-budgetOver', 'notification-subscriptionToday', 'notification-budgetNear', 'notification-checkIn']);
   const sections = await list.locator('[data-testid^="notifications-section-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
   expect(sections).toEqual(['notifications-section-studies', 'notifications-section-finance', 'notifications-section-wellbeing']);
-  await expect(page.getByRole('heading', { name: 'Studies, 2' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Finance, 3' })).toBeVisible();
+  // Short categories start open.
+  await expect(page.getByRole('button', { name: 'Studies, 2. 2 new', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Finance, 3. 3 new', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(rows.nth(0)).toHaveAttribute('aria-label', /^New\. Overdue: E2E late essay\. Due /);
   await expect(rows.nth(2)).toHaveAttribute('aria-label', 'New. Over your monthly budget. 120% used');
   await expect(rows.nth(4)).toHaveAttribute('aria-label', 'New. Weekly budget almost used. 85% used');
@@ -90,7 +91,7 @@ test('the bell shows a dot for unseen items; the inbox lists them in order, mark
   await expect(bell(page)).toHaveAttribute('aria-label', 'Notifications');
   await expect(dot(page)).toHaveCount(0);
   await bell(page).click();
-  await expect(page.getByTestId('notifications-list').filter({ visible: true }).getByRole('button').first()).toHaveAttribute('aria-label', /^Overdue: E2E late essay/);
+  await expect(page.getByTestId('notifications-list').filter({ visible: true }).locator('[data-testid^="notification-"]').first()).toHaveAttribute('aria-label', /^Overdue: E2E late essay/);
 });
 
 test('items open their screens: a budget alert opens Finance, a renewal opens Subscriptions', async ({ page }) => {
@@ -103,6 +104,29 @@ test('items open their screens: a budget alert opens Finance, a renewal opens Su
   await bell(page).click();
   await page.getByTestId('notification-subscriptionToday').filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/subscriptions/);
+});
+
+test('a long category starts folded, naming its most urgent item; it opens on tap and stays open after visiting an item', async ({ page }) => {
+  const many = Array.from({ length: 12 }, (_, index) => ({ id: `n-${index}`, title: `E2E task ${index + 1}`, deadline: at(index - 20), status: 'pending' }));
+  await mockInbox(page, { ...busy, tasks: many });
+  await signIn(page);
+  await bell(page).click();
+  const studies = page.getByTestId('notifications-toggle-studies').filter({ visible: true });
+  const rows = page.getByTestId('notifications-section-studies').filter({ visible: true }).getByTestId('notification-taskOverdue');
+  await expect(studies).toHaveAttribute('aria-expanded', 'false');
+  await expect(studies).toHaveAttribute('aria-label', 'Studies, 12. 12 new. Overdue: E2E task 1');
+  await expect(rows).toHaveCount(0);
+  // The other categories are on screen without scrolling.
+  await expect(page.getByTestId('notifications-toggle-wellbeing')).toBeInViewport();
+
+  await studies.click();
+  await expect(rows).toHaveCount(12);
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/task-detail/);
+  await page.goBack();
+  await expect(studies).toHaveAttribute('aria-expanded', 'true');
+  await studies.click();
+  await expect(rows).toHaveCount(0);
 });
 
 test('only the check-in invite lights no dot; with nothing at all the inbox says all caught up, and Scheduled shows reminder history', async ({ page }) => {

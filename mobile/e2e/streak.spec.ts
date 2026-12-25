@@ -60,7 +60,6 @@ test('the strip in the band counts any of the four activities, marks this week, 
   const box = (await strip(page).boundingBox())!;
   const greeting = (await page.getByText(/^Good (morning|afternoon|evening),/).boundingBox())!;
   expect(box.y).toBeGreaterThan(greeting.y + greeting.height - 1);
-  await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
 });
 
 test('by default the sheet covers the strip, leaving the flame and count under the greeting; the chip and handle open and fold it', async ({ page }) => {
@@ -96,11 +95,40 @@ test('with nothing logged the strip invites a start; yesterday alone keeps the s
   await expect(strip(page)).not.toContainText(/lost|broke/i);
 });
 
+test('reaching 3 days for the first time names the voucher and opens Rewards; it is announced once', async ({ page }) => {
+  await mockActivity(page, { expenses: [0, 1, 2] });
+  await signIn(page);
+  const card = page.getByTestId('home-streak-milestone').filter({ visible: true });
+  await expect(card).toContainText('3 days in a row!');
+  await expect(card).toContainText('You unlocked a sample voucher: RM2 off a drink.');
+  await page.getByTestId('home-streak-milestone-open').filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/rewards/);
+  await expect(page.getByTestId('reward-3')).toContainText('Ready');
+  await page.goto('/');
+  await expect(strip(page)).toContainText('3-day streak');
+  await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
+});
+
+test('a repeated run: 3 days again shows no card, 7 days again celebrates the streak without a voucher', async ({ page }) => {
+  await mockActivity(page, { expenses: [0, 1, 2, 10, 11, 12, 13, 14, 15, 16] });
+  await signIn(page);
+  await expect(strip(page)).toContainText('3-day streak');
+  await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockActivity(page, { expenses: [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 15, 16] });
+  await page.reload();
+  const card = page.getByTestId('home-streak-milestone').filter({ visible: true });
+  await expect(card).toContainText('Poof is proud of you');
+  await page.getByTestId('home-streak-milestone-open').filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/streak/);
+});
+
 test('reaching 7 days shows Poof celebrating once; Close hides it for good', async ({ page }) => {
   await mockActivity(page, { expenses: [0, 1, 2, 3, 4, 5, 6] });
   await signIn(page);
   const card = page.getByTestId('home-streak-milestone').filter({ visible: true });
   await expect(card).toContainText('7 days in a row!');
+  await expect(card).toContainText('10% off printing');
   await expect(card.getByTestId('home-streak-poof')).toHaveCount(1);
   await page.getByTestId('home-streak-milestone-close').filter({ visible: true }).click();
   await expect(page.getByTestId('home-streak-milestone')).toHaveCount(0);
@@ -157,4 +185,55 @@ test('the streak screen shows the count, longest run, next milestone and a month
   await expect(page.getByTestId('streak-calendar')).toContainText(previous);
   await expect(page.getByTestId('streak-next-month')).toBeEnabled();
   await expect(page.getByTestId('streak-counts')).toContainText('Finish a Focus round');
+});
+
+const rewardsKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('unifyd:rewards:')));
+
+test('Rewards: reached goals unlock sample vouchers that can be used and stay after a missed day; the partner slot explains itself', async ({ page }) => {
+  // Today and yesterday now, and a seven-day run some time ago: the 3 and 7 day vouchers are unlocked.
+  await mockActivity(page, { expenses: [0, 1], focus: [10, 11, 12, 13, 14, 15, 16] });
+  await signIn(page);
+  await openStrip(page);
+  await strip(page).click();
+  await page.getByTestId('streak-rewards').click();
+  await expect(page).toHaveURL(/\/rewards/);
+  await expect(page.getByTestId('rewards-hero')).toContainText('RM5 off a meal');
+  await expect(page.getByTestId('rewards-progress')).toHaveText('2 of 14 days · 12 days to go');
+  await expect(page.getByTestId('reward-3')).toContainText('Ready');
+  await expect(page.getByTestId('reward-7')).toContainText('Ready');
+  await expect(page.getByTestId('reward-14')).toBeDisabled();
+  await expect(page.getByTestId('reward-100')).toContainText('98 days to go');
+  await expect(page.getByTestId('rewards-demo-note')).toContainText('The shops are made up');
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByTestId('reward-7').click();
+  const sheet = page.getByTestId('reward-sheet');
+  await expect(sheet).toContainText('Demo voucher, not valid in shops');
+  const code = (await page.getByTestId('reward-code').textContent())!;
+  expect(code).toMatch(/^POOF7-[A-Z0-9]{4}$/);
+  await page.getByTestId('reward-copy').click();
+  await expect(page.getByTestId('reward-copy')).toContainText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await page.getByTestId('reward-used').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('reward-7')).toContainText('Used');
+
+  // A reload with no activity at all: the vouchers, the code and the used mark are kept.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockActivity(page, {});
+  await page.reload();
+  await expect(page.getByTestId('reward-3')).toContainText('Ready');
+  await expect(page.getByTestId('reward-7')).toContainText('Used');
+  await page.getByTestId('reward-7').click();
+  await expect(page.getByTestId('reward-code')).toHaveText(code);
+  await page.getByTestId('reward-used').click();
+  await expect(page.getByTestId('reward-copy')).toBeVisible();
+  await page.getByTestId('reward-sheet-close').click();
+  await expect(page.getByTestId('reward-7')).toContainText('Ready');
+
+  await page.getByTestId('rewards-partner').click();
+  await expect(page.getByTestId('partner-sheet')).toContainText('Partnerships are not open yet.');
+  await page.getByTestId('partner-sheet-close').click();
+  await expect(page.getByTestId('partner-sheet')).toBeHidden();
+  expect(await rewardsKeys(page)).toHaveLength(1);
 });

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import {
@@ -37,6 +37,7 @@ import { StreakMilestoneCard } from "@/components/home/StreakMilestoneCard";
 import { STREAK_CHIP_HEIGHT, StreakChip, StreakStrip } from "@/components/home/StreakStrip";
 import { PoofPill } from "@/components/poof/PoofPill";
 import { useCheckInInvite } from "@/hooks/useCheckInInvite";
+import { useFocusEffect } from "@/hooks/useFocusEffect";
 import { useNotificationBadge } from "@/hooks/useNotificationBadge";
 import { useStreak } from "@/hooks/useStreak";
 import { useScrollTopOnLeave } from "@/hooks/useScrollTopOnLeave";
@@ -463,7 +464,7 @@ export default function HomeScreen() {
         )}
 
         {streak?.milestone && (
-          <StreakMilestoneCard milestone={streak.milestone} onOpen={() => { dismissMilestone(); router.push("/streak"); }} onClose={dismissMilestone} />
+          <StreakMilestoneCard milestone={streak.milestone} onOpen={() => { const voucher = streak.milestone?.voucher; dismissMilestone(); router.push(voucher ? "/rewards" : "/streak"); }} onClose={dismissMilestone} />
         )}
 
         {/* One wellbeing invite at a time: the reflection (low-mood rule, SRS-FR-1106) comes before the daily check-in (SRS-FR-1104). */}

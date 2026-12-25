@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +10,8 @@ import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { FLAME } from '@/components/home/StreakStrip';
 import { TaskPageHeader } from '@/components/planner/TaskPage';
 import type { TranslationKey } from '@/constants/i18n';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, profileAccents, radius, spacing, typography } from '@/constants/theme';
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { loadActiveDays, streakWindowStart } from '@/lib/streakData';
 import { currentStreak, longestStreak, nextMilestone, shiftMonth, streakMonth } from '@/lib/streaks';
 import { useAuth } from '@/providers/AuthProvider';
@@ -91,6 +92,16 @@ export default function StreakScreen() {
         </Text>
       </View>
 
+      <Pressable testID="streak-rewards" accessibilityRole="button" accessibilityLabel={`${t('rewards.open')}. ${t('rewards.openHint')}`} onPress={() => router.push('/rewards')}
+        style={({ pressed }) => [card, styles.rewards, pressed && styles.pressed]}>
+        <View style={[styles.rewardIcon, { backgroundColor: `${profileAccents.programme}1A` }]}><Ionicons name="gift-outline" size={20} color={profileAccents.programme} /></View>
+        <View style={styles.heroCopy}>
+          <Text style={[styles.line, { color: tokens.cardText }]}>{t('rewards.open')}</Text>
+          <Text style={[styles.meta, { color: tokens.cardMutedText }]}>{t('rewards.openHint')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
+      </Pressable>
+
       <View testID="streak-calendar" style={card}>
         <View style={styles.monthRow}>
           <Text style={[styles.monthName, { color: tokens.cardText }]} accessibilityRole="header">{monthName}</Text>
@@ -161,6 +172,9 @@ const styles = StyleSheet.create({
   line: { ...typography.body, fontWeight: '600' },
   divider: { height: 1 },
   meta: { ...typography.label, lineHeight: 18 },
+  rewards: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.space4 },
+  rewardIcon: { width: 40, height: 40, borderRadius: radius.radiusSm, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.75 },
   monthRow: { flexDirection: 'row', alignItems: 'center' },
   monthName: { ...typography.sectionTitle, flex: 1 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

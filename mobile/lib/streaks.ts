@@ -38,6 +38,13 @@ export function currentStreak(days: ReadonlySet<string>, today: Date): CurrentSt
   return { days: count, includesToday };
 }
 
+/** The longest run without today, to tell a first-time streak length from a repeated one. */
+export function longestStreakBefore(days: ReadonlySet<string>, today: Date): number {
+  const before = new Set(days);
+  before.delete(dayKey(today));
+  return longestStreak(before);
+}
+
 /** The longest run of consecutive active days in the set. */
 export function longestStreak(days: ReadonlySet<string>): number {
   let best = 0;
@@ -103,7 +110,7 @@ export function milestoneToCelebrate(streak: CurrentStreak, today: Date, celebra
 }
 
 /** Identifies one milestone reached on one day, so a celebration shows once. */
-export const milestoneKey = (milestone: StreakMilestone, today: Date) => `${milestone}:${dayKey(today)}`;
+export const milestoneKey = (milestone: number, today: Date) => `${milestone}:${dayKey(today)}`;
 
 /** The next milestone ahead, or null past the last one. */
 export function nextMilestone(days: number): StreakMilestone | null {

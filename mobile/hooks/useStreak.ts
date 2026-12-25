@@ -1,11 +1,15 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useFocusEffect } from '@/hooks/useFocusEffect';
 import { loadActiveDays, readCelebratedMilestone, saveCelebratedMilestone } from '@/lib/streakData';
-import { currentStreak, milestoneKey, milestoneToCelebrate, weekStrip } from '@/lib/streaks';
-import type { CurrentStreak, StreakDay, StreakMilestone } from '@/lib/streaks';
+import { goalReachedToday } from '@/lib/rewards';
+import type { RewardGoal } from '@/lib/rewards';
+import { currentStreak, longestStreakBefore, milestoneKey, milestoneToCelebrate, weekStrip } from '@/lib/streaks';
+import type { CurrentStreak, StreakDay } from '@/lib/streaks';
 
-export type StreakSummary = { streak: CurrentStreak; week: StreakDay[]; milestone: StreakMilestone | null };
+/** `voucher` is the sample voucher this streak unlocked today, or null when it was already unlocked by an earlier run. */
+export type StreakCelebration = { days: number; voucher: RewardGoal | null };
+export type StreakSummary = { streak: CurrentStreak; week: StreakDay[]; milestone: StreakCelebration | null };
 
 /**
  * Home's streak: re-read each time Home comes into focus. Null until it loads, and it stays null on a failed read
@@ -22,8 +26,11 @@ export function useStreak(userId: string | undefined): [StreakSummary | null, ()
         const now = new Date();
         const [days, celebrated] = await Promise.all([loadActiveDays(userId, now), readCelebratedMilestone(userId)]);
         const streak = currentStreak(days, now);
-        const milestone = milestoneToCelebrate(streak, now, celebrated);
-        if (milestone) await saveCelebratedMilestone(userId, milestoneKey(milestone, now));
+        const goal = goalReachedToday(streak, longestStreakBefore(days, now));
+        const voucher = goal && celebrated !== milestoneKey(goal, now) ? goal : null;
+        const reached = voucher ?? milestoneToCelebrate(streak, now, celebrated);
+        const milestone = reached ? { days: reached, voucher } : null;
+        if (milestone) await saveCelebratedMilestone(userId, milestoneKey(milestone.days, now));
         if (live) setSummary((previous) => ({ streak, week: weekStrip(days, now), milestone: milestone ?? (previous?.milestone && previous.streak.days === streak.days ? previous.milestone : null) }));
       } catch {
         // Keep what is shown; a network error should not invent or erase a streak.

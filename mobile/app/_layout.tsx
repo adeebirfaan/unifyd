@@ -97,6 +97,7 @@ function RootNavigator() {
         <Stack.Screen name="reminders" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="streak" />
+        <Stack.Screen name="rewards" />
         <Stack.Screen name="focus" />
         <Stack.Screen name="focus-insights" />
         <Stack.Screen name="subscriptions" />

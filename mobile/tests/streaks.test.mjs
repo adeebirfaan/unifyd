@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  activeDays, currentStreak, dayKey, longestStreak, milestoneKey, milestoneToCelebrate, nextMilestone, shiftMonth, streakMonth, weekStrip,
+  activeDays, currentStreak, dayKey, longestStreak, longestStreakBefore, milestoneKey, milestoneToCelebrate, nextMilestone, shiftMonth, streakMonth, weekStrip,
 } from '../lib/streaks.ts';
 
 // Tests run with TZ=Asia/Kuala_Lumpur; "today" is Sun 6 Dec 2026, 10:00 local.
@@ -48,6 +48,12 @@ test('a month grid is Monday first and counts only past and present active days'
   assert.equal(streakMonth(set(), 2026, 1, today).days.length, 28);
   assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
   assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
+});
+
+test('the longest run before today leaves today out', () => {
+  assert.equal(longestStreakBefore(set('2026-12-04', '2026-12-05', '2026-12-06'), today), 2);
+  assert.equal(longestStreakBefore(set('2026-11-01', '2026-11-02', '2026-11-03', '2026-12-06'), today), 3);
+  assert.equal(longestStreakBefore(set('2026-12-06'), today), 0);
 });
 
 test('a milestone is celebrated once, on the day it is reached', () => {

@@ -12,6 +12,19 @@ The default listener is `127.0.0.1:3001`. For a physical phone on the same trust
 
 For phone testing, start this server with `npm start` from `server/`, then start Expo from `mobile/`. The phone and computer need a reachable local network path when the OCR URL uses a private address. A phone providing a hotspot to the computer may work too; its cellular indicator is expected. From the phone's browser, open `<EXPO_PUBLIC_OCR_API_URL>/health` to verify routing and firewall access. It should show `{ "status": "ok" }` before attempting a scan. After changing `mobile/.env`, fully reload Expo Go or the development build so the new `EXPO_PUBLIC_OCR_API_URL` is included in its JavaScript bundle. An installed production build needs a rebuild or an update made with the intended environment value. The URL contains no Supabase or Google credentials.
 
+## Online server (Google Cloud Run)
+
+The installed Android app uses `https://unifyd-server-115050133927.asia-southeast1.run.app` (service `unifyd-server`, project `unifyd-ocr-dev`, Singapore). It runs at most one copy and sleeps when unused, so the first request after a quiet period is slower. It signs in to Google Vision as the `unifyd-ocr-backend` service account, and the Groq key comes from Secret Manager (`unifyd-groq-api-key`). Every `/api` route still needs a signed-in student. No secret is in the image or in Git.
+
+To publish a change, from `server/` (use a new tag each time):
+
+```sh
+gcloud builds submit . --config cloudbuild.yaml --substitutions _TAG=v2 --project unifyd-ocr-dev --region asia-southeast1 --default-buckets-behavior=regional-user-owned-bucket
+gcloud run deploy unifyd-server --image asia-southeast1-docker.pkg.dev/unifyd-ocr-dev/unifyd/server:v2 --project unifyd-ocr-dev --region asia-southeast1
+```
+
+The deploy keeps the existing settings. To take the server offline, run `gcloud run services delete unifyd-server --project unifyd-ocr-dev --region asia-southeast1`; the app then falls back to typing receipts by hand and to Poof's built-in rules.
+
 ## Scan timing (measurement only)
 
 Set `SCAN_TIMING=1` in `server/.env` and restart the server to log one line per receipt scan, for example
@@ -21,6 +34,8 @@ Set `SCAN_TIMING=1` in `server/.env` and restart the server to log one line per 
 `npm run timing:receipts:parse` times the parser alone on the cached OCR of the development receipts (no network, no Vision; held-out and final receipts are never read).
 
 ## Endpoints
+
+Receipt and timetable scans share one limit of 20 per 10 minutes for each sign-in session; more returns `429 RATE_LIMITED` before Google Vision is called.
 
 - `GET /health` returns `{ "status": "ok" }`.
 - `POST /api/ocr/receipt` requires `Authorization: Bearer <Supabase access token>` and one `multipart/form-data` file in field `image`. JPEG, PNG and WEBP are accepted up to 5 MiB. Other fields or files are rejected. The service starts verifying the token with Supabase Auth while the upload arrives (once per request, never cached); no response is sent and OCR never runs until that check has passed. It then checks the image signature and calls Google Vision document text detection.

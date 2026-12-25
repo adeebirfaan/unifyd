@@ -120,3 +120,23 @@ test('provider failure does not expose the underlying exception', async () => {
   assert.equal(response.body.error.code, 'OCR_UNAVAILABLE');
   assert.ok(!JSON.stringify(response.body).includes('private provider detail'));
 });
+
+test('receipt and timetable scans share one limit per session, and refused scans never reach Vision', async () => {
+  let visionCalls = 0;
+  const limited = createApp({
+    verifyToken: async () => true,
+    detectText: async () => { visionCalls += 1; return sample; },
+    readTimetable: async () => { visionCalls += 1; return { pages: [], totalPages: 1 }; },
+    scanRateLimit: { max: 2, windowMs: 60_000 },
+  });
+  const scan = (token: string) => request(limited).post('/api/ocr/receipt').set('Authorization', `Bearer ${token}`)
+    .attach('image', jpeg, { filename: 'r.jpg', contentType: 'image/jpeg' });
+  const importTimetable = (token: string) => request(limited).post('/api/timetable/import').set('Authorization', `Bearer ${token}`)
+    .attach('file', jpeg, { filename: 't.jpg', contentType: 'image/jpeg' });
+  await scan('one').expect(200);
+  await importTimetable('one').expect(200);
+  assert.equal((await scan('one').expect(429)).body.error.code, 'RATE_LIMITED');
+  assert.equal((await importTimetable('one').expect(429)).body.error.code, 'RATE_LIMITED');
+  assert.equal(visionCalls, 2);
+  await scan('two').expect(200);
+});

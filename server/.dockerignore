@@ -1,0 +1,8 @@
+# Only these files are sent to the build. Everything else (.env, local-data, tests) stays on this computer.
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!tsconfig.json
+!src
+src/*.test.ts

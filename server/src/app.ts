@@ -33,6 +33,8 @@ export type OcrDependencies = {
   insights?: InsightDependencies;
   poof?: PoofDependencies;
   categories?: CategoryDependencies;
+  /** Receipt and timetable scans allowed per signed-in session within the window; each one is a paid Vision call. */
+  scanRateLimit?: { max: number; windowMs: number };
   /** Optional per-scan stage timing (durations only); off unless the server sets SCAN_TIMING=1. */
   scanTimer?: () => ScanTimer;
   /** Reads a timetable image or PDF in memory; throws TimetableDocumentError for unreadable PDFs. */
@@ -70,6 +72,7 @@ type PoofFallbackReason = FallbackReason | 'safety';
 const POOF_RATE_LIMIT = { max: 30, windowMs: 10 * 60 * 1000 };
 const CATEGORY_RATE_LIMIT = { max: 60, windowMs: 10 * 60 * 1000 };
 const INSIGHTS_RATE_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
+const SCAN_RATE_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
 const SUMMARY_CACHE_MS = 10 * 60 * 1000;
 
 function actualMime(buffer: Buffer): string | null {
@@ -109,7 +112,7 @@ function parseCategoryRequest(body: unknown): string | null {
   return trimmed && trimmed.length <= MAX_TITLE_LENGTH ? trimmed : null;
 }
 
-export function createApp({ verifyToken, detectText, insights, poof, readTimetable, categories, scanTimer = createScanTiming({ enabled: false }) }: OcrDependencies) {
+export function createApp({ verifyToken, detectText, insights, poof, readTimetable, categories, scanRateLimit = SCAN_RATE_LIMIT, scanTimer = createScanTiming({ enabled: false }) }: OcrDependencies) {
   const app = express();
   app.disable('x-powered-by');
   // Identical facts reuse a recent summary so refreshes do not repeatedly call Groq.
@@ -118,6 +121,8 @@ export function createApp({ verifyToken, detectText, insights, poof, readTimetab
   const poofRequests = new Map<string, number[]>();
   const categoryRequests = new Map<string, number[]>();
   const insightRequests = new Map<string, number[]>();
+  // Receipts and timetables share one limit because both use Google Vision.
+  const scanRequests = new Map<string, number[]>();
   app.use(['/api/ocr/receipt', '/api/insights/generate', '/api/timetable/import', '/api/poof/chat', '/api/ml/expense-category-suggestion'], (request, response, next) => {
     const origin = request.header('origin');
     const configured = (process.env.OCR_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
@@ -193,6 +198,9 @@ export function createApp({ verifyToken, detectText, insights, poof, readTimetab
       timer.bytes(image.size);
       if (actualMime(image.buffer) !== image.mimetype) {
         return errorResponse(response, 415, 'UNSUPPORTED_IMAGE', 'Use a valid JPEG, PNG, or WEBP image.');
+      }
+      if (!allowRequest(scanRequests, token, Date.now(), scanRateLimit)) {
+        return errorResponse(response, 429, 'RATE_LIMITED', 'Too many scans. Please wait a few minutes.');
       }
       try {
         const detected = await detectText(image.buffer);
@@ -359,6 +367,9 @@ export function createApp({ verifyToken, detectText, insights, poof, readTimetab
         // Password-protected or truncated PDFs are refused before any OCR request.
         if (upload.buffer.includes('/Encrypt')) return errorResponse(response, 422, 'PDF_PROTECTED', 'Password-protected PDFs are not supported.');
         if (!upload.buffer.includes('%%EOF')) return errorResponse(response, 422, 'INVALID_DOCUMENT', 'The PDF could not be read.');
+      }
+      if (!allowRequest(scanRequests, token, Date.now(), scanRateLimit)) {
+        return errorResponse(response, 429, 'RATE_LIMITED', 'Too many scans. Please wait a few minutes.');
       }
       try {
         const { pages, totalPages } = await readTimetable(upload.buffer, kind);

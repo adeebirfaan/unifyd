@@ -1,0 +1,8 @@
+# Builds the server image: gcloud builds submit . --config cloudbuild.yaml --substitutions _TAG=v2 (steps in README).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/unifyd/server:$_TAG', .]
+images: ['asia-southeast1-docker.pkg.dev/$PROJECT_ID/unifyd/server:$_TAG']
+serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/unifyd-builder@$PROJECT_ID.iam.gserviceaccount.com'
+options:
+  logging: CLOUD_LOGGING_ONLY

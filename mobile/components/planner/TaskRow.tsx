@@ -4,6 +4,7 @@ import { Text } from '@/components/AppText';
 
 import { priorityPalette, radius, spacing, typography } from '@/constants/theme';
 import { dueText } from '@/components/planner/dueText';
+import { SubjectDueLine } from '@/components/planner/SubjectDueLine';
 import type { TaskRecord } from '@/lib/tasks';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { useI18n } from '@/providers/LanguageProvider';
@@ -41,9 +42,8 @@ export function TaskRow({ task, now, first = true, last = true, busy, disabled, 
       style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
       <View style={styles.content}>
         <Text style={[styles.title, { color: tokens.cardText }, completed && styles.done]} numberOfLines={1}>{task.title}</Text>
-        <Text style={[styles.meta, { color: tokens.cardMutedText }]} numberOfLines={1}>
-          {task.subject ? `${task.subject} · ` : ''}<Text style={{ color: completed ? tokens.cardMutedText : dueColour, fontWeight: urgency ? '600' : '400' }}>{completed ? status : due}</Text>
-        </Text>
+        <SubjectDueLine subject={task.subject} due={status ?? due} style={[styles.meta, { color: tokens.cardMutedText }]}
+          dueStyle={{ color: completed ? tokens.cardMutedText : dueColour, fontWeight: urgency ? '600' : '400' }} />
       </View>
       <Ionicons name="chevron-forward" size={18} color={tokens.cardMutedText} />
     </Pressable>

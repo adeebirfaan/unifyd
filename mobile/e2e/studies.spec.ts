@@ -308,8 +308,13 @@ test('Light mode, a 320 px phone, and Reduce Motion keep the page readable and i
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace(/"theme_preference":"[a-z]+"/g, '"theme_preference":"light"') });
   });
-  await mockStudies(page, { tasks: sample, choice: true, classes: true, courses: [{ code: 'BCS3153', name: 'Software Evolution', credits: 3 }] });
+  const long: Task = { title: 'Long subject', subject: 'BCS2243 — WEB ENGINEERING AND DEVELOPMENT', priority: 'high', deadline: at(-72 * HOUR) };
+  await mockStudies(page, { tasks: [...sample, long], choice: true, classes: true, courses: [{ code: 'BCS3153', name: 'Software Evolution', credits: 3 }] });
   await openStudies(page);
+  // A long subject is shortened, never the due text beside it (the Studies card and its task row).
+  const whole = page.getByText('Overdue by 3 days', { exact: true }).filter({ visible: true });
+  await expect(whole).toHaveCount(2);
+  for (const node of await whole.all()) expect(await node.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   // No horizontal overflow, and all four shortcut labels fit inside the screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   for (const key of ['add', 'semester', 'timetable', 'focus']) {

@@ -11,6 +11,7 @@ import { AnimatedMoneyAmount } from '@/components/AnimatedMoneyAmount';
 import { FinanceNumber } from '@/components/FinanceNumber';
 import { MOOD_ICONS } from '@/components/mind/levelIcons';
 import { dueText } from '@/components/planner/dueText';
+import { SubjectDueLine } from '@/components/planner/SubjectDueLine';
 import { formatPercentage } from '@/lib/budgetSummary';
 import type { DashboardFacts } from '@/lib/dashboardFacts';
 import { formatRinggit } from '@/lib/expenseHistory';
@@ -124,7 +125,7 @@ export function OverviewCard({ facts, cards, front, memoryKey, hint }: { facts: 
             <Text style={styles.overviewCaption}>{t('home.upNext')}</Text>
             {next ? <>
               <Text style={styles.nextTitle} numberOfLines={1}>{next.title}</Text>
-              <Text style={styles.overviewSmall} numberOfLines={1}>{next.subject} · {dueText(next, new Date(), language, t).text}</Text>
+              <SubjectDueLine subject={next.subject} due={dueText(next, new Date(), language, t).text} style={styles.overviewSmall} />
             </> : <Text style={styles.nextTitle}>{t('home.noDeadline')}</Text>}
           </View>
         </View>
@@ -255,7 +256,7 @@ export function StudiesCard({ facts, cards, shade, onOverview, onCustomise, onOp
             <View style={[styles.taskDot, { backgroundColor: due.urgency === 'today' ? homeDeckPalette.today : 'rgba(255,255,255,0.5)' }]} />
             <View style={styles.flex}>
               <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
-              <Text style={styles.note} numberOfLines={1}>{task.subject} · {due.text}</Text>
+              <SubjectDueLine subject={task.subject} due={due.text} style={styles.note} />
             </View>
           </View>;
         })}

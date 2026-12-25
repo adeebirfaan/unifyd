@@ -6,6 +6,7 @@ import { Text } from '@/components/AppText';
 
 import { STANDARD_DECK_CARD_HEIGHT } from '@/components/home/InsightDeck';
 import { dueText } from '@/components/planner/dueText';
+import { SubjectDueLine } from '@/components/planner/SubjectDueLine';
 import { dayKey } from '@/components/timetable/ClassFields';
 import type { TranslationKey } from '@/constants/i18n';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -95,9 +96,7 @@ export function TasksDeckCard({ load, now, onOpenTask, hint }: {
         <Text numberOfLines={1} style={[styles.headline, styles.flex, { color: onBlue.text }]}>{next.title}</Text>
         <Ionicons name="chevron-forward" size={18} color={onBlue.muted} />
       </View>
-      <Text numberOfLines={1} style={[styles.small, { color: onBlue.muted }]}>
-        {next.subject ? `${next.subject} · ` : ''}<Text style={{ color: dueColour, fontWeight: due.urgency ? '600' : '400' }}>{due.text}</Text>
-      </Text>
+      <SubjectDueLine subject={next.subject} due={due.text} style={[styles.small, { color: onBlue.muted }]} dueStyle={{ color: dueColour, fontWeight: due.urgency ? '600' : '400' }} />
     </Pressable> : <View style={styles.block}>
       <Text style={[styles.headline, { color: onBlue.text }]}>{t('studies.caughtUp')}</Text>
       <Text style={[styles.small, { color: onBlue.muted }]}>{t('studies.caughtUpBody')}</Text>

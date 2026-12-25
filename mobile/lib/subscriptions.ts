@@ -144,8 +144,8 @@ export function sortSubscriptions<T extends Pick<SubscriptionRecord, 'name' | 'n
     || byNameThenId(a, b));
 }
 
-/** Rows each overview section shows before "View all (N)". The full list is always kept for the sheet and totals. */
-export const SUBSCRIPTION_PREVIEW_LIMIT = 5;
+/** Rows the overview shows before "See all N subscriptions". The full list is always kept for the sheet and totals. */
+export const SUBSCRIPTION_PREVIEW_LIMIT = 3;
 export type SubscriptionDateGroup<T> = { date: string; subscriptions: T[] };
 export type RenewalDay = 'today' | 'tomorrow' | 'yesterday' | null;
 

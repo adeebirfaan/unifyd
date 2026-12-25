@@ -7,6 +7,7 @@ import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
+import { SeeAllButton } from '@/components/SeeAllButton';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { AllExpensesSheet } from '@/components/wallet/AllExpensesSheet';
@@ -254,12 +255,8 @@ export default function WalletScreen() {
       {/* 4. Recent expenses: the three newest; the rest, the day totals and the all-time total are in the sheet. */}
       <View style={styles.recentHeader}><Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('wallet.recent')}</Text></View>
     </View>}
-    ListFooterComponent={hasExpenses ? <Pressable testID="view-all-expenses" accessibilityRole="button"
-      accessibilityLabel={t('wallet.seeAll', { count: expenses.length })} accessibilityHint={t('wallet.viewAllHint')} onPress={() => setHistoryOpen(true)}
-      style={({ pressed }) => [styles.seeAll, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }, pressed && styles.pressed]}>
-      <Text style={[styles.seeAllText, { color: tokens.pageAccent }]}>{t('wallet.seeAll', { count: expenses.length })}</Text>
-      <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
-    </Pressable> : undefined}
+    ListFooterComponent={hasExpenses ? <SeeAllButton testID="view-all-expenses" label={t('wallet.seeAll', { count: expenses.length })} hint={t('wallet.viewAllHint')}
+      onPress={() => setHistoryOpen(true)} style={styles.seeAll} /> : undefined}
     ListEmptyComponent={state === 'ready'
       ? <View testID="wallet-empty" style={[styles.card, { backgroundColor: tokens.cardBackground, borderColor: tokens.border }]}>
           <View style={[styles.emptyIcon, { backgroundColor: tokens.cardElevated }]}><Ionicons name="receipt-outline" size={24} color={tokens.brandCyan} /></View>
@@ -292,8 +289,8 @@ const styles = StyleSheet.create({
   // The same heading row as Studies' Priority tasks (44 pt tall, 32 pt under the icons; owner, 2026-12-22).
   recentHeader: { minHeight: 44, justifyContent: 'center', marginTop: spacing.space5 },
   // One full-width button under the three rows, so the way to the rest of the history is obvious.
-  seeAll: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.space1, borderWidth: 1, borderRadius: radius.radiusLg, marginTop: spacing.space3 },
-  seeAllText: { ...typography.body, fontWeight: '700' }, pressed: { opacity: 0.7 },
+  seeAll: { marginTop: spacing.space3 },
+  pressed: { opacity: 0.7 },
   sectionTitle: { ...typography.sectionTitle },
   emptyIcon: { width: 48, height: 48, borderRadius: radius.radiusFull, alignItems: 'center', justifyContent: 'center' },
   emptyAdd: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1, marginTop: spacing.space2, paddingHorizontal: spacing.space5 },

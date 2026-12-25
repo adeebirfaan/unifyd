@@ -147,7 +147,7 @@ test('attention lists every overdue, today, and soon plan (no cap) in priority o
   assert.deepEqual(attentionSubscriptions([{ ...base, name: 'Later', next_billing_date: '2026-11-30' }], '2026-10-12'), []);
 });
 
-test('overview grouping: sort first, take five, then group by renewal date with no empty or repeated groups', async () => {
+test('overview grouping: sort first, then group by renewal date with no empty or repeated groups', async () => {
   const { SUBSCRIPTION_PREVIEW_LIMIT, groupSubscriptionsByDate, renewalDay, sortSubscriptions } = await import('../lib/subscriptions.ts');
   const plan = (id, name, next) => ({ id, name, next_billing_date: next, is_active: true });
   const subs = [
@@ -157,8 +157,8 @@ test('overview grouping: sort first, take five, then group by renewal date with 
   const sorted = sortSubscriptions(subs);
   // Same date and same name fall back to id, so the order never depends on how rows arrived.
   assert.deepEqual(sorted.map((s) => s.id), ['1', '4', '5', '2', '3', '6']);
-  assert.equal(SUBSCRIPTION_PREVIEW_LIMIT, 5);
-  const groups = groupSubscriptionsByDate(sorted.slice(0, SUBSCRIPTION_PREVIEW_LIMIT));
+  assert.equal(SUBSCRIPTION_PREVIEW_LIMIT, 3);
+  const groups = groupSubscriptionsByDate(sorted.slice(0, 5));
   // Five rows in total across groups (not five per date), crossing the year boundary in date order.
   assert.deepEqual(groups.map((g) => [g.date, g.subscriptions.map((s) => s.id)]), [
     ['2026-12-30', ['1']], ['2026-12-31', ['4', '5', '2']], ['2027-01-01', ['3']],
@@ -178,7 +178,7 @@ test('attention order is also date order, so grouping it never splits or reorder
   const subs = ['2026-10-14', '2026-10-09', '2026-10-12', '2026-10-09', '2026-10-15', '2026-10-13', '2026-10-10']
     .map((date, i) => ({ ...base, id: String(i), name: `P${i}`, next_billing_date: date }));
   const all = attentionSubscriptions(subs, '2026-10-12');
-  assert.equal(all.length, 7, 'the full list is kept for View all');
+  assert.equal(all.length, 7, 'the full list is kept for See all');
   const dates = all.map((entry) => entry.subscription.next_billing_date);
   assert.deepEqual(dates, [...dates].sort());
   assert.deepEqual(groupSubscriptionsByDate(all.map((entry) => entry.subscription)).map((g) => g.date), ['2026-10-09', '2026-10-10', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15']);

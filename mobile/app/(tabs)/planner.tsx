@@ -7,6 +7,7 @@ import { buttonColors, buttonStyle } from '@/components/AppButton';
 import { Text } from '@/components/AppText';
 import { BrandBand } from '@/components/BrandBand';
 
+import { SeeAllButton } from '@/components/SeeAllButton';
 import { FinanceToast } from '@/components/finance/FinanceToast';
 import type { ToastMessage } from '@/components/finance/FinanceToast';
 import { IconQuickActions } from '@/components/IconQuickActions';
@@ -51,8 +52,8 @@ const REMINDER_ISSUES: Record<string, { detail: TranslationKey; label: Translati
 /**
  * Studies main page (2026-10-13 revamp, matching Wallet; deck revamped 2026-12-06): a compact header, the Studies deck (Tasks, Today, Study time) with
  * the four icon shortcuts (Add task, My semester, My timetable, Focus mode) below it, and
- * stable direct selection (Academic focus first, on the brand gradient), then Priority tasks: at most five incomplete tasks in `priorityTasks` order, with
- * "View all (N)" opening every task in a sheet. Task loading, completing/reopening, and every route are unchanged.
+ * stable direct selection (Academic focus first, on the brand gradient), then Priority tasks: at most three incomplete tasks in `priorityTasks` order, with
+ * "See all N tasks" opening every task in a sheet. Task loading, completing/reopening, and every route are unchanged.
  */
 
 export default function PlannerScreen() {
@@ -208,14 +209,9 @@ export default function PlannerScreen() {
       ]} />
       </View>
 
-      {/* 4. Priority tasks: incomplete only, at most five, in one grouped card. */}
+      {/* 4. Priority tasks: the three most urgent incomplete ones, then See all, as Finance's Recent expenses (owner, 2026-12-25). */}
       <View style={styles.sectionHeader}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('studies.priorityTitle')}</Text>
-        {state === 'ready' && tasks.length > 0 && <Pressable testID="view-all-tasks" accessibilityRole="button" accessibilityLabel={t('studies.viewAllA11y', { count: tasks.length })}
-          accessibilityHint={t('studies.viewAllHint')} onPress={() => setAllOpen(true)} style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}>
-          <Text style={[styles.viewAllText, { color: tokens.pageAccent }]}>{t('studies.viewAll', { count: tasks.length })}</Text>
-          <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
-        </Pressable>}
       </View>
       {state === 'loading' ? <View style={card}><ActivityIndicator color={tokens.brandCyan} /><Text style={[styles.muted, { color: tokens.cardMutedText }]}>{t('task.loading')}</Text></View>
         : state === 'error' ? <View style={card}>
@@ -233,6 +229,8 @@ export default function PlannerScreen() {
           </View>
             : <View testID="priority-tasks">{preview.map((task, index) => <TaskRow key={task.id} task={task} now={now} first={index === 0} last={index === preview.length - 1}
               busy={busyId === task.id} disabled={!!busyId} onOpen={() => openTask(task)} onToggle={() => { void toggle(task); }} />)}</View>}
+      {state === 'ready' && tasks.length > 0 && <SeeAllButton testID="view-all-tasks" label={tasks.length === 1 ? t('studies.seeAllOne') : t('studies.seeAll', { count: tasks.length })}
+        hint={t('studies.viewAllHint')} onPress={() => setAllOpen(true)} />}
     </ScrollView>
     <AllTasksSheet visible={allOpen} tasks={tasks} state={state} now={now} refreshing={refreshing} busyId={busyId}
       onRefresh={() => { setNow(new Date()); void loadTasks(true); }} onClose={() => { setAllOpen(false); setToast(null); }} toast={toast} onToastDone={() => setToast(null)}
@@ -247,11 +245,10 @@ const styles = StyleSheet.create({
   heading: { ...typography.screenTitle },
   feedback: { ...typography.label },
   card: { borderRadius: radius.radiusLg, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 }, cardTitle: { ...typography.sectionTitle }, muted: { ...typography.body, lineHeight: 23 },
-  // 32 pt under the icons, and always 44 pt tall (View all's height), so the spacing holds without it; Finance copies it (owner, 2026-12-22).
+  // 32 pt under the icons, and 44 pt tall; Finance copies it (owner, 2026-12-22).
   sectionHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space5 },
   sectionTitle: { ...typography.sectionTitle },
-  viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
-  viewAllText: { ...typography.label, fontWeight: '700' }, pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.7 },
   retry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }, retryText: { ...typography.body, fontWeight: '600' },
   addFirstFit: { minHeight: 44, paddingHorizontal: spacing.space4, gap: spacing.space1 },
   addFirst: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.space1, borderRadius: radius.radiusMd, paddingHorizontal: spacing.space4 },

@@ -8,7 +8,7 @@ import type { TimetableEntry } from '@/lib/timetable';
  * local time; nothing is predicted or invented.
  */
 
-export const PRIORITY_PREVIEW_LIMIT = 5;
+export const PRIORITY_PREVIEW_LIMIT = 3;
 
 export type PriorityGroup = 'overdue' | 'today' | 'high' | 'medium' | 'low' | 'undated';
 const GROUP_RANK: Record<PriorityGroup, number> = { overdue: 0, today: 1, high: 2, medium: 3, low: 4, undated: 5 };

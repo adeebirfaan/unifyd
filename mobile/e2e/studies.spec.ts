@@ -96,23 +96,23 @@ test('four round shortcuts in one row open their screens', async ({ page }) => {
   for (const key of ['add', 'semester', 'timetable', 'focus']) expect((await visible(page, `planner-quick-${key}`).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
-test('priority tasks follow the rules, show at most five incomplete tasks, and View all lists every task', async ({ page }) => {
+test('priority tasks follow the rules, show at most three incomplete tasks, and See all lists every task', async ({ page }) => {
   test.skip(left < 3, 'too close to midnight for a due-today task');
   await mockStudies(page, { tasks: sample });
   await openStudies(page);
   const list = visible(page, 'priority-tasks');
   const titles = list.getByRole('button', { name: /^Open task / });
-  await expect(titles).toHaveCount(5);
+  await expect(titles).toHaveCount(3);
   const names = await titles.evaluateAll((nodes) => nodes.map((node) => (node.getAttribute('aria-label') ?? '').replace(/^Open task (.*?)\. .*$/, '$1')));
-  expect(names).toEqual(['Overdue oldest', 'Overdue recent', 'Due later today', 'High in 3 days', 'High in 5 days']);
+  expect(names).toEqual(['Overdue oldest', 'Overdue recent', 'Due later today']);
   await expect(list).not.toContainText('Done essay');
   // Rows are two lines (title; subject · due) with a priority strip; due words are written out and the priority is read aloud.
   await expect(list.getByRole('button', { name: /^Open task .*Overdue/ })).toHaveCount(2);
   await expect(list.getByRole('button', { name: /^Open task .*Due today, / })).toHaveCount(1);
-  await expect(list.getByRole('button', { name: /^Open task .*High priority/ })).toHaveCount(3);
+  await expect(list.getByRole('button', { name: /^Open task .*(High|Medium|Low) priority/ })).toHaveCount(3);
   await expect(list.getByText(/^Overdue/).first()).toBeVisible();
 
-  await expect(visible(page, 'view-all-tasks')).toHaveText(/View all \(8\)/);
+  await expect(visible(page, 'view-all-tasks')).toContainText('See all 8 tasks');
   await visible(page, 'view-all-tasks').click();
   const sheet = page.getByTestId('all-tasks-sheet');
   await expect(sheet.getByRole('heading', { name: 'All tasks' })).toBeVisible();
@@ -290,12 +290,12 @@ test('no tasks, no timetable, and no focus time stay calm and usable', async ({ 
   await expect(page).toHaveURL(/\/add-task/);
 });
 
-test('only completed tasks: all caught up, and View all still lists them', async ({ page }) => {
+test('only completed tasks: all caught up, and See all still lists them', async ({ page }) => {
   await mockStudies(page, { tasks: [{ title: 'Done one', priority: 'medium', deadline: at(-HOUR), status: 'completed' }] });
   await openStudies(page);
   await expect(visible(page, 'priority-empty')).toContainText('You’re all caught up');
   await expect(visible(page, 'priority-tasks')).toHaveCount(0);
-  await expect(visible(page, 'view-all-tasks')).toHaveText(/View all \(1\)/);
+  await expect(visible(page, 'view-all-tasks')).toContainText('See 1 task');
   await visible(page, 'view-all-tasks').click();
   await expect(page.getByTestId('all-tasks-sheet').getByText('Completed (1)')).toBeVisible();
 });

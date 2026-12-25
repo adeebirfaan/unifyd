@@ -44,7 +44,7 @@ test('student can create, edit, complete, reopen, and delete an owned task', asy
     const toast = page.getByTestId('studies-toast').filter({ visible: true });
     await expect(toast).toContainText('Task saved.');
     await expect(toast).toHaveCount(0);
-    // Priority tasks shows only the five most urgent, so an account with many tasks may leave this one out: use All tasks.
+    // Priority tasks shows only the three most urgent, so an account with many tasks may leave this one out: use All tasks.
     const sheet = page.getByTestId('all-tasks-sheet');
     const findInAllTasks = async () => {
       await page.getByTestId('view-all-tasks').filter({ visible: true }).click();

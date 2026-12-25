@@ -8,6 +8,7 @@ import { Text } from '@/components/AppText';
 import { AnimatedMoneyAmount } from '@/components/AnimatedMoneyAmount';
 import { AppButton } from '@/components/AppButton';
 import { Screen } from '@/components/Screen';
+import { SeeAllButton } from '@/components/SeeAllButton';
 import { PrimaryButton } from '@/components/auth/PrimaryButton';
 import { AllSubscriptionsSheet } from '@/components/finance/AllSubscriptionsSheet';
 import type { SubscriptionSheetKind } from '@/components/finance/AllSubscriptionsSheet';
@@ -189,15 +190,6 @@ export default function SubscriptionsScreen() {
     pendingDetails.current = null;
     if (id) { setRenewing(null); setDeleting(null); setSelectedId(id); }
   };
-  const sectionHeading = (title: string, count: number, kind: SubscriptionSheetKind) => <View style={styles.sectionRow}>
-    <Text style={[styles.sectionTitle, styles.sectionTitleInRow, { color: tokens.screenText }]}>{title}</Text>
-    {count > SUBSCRIPTION_PREVIEW_LIMIT && <Pressable testID={`view-all-${kind}`} accessibilityRole="button" accessibilityHint={t('subscription.viewAllHint')}
-      accessibilityLabel={t(kind === 'attention' ? 'subscription.viewAllAttentionA11y' : 'subscription.viewAllActiveA11y', { count })} onPress={() => setSheet(kind)}
-      style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}>
-      <Text style={[styles.viewAllText, { color: tokens.pageAccent }]}>{t('subscription.viewAll', { count })}</Text>
-      <Ionicons name="chevron-forward" size={16} color={tokens.pageAccent} />
-    </Pressable>}
-  </View>;
   const closeDetails = () => { if (renewBusy || deleteBusy) return; setRenewing(null); setDeleting(null); setSelectedId(null); };
   const addSubscription = () => router.push('/subscription-entry');
   const rows = (list: readonly SubscriptionRecord[], testIDPrefix?: string) => list.map((subscription, index) => <SubscriptionListItem key={subscription.id} subscription={subscription}
@@ -242,10 +234,12 @@ export default function SubscriptionsScreen() {
             </LinearGradient>
 
             {/* 3. Active plans in one compact card, soonest renewal first (overdue and due-soon plans therefore lead and
-                carry their status on the row). At most five, with "View all (N)" for the rest. */}
+                carry their status on the row). The first three, then See all, as Finance and Studies (owner, 2026-12-25). */}
             {active.length > 0 && <>
-              {sectionHeading(t('subscription.upcoming'), active.length, 'active')}
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.screenText }]}>{t('subscription.upcoming')}</Text>
               <View testID="subscriptions-active">{rows(active.slice(0, SUBSCRIPTION_PREVIEW_LIMIT))}</View>
+              {active.length > SUBSCRIPTION_PREVIEW_LIMIT && <SeeAllButton testID="view-all-active" label={t('subscription.seeAll', { count: active.length })}
+                hint={t('subscription.viewAllHint')} onPress={() => setSheet('active')} style={styles.seeAll} />}
             </>}
 
             {/* Paused plans stay out of the active list, behind a compact expander. */}
@@ -290,11 +284,9 @@ const styles = StyleSheet.create({
   total: { ...typography.numeric, fontSize: 36, color: colors.white },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space3, marginTop: spacing.space2 },
   count: { ...typography.body, color: colors.white, flexShrink: 1 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.space2, marginTop: spacing.space6, marginBottom: spacing.space3 },
-  sectionTitleInRow: { ...typography.sectionTitle, marginTop: 0, marginBottom: 0, flexShrink: 1 },
-  viewAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: spacing.space2 },
-  viewAllText: { ...typography.label, fontWeight: '700' },
-  sectionTitle: { ...typography.body, fontWeight: '700', marginTop: spacing.space6, marginBottom: spacing.space2 },
+  // The same 44 pt heading row as Recent expenses and Priority tasks.
+  sectionTitle: { ...typography.sectionTitle, lineHeight: 44, marginTop: spacing.space5, marginBottom: spacing.space3 },
+  seeAll: { marginTop: spacing.space3 },
   pausedToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.space4 },
   pausedTitle: { ...typography.sectionTitle },
   pressed: { opacity: 0.75 },

@@ -230,7 +230,7 @@ test('custom subjects, credits, edits, deletes, and task subject shortcuts use o
     await page.getByRole('button', { name: `Use ${shortcut} as the task subject` }).click();
     await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue(shortcut);
     await page.getByRole('button', { name: 'Save task' }).click();
-    // The saved pill, not the list: Priority tasks shows only five, and the form's own title box matches the title too.
+    // The saved pill, not the list: Priority tasks shows only three, and the form's own title box matches the title too.
     const saved = page.getByTestId('studies-toast').filter({ visible: true });
     await expect(saved).toContainText('Task saved.');
     await expect(saved).toHaveCount(0);

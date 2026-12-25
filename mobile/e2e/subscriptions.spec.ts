@@ -206,7 +206,7 @@ test('renewal needs confirmation and moves only the date; pause, resume, and del
   await expect(page.getByTestId(`subscription-row-${spotify.id}`)).toHaveCount(0);
 });
 
-test('compact layout: no formula, attention rows in priority order, exactly five active rows with no View all, brand fallbacks, and delete from the sheet', async ({ page }) => {
+test('compact layout: no formula, attention rows in priority order, three active rows then See all, brand fallbacks, and delete from the sheet', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 640 });
   const owner = await userId();
@@ -236,18 +236,14 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   await expect(attention.nth(1)).toContainText('Renews today');
   await expect(attention.nth(2)).toContainText('Spotify');
   await expect(attention.nth(2)).toContainText('In 2 days');
-  await expect(attention.nth(3)).toContainText('Netflix');
-  await expect(attention.nth(4)).toContainText('Notion');
-  await expect(attention.nth(4)).not.toContainText(/Overdue|today|In \d/);
   // Compact rows (one each), with the paused plan kept out.
-  await expect(activeList.getByRole('button')).toHaveCount(5);
-  await expect(page.getByTestId('view-all-active')).toHaveCount(0);
+  await expect(activeList.getByRole('button')).toHaveCount(3);
+  await expect(page.getByTestId('view-all-active')).toContainText('See all 5 subscriptions');
   await expect(activeList).not.toContainText('Old plan');
   await expect(page.getByTestId('subscriptions-paused-toggle')).toHaveText(/Paused \(1\)/);
   // Icons: local Simple Icons marks for YouTube and Spotify, and a neutral initial.
   await expect(activeList.getByTestId(`subscription-row-${rows[1].id}`).getByTestId('subscription-mark-youtube')).toHaveCount(1);
   await expect(activeList.getByTestId(`subscription-row-${rows[0].id}`).getByTestId('subscription-mark-spotify')).toHaveCount(1);
-  await expect(activeList.getByTestId(`subscription-row-${rows[4].id}`).getByTestId('subscription-mark-notion')).toHaveCount(1);
   await expect(activeList.getByTestId(`subscription-row-${rows[2].id}`).getByTestId('subscription-icon-initial')).toContainText('G');
   // Long names never push the amount off a 320 px screen.
   const longRow = (await activeList.getByTestId(`subscription-row-${rows[2].id}`).boundingBox())!;
@@ -255,7 +251,11 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   await expect(activeList.getByTestId(`subscription-row-${rows[2].id}`)).toContainText('RM 13.00');
 
   // Reduce Motion: the sheet appears in place. Delete asks first, then removes only that plan.
-  await activeList.getByTestId(`subscription-row-${rows[4].id}`).click();
+  await page.getByTestId('view-all-active').click();
+  const notion = page.getByTestId('all-subscriptions-sheet').getByTestId(`subscription-sheet-row-${rows[4].id}`);
+  await expect(notion.getByTestId('subscription-mark-notion')).toHaveCount(1);
+  await expect(notion).not.toContainText(/Overdue|today|In \d/);
+  await notion.click();
   const sheet = page.getByTestId('subscription-details');
   await expect(sheet).toBeVisible();
   const y = (await sheet.boundingBox())!.y;
@@ -272,7 +272,7 @@ test('compact layout: no formula, attention rows in priority order, exactly five
   expect(writes.map((write) => write.method)).toEqual(['DELETE']);
 });
 
-test('the overview shows at most five rows in date order, and View all opens every plan', async ({ page }) => {
+test('the overview shows at most three rows in date order, and See all opens every plan', async ({ page }) => {
   const owner = await userId();
   const base = { user_id: owner, category: null, billing_frequency: 'monthly', reminder_days_before: 3, notifications_enabled: true, notes: null, is_active: true };
   const row = (n: number, name: string, next: string, amount = 10) => ({ ...base, id: `00000000-0000-4000-9000-0000000004${String(n).padStart(2, '0')}`, name, amount, next_billing_date: next });
@@ -285,11 +285,11 @@ test('the overview shows at most five rows in date order, and View all opens eve
   // Totals use every plan, not the preview.
   await expect(page.getByTestId('subscriptions-summary')).toContainText('8 active subscriptions');
 
-  // 6 need attention (counted in the summary); one list by next billing date, 5 of 8 shown, no date headings.
+  // 6 need attention (counted in the summary); one list by next billing date, 3 of 8 shown, no date headings.
   await expect(page.getByTestId('subscriptions-summary')).toContainText('6 need attention');
   const active = page.getByTestId('subscriptions-active');
-  await expect(active.getByRole('button')).toHaveCount(5);
-  await expect(page.getByTestId('view-all-active')).toHaveText(/View all \(8\)/);
+  await expect(active.getByRole('button')).toHaveCount(3);
+  await expect(page.getByTestId('view-all-active')).toContainText('See all 8 subscriptions');
   await expect(active).not.toContainText('Zoom');
   await expect(active.getByRole('heading')).toHaveCount(0);
   // Same date: name order, so Canva comes before Spotify.
@@ -306,7 +306,7 @@ test('the overview shows at most five rows in date order, and View all opens eve
   const overdue = await active.getByText('Overdue').first().evaluate((el) => getComputedStyle(el).color);
   expect(overdue).toBe('rgb(180, 35, 24)');
 
-  // View all: every active plan, grouped by date across the year boundary.
+  // See all: every active plan, grouped by date across the year boundary.
   await page.getByTestId('view-all-active').click();
   const sheet = page.getByTestId('all-subscriptions-sheet');
   await expect(sheet).toContainText('All active subscriptions');
@@ -326,7 +326,7 @@ test('the overview shows at most five rows in date order, and View all opens eve
   await expect(page.getByTestId('subscriptions-toast')).toContainText(/Subscription paused/);
   await details.getByRole('button', { name: 'Close subscription details' }).first().click();
   await expect(page.getByTestId('subscriptions-summary')).toContainText('7 active subscriptions');
-  await expect(page.getByTestId('view-all-active')).toHaveText(/View all \(7\)/);
+  await expect(page.getByTestId('view-all-active')).toContainText('See all 7 subscriptions');
   await page.getByTestId('view-all-active').click();
   await expect(sheet.getByTestId('all-subscriptions-count')).toHaveText('7 subscriptions');
   await expect(sheet).not.toContainText('Zoom');
@@ -334,7 +334,7 @@ test('the overview shows at most five rows in date order, and View all opens eve
   expect(writes).toEqual([{ method: 'PATCH', body: { is_active: false } }]);
 });
 
-test('one subscription shows one row and no View all', async ({ page }) => {
+test('one subscription shows one row and no See all', async ({ page }) => {
   const owner = await userId();
   await mockSubscriptions(page, [{ id: '00000000-0000-4000-9000-000000000501', user_id: owner, name: 'Notion', amount: 20, category: null, billing_frequency: 'yearly', next_billing_date: '2026-11-30', reminder_days_before: 3, notifications_enabled: true, notes: null, is_active: true }]);
   await openSubscriptions(page);
